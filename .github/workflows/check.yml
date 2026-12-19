@@ -1,4 +1,5 @@
 # The public check: the public test suite. At v0.91 it is started by hand only (Actions, 'Run workflow').
+# The first run by hand, on 19 December 2026 after the push, ended red (4 of 161 test modules failed there; the cause is not read yet).
 # No run of it on GitHub's machine existed when v0.91 was pushed; putting the triggers on push and pull request back is a change of this file, made after one run by hand has ended green.
 # One job: Python 3.12, the version of the project's own run and of the Python that the stick carries, with nothing installed. It runs `cd code` and `python3 run_public_suite.py`.
 name: check
@@ -21,3 +22,13 @@ jobs:
         run: |
           cd code
           python3 run_public_suite.py
+      - name: Show the output of the failed test modules
+        if: failure()
+        run: |
+          cd code
+          for f in public-suite-logs/*.log; do
+            if ! tail -n 5 "$f" | grep -q '^OK'; then
+              echo "===== $f"
+              cat "$f"
+            fi
+          done
