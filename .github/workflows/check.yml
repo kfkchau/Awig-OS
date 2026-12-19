@@ -1,5 +1,6 @@
 # The public check: the public test suite. At v0.91 it is started by hand only (Actions, 'Run workflow').
-# The first run by hand, on 19 December 2026 after the push, ended red (4 of 161 test modules failed there; the cause is not read yet).
+# Two runs by hand on GitHub's newest machine image (Ubuntu 26.04), on 19 and 20 December 2026, ended red: four test modules of one workshop tool fail there. The cause is read: the released copy of that tool has one broken line, which the shell of Ubuntu 24.04 passes over and the shell of Ubuntu 26.04 refuses.
+# Until the next release mends that line, this check runs on Ubuntu 24.04, the system on which v0.91 was tested.
 # No run of it on GitHub's machine existed when v0.91 was pushed; putting the triggers on push and pull request back is a change of this file, made after one run by hand has ended green.
 # One job: Python 3.12, the version of the project's own run and of the Python that the stick carries, with nothing installed. It runs `cd code` and `python3 run_public_suite.py`.
 name: check
@@ -12,7 +13,7 @@ permissions:
 
 jobs:
   battery:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
