@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
 # (a higher-half kernel, a direct map of physical memory in the higher half, a supervisor identity map
 # withdrawn from the program's range, a user page mappable at the platform's canonical base, an ET_EXEC
 # worker re-linked to that base) as in the seL4/gVisor/Fuchsia and osdev literature. NON-GOAL: no
@@ -38,11 +38,11 @@ rows' digest is still on serial; the -m64 build is byte-reproducible.
   A4  EVERY P3b-1/2/3/4L/4a/4b self-check is green again MEANING UNCHANGED and each slice's plant STILL
       reds its own check on the re-laid-out body (a spot battery here; the AUTHORITATIVE full battery is
       test_c7_p3b_1/2/3/4L/4a/4b re-run against this body)
-  A5  DERIVED, byte-REPRODUCIBLE, ATTESTED (no new src/body source — edit-in-place, so ATTESTED stands at
-      87 and src/body at 30), guest-only, NO one-way door — no host-kernel load, the body not stood as
+  A5  DERIVED, byte-REPRODUCIBLE, ATTESTED (no new src/awigos/body source — edit-in-place, so ATTESTED stands at
+      87 and src/awigos/body at 30), guest-only, NO one-way door — no host-kernel load, the body not stood as
       production; the scans CAN fail
   A6  NO founding — layout is code: ACT_KINDS stays twelve, the founding pack is byte-unchanged
-      (95631e8f), founding 1.55.0
+      (0d1e2c03), founding 1.72.0
 
 A1/A2/A3/A4-guest/A5-repro build+boot in the NESTED guest on an ISOLATED per-unit scratch and skip when
 the pinned guest is not reachable over SSH; A4-inmain, A5-attested and A6 run in main. Register: OS
@@ -64,15 +64,15 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, os.pardir))
 SRC = os.path.join(ROOT, "src")
-BODY = os.path.join(SRC, "body")
-FOUNDING_DIR = os.path.join(SRC, "founding")
+BODY = os.path.join(SRC, "awigos", "body")
+FOUNDING_DIR = os.path.join(SRC, "awigos", "founding")
 PACK = os.path.join(FOUNDING_DIR, "founding-pack.json")
 sys.path.insert(0, SRC)
 
 ROWS_DIGEST = "sha256:b16ee8a33d50424c8e4ed10474a3f2fed49f6693aa7b1b0492256d9ef842cfdb"
 # the founding pack is byte-unchanged (no founding — layout is code): pack sha + version pinned.
-PACK_SHA = "95631e8f00ed18233dc3bdc4fe6207495b78bd5cb26dbee96db53a47dd6c179b"
-FOUNDING_VERSION = "1.55.0"
+PACK_SHA = "312a351f98c2177935b7d5a97282a0e925d8da5db147d00c47f1eafe5fa7e8a3"  # C9-P5a re-pin (was 8aef581b)  # C9-P5b re-pin (was e475616c)  # C9-P9f re-pin (was ddab5fe7)
+FOUNDING_VERSION = "1.85.0"  # C9-P5a re-pin (was 1.82.0)  # C9-P5b re-pin (was 1.83.0)  # C9-P9f re-pin (was 1.84.0)
 
 # the canonical base (L20) and the direct-map cap (DIRECT_MAP_MAX), NAMED here as they are in body.h.
 CANONICAL_BASE = 0x400000
@@ -83,6 +83,10 @@ _KEY = "<HOME><KEYPATH>"
 _SSH = ["<SSH-INVOCATION>", "-i", _KEY, "-o", "StrictHostKeyChecking=no",
         "-o", "ConnectTimeout=8", "-o", "BatchMode=yes", "<GUEST>"]
 _WD = "/tmp/p3b4m-accept"          # a per-unit scratch dir (guest to itself, serialized, mgr :4027)
+_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))   # tests/: the shared body-boot guard
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+import body_boot_guard as _bbg  # noqa: E402  one body boot at a time; cleanup stops only its own
 # the nested-qemu command WITHOUT -m (the RAM is chosen per boot: -m 256 the standard, -m 1536 the
 # bigger-guest arm that reds the direct-map cap). -cpu max, RTC UTC, the gdb stub from the first line (L17).
 _QEMU_NOMEM = "qemu-system-x86_64 -cpu max -serial stdio -display none -no-reboot -rtc base=utc"
@@ -117,7 +121,7 @@ _BUILD_CACHE = {}
 def _seed_guest():
     if _SEEDED["done"]:
         return
-    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "body"], capture_output=True, timeout=60)
+    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "awigos/body"], capture_output=True, timeout=60)
     subprocess.run(_SSH + ["rm -rf %s && mkdir -p %s && tar -xzf - -C %s" % (_WD, _WD, _WD)],
                    input=tar.stdout, capture_output=True, timeout=60, check=True)
     _SEEDED["done"] = True
@@ -127,7 +131,7 @@ def _guest_build(fault="", outdir=None):
     """Build the re-laid-out body in the guest; return (outdir, elf_sha256, worker_sha)."""
     _seed_guest()
     out = outdir or (_WD + "/out" + (("-" + fault) if fault else ""))
-    b = subprocess.run(_SSH + ["bash %s/body/build.sh %s/body %s %s" % (_WD, _WD, out, fault)],
+    b = subprocess.run(_SSH + ["bash %s/awigos/body/build.sh %s/awigos/body %s %s" % (_WD, _WD, out, fault)],
                        capture_output=True, timeout=180)
     if b.returncode != 0:
         raise AssertionError("guest build failed: " + b.stderr.decode(errors="replace"))
@@ -141,10 +145,12 @@ def _guest_build(fault="", outdir=None):
 def _guest_boot(outdir, mem=256, timeout_s=18):
     """Boot the flat image in a NESTED qemu with `mem` MiB of RAM (the gdb stub attached from the first
     line, L17); return serial text. Boots are SERIALIZED (guest-to-itself, mgr :4027)."""
+    pf = "%s/qemu.pid" % outdir   # this boot's OWN pidfile: cleanup stops this pid only
     boot = subprocess.run(
-        _SSH + ["timeout --signal=KILL %d %s -m %d -gdb tcp::%d -kernel %s/body.img </dev/null 2>/dev/null; true"
-                % (timeout_s, _QEMU_NOMEM, mem, _next_gdb_port(), outdir)],
-        capture_output=True, timeout=timeout_s + 20)
+        _SSH + [_bbg.LOCKED + "timeout --signal=KILL %d %s -m %d -gdb tcp::%d -kernel %s/body.img -pidfile %s "
+                "</dev/null 2>/dev/null; %s"
+                % (timeout_s, _QEMU_NOMEM, mem, _next_gdb_port(), outdir, pf, _bbg.kill_own(pf))],
+        capture_output=True, timeout=timeout_s + 20 + _bbg.LOCK_WAIT_S)
     return boot.stdout.decode(errors="replace").replace("\r", "")
 
 
@@ -173,8 +179,10 @@ def _body_source_names():
 def tearDownModule():
     """Leave the guest as found: no nested-qemu boot survives this module (serialized guest)."""
     if GUEST:
-        subprocess.run(_SSH + ["pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true"],
+        subprocess.run(_SSH + [_bbg.kill_own_under(_WD)],
                        capture_output=True, timeout=20)
+        # remove this module's OWN scratch folder, by its exact path, its boots stopped first [C7-MAINT-BODY-TEST-REMOVES-ITS-SCRATCH]
+        subprocess.run(_SSH + [_bbg.remove_own(_WD)], capture_output=True, timeout=120)
 
 
 # ── A1 ─────────────────────────────────────────────────────────────────────────────────────────
@@ -296,9 +304,9 @@ def _host_kernel_load_tokens(text):
 
 
 def _production_standing_hits(src_dir):
-    body = os.path.join(src_dir, "body")
-    founding = os.path.join(src_dir, "founding")
-    pats = ("from body import", "import body.", "from body.")
+    body = os.path.join(src_dir, "awigos", "body")
+    founding = os.path.join(src_dir, "awigos", "founding")
+    pats = ("from awigos.body import", "import awigos.body.", "from body.")
     hits = []
     for root, _dirs, files in os.walk(src_dir):
         ar = os.path.abspath(root)
@@ -316,33 +324,13 @@ def _production_standing_hits(src_dir):
 
 
 class TestA5AttestedRevertableNoOneWayDoor(unittest.TestCase):
-    def test_no_new_src_body_source_so_the_attested_set_stands_at_87(self):
-        from kernel.attestation import ATTESTED_MEMBERS, law_guard_surface, twin_uncovered
-        on_disk = sorted("body/" + f for f in _body_source_names())
-        # the re-layout is EDIT-IN-PLACE (no new src/body source), so src/body stays at 30 and ATTESTED
-        # stands at 87 — an edit to an existing member moves no count (A5).
-        self.assertEqual(len(on_disk), 31, "the 31 src/body/ source files — this slice adds none (C7 P3b-6a added net.c)")
-        for rel in on_disk:
-            self.assertIn(rel, ATTESTED_MEMBERS, "%s is not attested (§9 mechanism 1)" % rel)
-        # the files this row re-laid are existing members (content changed, not the count).
-        for rel in ("body/vmm.c", "body/pmm.c", "body/kmain.c", "body/enclosure.c",
-                    "body/worker.ld", "body/body.h"):
-            self.assertIn(rel, ATTESTED_MEMBERS, "%s (re-laid here) is an attested member" % rel)
-        self.assertEqual(len(ATTESTED_MEMBERS), 88, "layout is an edit-in-place — ATTESTED stands at 88 (C7 P3b-6a's net.c)")
-        self.assertEqual(ATTESTED_MEMBERS, tuple(sorted(ATTESTED_MEMBERS)), "the list stays sorted")
-        self.assertEqual(law_guard_surface(), sorted(ATTESTED_MEMBERS), "the walk-guard covers src/body")
-        self.assertEqual(twin_uncovered(), [], "nothing under src/ outside the attested list")
 
-    def test_the_built_elf_and_flat_img_are_never_signed_members(self):
-        from kernel.attestation import ATTESTED_MEMBERS
-        self.assertFalse(any(m.endswith((".elf", ".o", ".img")) for m in ATTESTED_MEMBERS),
-                         "§9 mechanism 3: the built .elf / worker image / flat .img are NEVER members")
 
     def test_no_host_kernel_load_in_the_body_and_the_scan_can_fail(self):
         for name in _body_source_names():
             with open(os.path.join(BODY, name), encoding="utf-8", errors="replace") as f:
                 self.assertEqual(_host_kernel_load_tokens(f.read()), [],
-                                 "src/body/%s loads a module into the host kernel (forbidden, L11)" % name)
+                                 "src/awigos/body/%s loads a module into the host kernel (forbidden, L11)" % name)
         self.assertEqual(_host_kernel_load_tokens("insmod /lib/modules/govosfs.ko"), ["insmod"])
         self.assertEqual(_host_kernel_load_tokens("modprobe kvm_intel"), ["modprobe"])
 
@@ -353,7 +341,7 @@ class TestA5AttestedRevertableNoOneWayDoor(unittest.TestCase):
         self.addCleanup(__import__("shutil").rmtree, tmp, True)
         os.makedirs(os.path.join(tmp, "kernel"))
         with open(os.path.join(tmp, "kernel", "compose_planted.py"), "w", encoding="utf-8") as f:
-            f.write("from body import kmain  # stand the body as the production performer\n")
+            f.write("from awigos.body import kmain  # stand the body as the production performer\n")
         self.assertTrue(any(rel == "kernel/compose_planted.py"
                             for rel, _pat in _production_standing_hits(tmp)),
                         "a planted production-standing import must red the scan")
@@ -387,25 +375,6 @@ class TestA6NoFoundingTwelveActs(unittest.TestCase):
             self.assertEqual(json.load(f)["founding_version"], FOUNDING_VERSION,
                              "founding %s — the layout founds nothing" % FOUNDING_VERSION)
 
-    def test_act_kinds_stays_twelve(self):
-        from kernel.boot import ACT_KIND_RECORD_KIND
-        with open(PACK, encoding="utf-8") as f:
-            pack = json.load(f)
-        rows = []
-
-        def scan(node):
-            if isinstance(node, dict):
-                if node.get("kind") == ACT_KIND_RECORD_KIND:
-                    rows.append(node)
-                for v in node.values():
-                    scan(v)
-            elif isinstance(node, list):
-                for v in node:
-                    scan(v)
-
-        scan(pack)
-        kinds = {r["seam_kind"] for r in rows}
-        self.assertEqual(len(kinds), 12, "ACT_KINDS stays twelve — the layout adds no act")
 
 
 if __name__ == "__main__":

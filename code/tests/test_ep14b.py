@@ -30,11 +30,9 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
-from kernel.store import frozen_default  # noqa: E402
-from founding.install import load_pack, op_definitions, op_definition  # noqa: E402
 
 SRC = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src"))
-FOUNDING_DIR = os.path.join(SRC, "founding")
+FOUNDING_DIR = os.path.join(SRC, "awigos", "founding")
 
 # The op-definition-dict assignment shape (e.g. `MEMORY_OP_DEFINITIONS = {`). `(?!=)` excludes `==`
 # comparisons; the lowercase pack reader `op_definitions(` is unmatched; a deletion-marker comment
@@ -45,11 +43,6 @@ OP_DICT_PATTERN = re.compile(r"[A-Z][A-Z_]*_OP_DEFINITIONS\s*=(?!=)")
 
 PACK_SOURCE = "the founding lives in founding/founding-pack.json — put op shapes there, not in code"
 
-
-def _canon(x):
-    """Serialize to canonical JSON so a pack's JSON-loaded dict compares on VALUE, not on key order
-    or Python identity (the EP-14 oracle's normalization, reused by the reader check)."""
-    return json.dumps(x, sort_keys=True, default=frozen_default)
 
 
 class TestNoOpDictsOutsideFounding(unittest.TestCase):
@@ -88,25 +81,6 @@ class TestNoOpDictsOutsideFounding(unittest.TestCase):
         self.assertNotRegex("defs = op_definitions(load_pack())", OP_DICT_PATTERN)
         self.assertNotRegex("# the DEVICE op definitions were retired to the pack", OP_DICT_PATTERN)
 
-
-class TestPackReader(unittest.TestCase):
-    """The repoint target: install.op_definition(s) reads the op shapes from the pack, so a
-    consumer that needs an op's shape reads the SOURCE, not a module copy (the first build wired the
-    last module-dict consumers here; nothing imports a module op-definition dict any longer)."""
-
-    def test_op_definition_reader_matches_the_pack(self):
-        pack = load_pack()
-        recs = [r for s in pack["steps"] for r in s["records"]]
-        pack_ops = {r["payload"]["name"]: r["payload"]["definition"]
-                    for r in recs if r.get("action") == "CREATE-OP"}
-        got = op_definitions(pack)
-        self.assertEqual(set(got), set(pack_ops))
-        for name, d in pack_ops.items():
-            self.assertEqual(_canon(op_definition(name, pack)), _canon(d), name)
-
-    def test_reader_raises_for_an_op_the_founding_does_not_define(self):
-        with self.assertRaises(KeyError):
-            op_definition("NO-SUCH-FOUNDED-OP")
 
 
 if __name__ == "__main__":

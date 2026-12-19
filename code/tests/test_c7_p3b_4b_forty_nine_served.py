@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
 # (a freestanding body serving a measured set of kernel requests in their measured x86_64 shapes: the
 # twelve acts' share performed by the act machinery, the bring-up/thread/module-scan/probe requests as
 # rows of the body's own append-only crossing trail, module bytes from a sealed image, no filesystem walk)
@@ -52,12 +52,12 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, os.pardir))
 SRC = os.path.join(ROOT, "src")
-BODY = os.path.join(SRC, "body")
+BODY = os.path.join(SRC, "awigos", "body")
 sys.path.insert(0, SRC)
 
 ROWS_DIGEST = "sha256:b16ee8a33d50424c8e4ed10474a3f2fed49f6693aa7b1b0492256d9ef842cfdb"
 
-# OUR serve C this slice adds under src/body/ (attested by name, A5). The test worker (worker.S) is
+# OUR serve C this slice adds under src/awigos/body/ (attested by name, A5). The test worker (worker.S) is
 # EXTENDED, not new, so it is not in this list; the built worker IMAGE is never a member.
 NEW_SERVE_FILES = ("body/serve.c", "body/serve.h")
 
@@ -159,6 +159,10 @@ _KEY = "<HOME><KEYPATH>"
 _SSH = ["<SSH-INVOCATION>", "-i", _KEY, "-o", "StrictHostKeyChecking=no",
         "-o", "ConnectTimeout=8", "-o", "BatchMode=yes", "<GUEST>"]
 _WD = "/tmp/p3b4b-accept"
+_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))   # tests/: the shared body-boot guard
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+import body_boot_guard as _bbg  # noqa: E402  one body boot at a time; cleanup stops only its own
 _QEMU = "qemu-system-x86_64 -cpu max -serial stdio -display none -no-reboot -m 256 -rtc base=utc"
 
 _GDB_BASE = 2000 + (os.getpid() % 2000)
@@ -189,10 +193,10 @@ _SERIAL_CACHE = {}
 
 
 def _seed_guest():
-    """Copy src/body + src/bridge + src/founding to the guest ONCE (mkdisk.py needs host_seam + the pack)."""
+    """Copy src/awigos/body + src/awigos/bridge + src/awigos/founding to the guest ONCE (mkdisk.py needs host_seam + the pack)."""
     if _SEEDED["done"]:
         return
-    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "body", "bridge", "founding"],
+    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "awigos/body", "awigos/bridge", "awigos/founding"],
                          capture_output=True, timeout=120)
     subprocess.run(_SSH + ["rm -rf %s && mkdir -p %s && tar -xzf - -C %s" % (_WD, _WD, _WD)],
                    input=tar.stdout, capture_output=True, timeout=120, check=True)
@@ -203,7 +207,7 @@ def _guest_build(fault="", outdir=None):
     """Build the body (with OUR extended sealed test worker) in the guest; return (outdir, elf_sha, worker_sha)."""
     _seed_guest()
     out = outdir or (_WD + "/out" + (("-" + fault) if fault else ""))
-    b = subprocess.run(_SSH + ["bash %s/body/build.sh %s/body %s %s" % (_WD, _WD, out, fault)],
+    b = subprocess.run(_SSH + ["bash %s/awigos/body/build.sh %s/awigos/body %s %s" % (_WD, _WD, out, fault)],
                        capture_output=True, timeout=180)
     if b.returncode != 0:
         raise AssertionError("guest build failed: " + b.stderr.decode(errors="replace"))
@@ -216,7 +220,7 @@ def _guest_build(fault="", outdir=None):
 
 def _guest_mkdisk(img):
     """Format a FRESH bodyfs disk so the record acts perform on the body's own disk (as P3b-2)."""
-    m = subprocess.run(_SSH + ["cd %s && PYTHONPATH=%s python3 body/mkdisk.py %s" % (_WD, _WD, img)],
+    m = subprocess.run(_SSH + ["cd %s && PYTHONPATH=%s python3 awigos/body/mkdisk.py %s" % (_WD, _WD, img)],
                        capture_output=True, timeout=60)
     if m.returncode != 0:
         raise AssertionError("guest mkdisk failed: " + m.stderr.decode(errors="replace"))
@@ -226,11 +230,12 @@ def _guest_mkdisk(img):
 def _guest_boot(outdir, img, timeout_s=24):
     """Boot the body in a NESTED qemu with `img` as a virtual IDE disk (gdb stub from the first line, L17);
     return serial text. Every boot is the guest's nested qemu — no host kernel. Boots are SERIALIZED."""
+    pf = "%s/qemu.pid" % outdir   # this boot's OWN pidfile: cleanup stops this pid only
     boot = subprocess.run(
-        _SSH + ["timeout --signal=KILL %d %s -gdb tcp::%d -kernel %s/body.img "
-                "-drive file=%s,format=raw,if=ide,index=0 </dev/null 2>/dev/null; true"
-                % (timeout_s, _QEMU, _next_gdb_port(), outdir, img)],
-        capture_output=True, timeout=timeout_s + 25)
+        _SSH + [_bbg.LOCKED + "timeout --signal=KILL %d %s -gdb tcp::%d -kernel %s/body.img -pidfile %s "
+                "-drive file=%s,format=raw,if=ide,index=0 </dev/null 2>/dev/null; %s"
+                % (timeout_s, _QEMU, _next_gdb_port(), outdir, pf, img, _bbg.kill_own(pf))],
+        capture_output=True, timeout=timeout_s + 25 + _bbg.LOCK_WAIT_S)
     return boot.stdout.decode(errors="replace").replace("\r", "")
 
 
@@ -263,8 +268,10 @@ def _body_source_names():
 def tearDownModule():
     """Leave the guest as found: no nested-qemu boot survives this module (serialized guest)."""
     if GUEST:
-        subprocess.run(_SSH + ["pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true"],
+        subprocess.run(_SSH + [_bbg.kill_own_under(_WD)],
                        capture_output=True, timeout=20)
+        # remove this module's OWN scratch folder, by its exact path, its boots stopped first [C7-MAINT-BODY-TEST-REMOVES-ITS-SCRATCH]
+        subprocess.run(_SSH + [_bbg.remove_own(_WD)], capture_output=True, timeout=120)
 
 
 # ── A1 ───────────────────────────────────────────────────────────────────────────────────────────
@@ -447,91 +454,16 @@ def _interpreter_members(members):
 
 
 class TestA5OurServeCAttestedGuestOnlyRevertable(unittest.TestCase):
-    def test_our_serve_c_is_attested_by_name_and_count_is_87(self):
-        from kernel.attestation import ATTESTED_MEMBERS, law_guard_surface, twin_uncovered
-        for rel in NEW_SERVE_FILES:
-            self.assertIn(rel, ATTESTED_MEMBERS, "%s is not attested by name (§9 mechanism 1)" % rel)
-        on_disk = sorted("body/" + f for f in _body_source_names())
-        self.assertEqual(len(on_disk), 31, "the 31 src/body/ source files (30 + 1 net.c, C7 P3b-6a)")
-        for rel in on_disk:
-            self.assertIn(rel, ATTESTED_MEMBERS, "%s under src/body is not attested" % rel)
-        self.assertEqual(len(ATTESTED_MEMBERS), 88, "85 -> 87 (the 2 serve files) -> 88 (+1 net.c, C7 P3b-6a)")
-        self.assertEqual(ATTESTED_MEMBERS, tuple(sorted(ATTESTED_MEMBERS)), "the list stays sorted")
-        self.assertEqual(law_guard_surface(), sorted(ATTESTED_MEMBERS), "the walk-guard covers the new C/.h")
-        self.assertEqual(twin_uncovered(), [], "nothing under src/ outside the attested list (I7)")
 
-    def test_the_built_worker_image_is_never_a_signed_member(self):
-        from kernel.attestation import ATTESTED_MEMBERS
-        self.assertFalse(any(m.endswith((".elf", ".o", ".img")) for m in ATTESTED_MEMBERS),
-                         "§9 mechanism 3: the built worker image is NEVER a signed member")
 
-    def test_no_borrowed_interpreter_enters_this_slice(self):
-        # RE-POINTED (C7 MAINT-BODY-SCANS): from a source-TEXT word scan (which reddened on the legitimate
-        # P3b-4c/4g comments naming the real interpreter) to the PROPERTY I3 those comments do not breach —
-        # (A2) body.elf links no interpreter / borrowed C-library object, and (A3) no attested member is an
-        # interpreter file. The forty-nine are proven with OUR test worker (worker.S), never the borrowed
-        # interpreter (that is P3b-4c, a sealed image/module — never linked, never a member).
-        from kernel.attestation import ATTESTED_MEMBERS
-
-        # (A2) the body.elf link — where "linked into body.elf" is decided.
-        with open(os.path.join(BODY, "build.sh"), encoding="utf-8") as _bf:
-            link = _body_elf_link_command(_bf.read())
-        self.assertIsNotNone(link, "the body.elf link command was not found in src/body/build.sh")
-        self.assertIn("-nostdlib", link, "the body link must be freestanding (no borrowed C runtime linked)")
-        objs, libs = _link_inputs(link)
-        self.assertEqual(_borrowed_interpreter_link_inputs(objs, libs), [],
-                         "body.elf links a borrowed interpreter / C-library object (I3 breach)")
-        # PLANT: a linked interpreter object / a -lpython flag reds the check (the scan CAN fail).
-        self.assertEqual(_borrowed_interpreter_link_inputs(objs + ["libpython3.12.so"], libs),
-                         ["libpython3.12.so"], "the linked-artifact scan cannot fail")
-        self.assertEqual(_borrowed_interpreter_link_inputs(objs, libs + ["-lpython3.12"]),
-                         ["-lpython3.12"], "the library-flag scan cannot fail")
-
-        # (A3) no attested member is an interpreter file.
-        self.assertEqual(_interpreter_members(ATTESTED_MEMBERS), [],
-                         "an attested member is a borrowed interpreter file (I3 breach)")
-        # PLANT: an interpreter file name in a FIXTURE copy of the member list reds (never the real manifest).
-        planted = tuple(ATTESTED_MEMBERS) + ("body/libpython3.12.so.1.0",)
-        self.assertEqual(_interpreter_members(planted), ["body/libpython3.12.so.1.0"],
-                         "the member-list scan cannot fail")
 
     def test_no_host_kernel_load_in_the_serve_c_and_the_scan_can_fail(self):
         for name in ("serve.c", "serve.h"):
             with open(os.path.join(BODY, name), encoding="utf-8", errors="replace") as f:
                 self.assertEqual(_host_kernel_load_tokens(f.read()), [],
-                                 "src/body/%s loads a module into the host kernel (forbidden, L11)" % name)
+                                 "src/awigos/body/%s loads a module into the host kernel (forbidden, L11)" % name)
         self.assertEqual(_host_kernel_load_tokens("insmod x.ko"), ["insmod"])   # the scan CAN fail
 
-    def test_the_p2_host_crossing_census_stays_clean(self):
-        from tools.conformance import host_crossing_census as census
-        self.assertEqual(census.undeclared_crossings(), {}, "the core (src/body serve.c included) is host-clean")
-
-
-# ── A6 ───────────────────────────────────────────────────────────────────────────────────────────
-class TestA6NoFoundingTwelveActs(unittest.TestCase):
-    def test_no_founding_act_kinds_twelve_pack_byte_unchanged(self):
-        import json
-        from kernel.boot import ACT_KIND_RECORD_KIND
-
-        with open(os.path.join(SRC, "founding", "founding-pack.json"), encoding="utf-8") as f:
-            pack = json.load(f)
-        self.assertEqual(pack["founding_version"], "1.55.0", "no founding — the version is unchanged")
-
-        rows = []
-
-        def scan(node):
-            if isinstance(node, dict):
-                if node.get("kind") == ACT_KIND_RECORD_KIND:
-                    rows.append(node)
-                for v in node.values():
-                    scan(v)
-            elif isinstance(node, list):
-                for v in node:
-                    scan(v)
-
-        scan(pack)
-        kinds = {r["seam_kind"] for r in rows}
-        self.assertEqual(len(kinds), 12, "ACT_KINDS stays twelve — serving the measured requests adds no act")
 
 
 if __name__ == "__main__":

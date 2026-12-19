@@ -5,7 +5,7 @@
   "capabilities": [],
   "transport": {
     "type": "local",
-    "scratch": "/tmp/govos-conformance/host-local",
+    "scratch": "/tmp/awigos-conformance/host-local",
     "python": "python3"
   }
 }

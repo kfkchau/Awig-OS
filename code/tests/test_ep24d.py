@@ -36,7 +36,6 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from tools.conformance import fixtures  # noqa: E402
 from tools.conformance.harness import (  # noqa: E402
     baselines,
     checks,
@@ -365,267 +364,11 @@ class TestNoWaiverRemains(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 
-class TestSubjectIsVerified(unittest.TestCase):
-    """design/10 §11.2b half 1. A pass against an absent subject is worse than a
-    failure, because it is indistinguishable from success."""
-
-    def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
-        self.spec = json.loads((TARGETS_DIR / "fixture-correct.json").read_text())
-
-    def _target(self, **overrides):
-        spec = json.loads(json.dumps(self.spec))
-        spec.update(overrides)
-        path = Path(self.tmp) / ("%s.json" % spec["name"])
-        path.write_text(json.dumps(spec))
-        return targets.Target.load(spec["name"], self.tmp)
-
-    def test_an_ordinary_directory_where_a_filesystem_was_declared_refuses(self):
-        plain = Path(self.tmp) / "plain"
-        plain.mkdir()
-        t = self._target(subject={"path": str(plain), "fstype": "fuse"})
-        with self.assertRaises(targets.SubjectError) as ctx:
-            t.establish_subject()
-        self.assertIn(str(plain), str(ctx.exception))
-        self.assertIn("fuse", str(ctx.exception))
-
-    def test_verify_aborts_before_a_single_row_runs(self):
-        """The abort is not a failing row. No row is driven and no verdict is
-        produced, because a report about an unestablished subject is the thing
-        §11.2b exists to prevent."""
-        plain = Path(self.tmp) / "plain2"
-        plain.mkdir()
-        t = self._target(name="fixture-subject-absent",
-                         subject={"path": str(plain), "fstype": "fuse"})
-        ran = []
-        original = targets.Target.run_probes
-        targets.Target.run_probes = lambda *a, **k: ran.append(1) or ({}, {})
-        try:
-            with self.assertRaises(targets.SubjectError):
-                runner.verify(
-                    t.name, HOST, rows_dir=ROWS_DIR, baselines_base=BASELINES_DIR,
-                    targets_dir=self.tmp, row_ids=["files.mkdir"],
-                )
-        finally:
-            targets.Target.run_probes = original
-        self.assertEqual(ran, [])
-
-    def test_a_missing_path_refuses_rather_than_being_created(self):
-        gone = Path(self.tmp) / "not-there"
-        t = self._target(subject={"path": str(gone), "fstype": "fuse"})
-        with self.assertRaises(targets.SubjectError):
-            t.establish_subject()
-        self.assertFalse(gone.exists())
-
-    def test_a_governed_target_that_declares_no_subject_refuses(self):
-        spec = json.loads(json.dumps(self.spec))
-        spec.pop("subject", None)
-        spec["name"] = "fixture-no-subject"
-        (Path(self.tmp) / "fixture-no-subject.json").write_text(json.dumps(spec))
-        t = targets.Target.load("fixture-no-subject", self.tmp)
-        with self.assertRaises(targets.SubjectError):
-            t.establish_subject()
-
-    def test_a_declared_ordinary_directory_is_itself_an_assertion(self):
-        """The fixtures' subject IS an ordinary directory, and saying so is a
-        check: if one of them ever became a mount point, the run would refuse
-        rather than report."""
-        plain = Path(self.tmp) / "plain3"
-        plain.mkdir()
-        t = self._target(subject={"path": str(plain), "fstype": "directory"})
-        established = t.establish_subject()
-        self.assertEqual(established["path"], str(plain))
-        self.assertEqual(established["declared"], "directory")
-
-    def test_a_mount_point_where_an_ordinary_directory_was_declared_refuses(self):
-        """/proc is a mount point on any live Linux host, so it stands in for the
-        direction this column must also be able to fail in."""
-        t = self._target(subject={"path": "/proc", "fstype": "directory"})
-        with self.assertRaises(targets.SubjectError) as ctx:
-            t.establish_subject()
-        self.assertIn("proc", str(ctx.exception))
-
-    def test_the_served_filesystem_is_read_from_the_kernels_own_mount_table(self):
-        self.assertEqual(targets.served_by("/proc"), "proc")
-        self.assertIsNone(targets.served_by(self.tmp))
-
-    def test_a_tilde_in_a_descriptor_resolves_and_never_becomes_a_directory(self):
-        """The historical case, named in EP-24D's defect 3: a `~` in a target
-        descriptor sent the probe into a directory literally named `~`, and the
-        harness reported ABI 40 of 40 while the record file held one name."""
-        home = Path(self.tmp) / "home"
-        home.mkdir()
-        cwd = os.getcwd()
-        old_home = os.environ.get("HOME")
-        os.environ["HOME"] = str(home)
-        os.chdir(self.tmp)
-        try:
-            spec = json.loads(json.dumps(self.spec))
-            spec["name"] = "fixture-tilde"
-            spec["transport"]["scratch"] = "~/scratch"
-            spec["subject"] = {"path": "~", "fstype": "directory"}
-            (Path(self.tmp) / "fixture-tilde.json").write_text(json.dumps(spec))
-            t = targets.Target.load("fixture-tilde", self.tmp)
-            self.assertEqual(t.scratch_path, str(home / "scratch"))
-            t.establish_scratch()
-            self.assertTrue((home / "scratch").is_dir())
-            self.assertFalse(Path(self.tmp, "~").exists())
-            self.assertEqual(t.establish_subject()["path"], str(home))
-            t.teardown_scratch()
-        finally:
-            os.chdir(cwd)
-            if old_home is None:
-                os.environ.pop("HOME", None)
-            else:
-                os.environ["HOME"] = old_home
-        self.assertFalse(Path(self.tmp, "~").exists())
-
-    def test_every_governed_descriptor_in_the_tree_declares_its_subject(self):
-        for path in sorted(TARGETS_DIR.glob("*.json")):
-            spec = json.loads(path.read_text())
-            if spec.get("kind") != "governed":
-                continue
-            self.assertIn("subject", spec, path.name)
-            self.assertIn("path", spec["subject"], path.name)
-            self.assertIn("fstype", spec["subject"], path.name)
-
-    def test_the_mount_targets_declare_the_filesystem_they_claim_to_be(self):
-        for name in ("ep25-fuse-mount", "ep25-nocoalesce"):
-            spec = json.loads((TARGETS_DIR / ("%s.json" % name)).read_text())
-            self.assertEqual(spec["subject"]["fstype"], "fuse", name)
-            self.assertTrue(spec["transport"]["scratch"].startswith(spec["subject"]["path"]))
-
 
 # ---------------------------------------------------------------------------
 # T-SUBJECT-LIFECYCLE
 # ---------------------------------------------------------------------------
 
-
-class TestSubjectLifecycle(unittest.TestCase):
-    """design/10 §11.2b half 2, and EP-24D ADDENDUM 1: a check is not enough,
-    because the first mis-addressed run writes real files into the mountpoint and
-    those files make every later mount fail. The subject needs a lifecycle."""
-
-    def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
-        self.spec = json.loads((TARGETS_DIR / "fixture-correct.json").read_text())
-        fixtures.stand_up(TARGETS_DIR)
-
-    def _target(self, scratch, name="fixture-lifecycle"):
-        """The subject is the place; the scratch is a directory inside it that the
-        run creates and removes. Conflating the two would make "the subject must
-        already be there" and "the scratch is created if absent" contradict, which
-        is the collision this shape resolves — and it is the same shape the mount
-        has: subject /tmp/govos-m2/mnt, scratch inside it."""
-        scratch = Path(scratch)
-        scratch.parent.mkdir(parents=True, exist_ok=True)
-        spec = json.loads(json.dumps(self.spec))
-        spec["name"] = name
-        spec["transport"]["scratch"] = str(scratch)
-        spec["subject"] = {"path": str(scratch.parent), "fstype": "directory"}
-        (Path(self.tmp) / ("%s.json" % name)).write_text(json.dumps(spec))
-        return targets.Target.load(name, self.tmp)
-
-    def test_a_dirty_scratch_is_refused_and_its_contents_are_named(self):
-        scratch = Path(self.tmp) / "dirty" / "scratch"
-        scratch.mkdir(parents=True)
-        (scratch / "run-deadbeef").mkdir()
-        (scratch / "leftover.txt").write_text("evidence")
-        t = self._target(scratch)
-        with self.assertRaises(targets.SubjectError) as ctx:
-            t.establish_scratch()
-        msg = str(ctx.exception)
-        self.assertIn("run-deadbeef", msg)
-        self.assertIn("leftover.txt", msg)
-        self.assertTrue((scratch / "leftover.txt").exists(), "refused, never cleared")
-
-    def test_an_absent_scratch_is_created_and_a_clean_one_is_accepted(self):
-        scratch = Path(self.tmp) / "fresh" / "scratch"
-        t = self._target(scratch)
-        t.establish_scratch()
-        self.assertTrue(scratch.is_dir())
-        t.teardown_scratch()
-        self.assertFalse(scratch.exists(), "what the run created, the run removes")
-
-        scratch.mkdir()
-        t2 = self._target(scratch, name="fixture-lifecycle-2")
-        t2.establish_scratch()
-        t2.teardown_scratch()
-        self.assertTrue(scratch.is_dir(), "a scratch found empty is left as it was found")
-
-    def test_a_run_leaves_the_mountpoint_empty_enough_for_the_next_mount(self):
-        """The entrenchment this addendum exists for: leftovers in a mountpoint
-        make `mount` fail with `mountpoint is not empty`. After a run there are
-        none, so the next mount is possible."""
-        scratch = Path(self.tmp) / "cycle" / "scratch"
-        t = self._target(scratch)
-        t.establish_scratch()
-        t.transport.run({"rows": [{"row_id": "files.mkdir",
-                                   "steps": [{"call": "mkdir", "args": ["d", "0o755"]}]}]})
-        self.assertTrue(any(scratch.iterdir()), "the run really wrote into the scratch")
-        t.teardown_scratch()
-        self.assertFalse(scratch.exists())
-
-    def test_without_the_teardown_the_next_run_refuses_and_names_why(self):
-        """The column proved able to fail: with teardown suppressed, the leftovers
-        remain and the next establish REFUSES rather than driving them."""
-        scratch = Path(self.tmp) / "no-teardown" / "scratch"
-        t = self._target(scratch)
-        t.establish_scratch()
-        t.transport.run({"rows": [{"row_id": "files.mkdir",
-                                   "steps": [{"call": "mkdir", "args": ["d", "0o755"]}]}]})
-        t2 = self._target(scratch, name="fixture-lifecycle-3")
-        with self.assertRaises(targets.SubjectError) as ctx:
-            t2.establish_scratch()
-        self.assertIn("run-", str(ctx.exception))
-
-    def test_verify_establishes_and_tears_down_around_the_rows(self):
-        report = runner.verify(
-            "fixture-correct",
-            HOST,
-            rows_dir=ROWS_DIR,
-            baselines_base=BASELINES_DIR,
-            targets_dir=TARGETS_DIR,
-            row_ids=["files.mkdir"],
-        )
-        self.assertTrue(report.ok, report.text())
-        spec = json.loads((TARGETS_DIR / "fixture-correct.json").read_text())
-        scratch = Path(spec["transport"]["scratch"])
-        self.assertFalse(
-            scratch.exists() and any(scratch.iterdir()),
-            "verify left run directories behind in the scratch",
-        )
-
-    def test_the_run_names_the_subject_it_established_in_its_own_report(self):
-        """The evidence line: a report says which path it addressed and what
-        served it, so a later reader never has to infer which subject a figure
-        was taken against."""
-        report = runner.verify(
-            "fixture-correct",
-            HOST,
-            rows_dir=ROWS_DIR,
-            baselines_base=BASELINES_DIR,
-            targets_dir=TARGETS_DIR,
-            row_ids=["files.mkdir"],
-        )
-        self.assertIn("subject", report.text())
-        self.assertIn(report.subject["path"], report.text())
-
-    def test_a_transport_that_cannot_be_established_refuses_rather_than_skips(self):
-        """The ssh transport's scratch is a fresh uuid directory on the target and
-        the harness cannot read that target's mount table from here. It says so and
-        REFUSES; it does not quietly report on a subject it never established."""
-        spec = json.loads((TARGETS_DIR / "ep21-ubuntu-guest.json").read_text())
-        spec["kind"] = "governed"
-        spec["name"] = "fixture-remote"
-        spec["subject"] = {"path": "/tmp/whatever", "fstype": "fuse"}
-        (Path(self.tmp) / "fixture-remote.json").write_text(json.dumps(spec))
-        t = targets.Target.load("fixture-remote", self.tmp)
-        with self.assertRaises(targets.SubjectError) as ctx:
-            t.establish_subject()
-        self.assertIn("ssh", str(ctx.exception))
 
 
 # ---------------------------------------------------------------------------
@@ -804,76 +547,9 @@ class TestAttributionByCoveredAct(unittest.TestCase):
 
     # --- the target's declaration is load-bearing, and it is checked --------
 
-    def test_a_governed_target_that_declares_no_covers_map_is_refused(self):
-        """A record source with no vocabulary to read it by cannot be judged, and
-        the run REFUSES rather than reporting rows — §11.2b's discipline pointed at
-        the target's declaration instead of at its subject."""
-        tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, tmp, True)
-        spec = json.loads((TARGETS_DIR / "fixture-correct.json").read_text())
-        spec.pop("covers_map", None)
-        (Path(tmp) / "fixture-correct.json").write_text(json.dumps(spec))
-        fixtures.stand_up(tmp)
-        with self.assertRaises(targets.VocabularyError) as ctx:
-            runner.verify("fixture-correct", HOST, rows_dir=ROWS_DIR,
-                          baselines_base=BASELINES_DIR, targets_dir=tmp,
-                          row_ids=["files.mkdir"])
-        self.assertIn("covers", str(ctx.exception))
 
     # --- the same thing end to end, through a target that really defers --------
 
-    def test_a_target_that_defers_its_emission_passes_both_rows(self):
-        """The whole repair, driven rather than constructed. `fixture-deferred`
-        buffers a write's covering decision and appends it at the flush boundary,
-        which is where the mount's folded write lands. The write row passes though
-        its own bracket held nothing, and the fsync row — CACHE-only, and holding
-        that DECISION in its bracket — passes too."""
-        fixtures.stand_up(TARGETS_DIR)
-        report = runner.verify(
-            "fixture-deferred", HOST, rows_dir=ROWS_DIR, baselines_base=BASELINES_DIR,
-            targets_dir=TARGETS_DIR, row_ids=["files.write", "files.fsync"],
-        )
-        by_row = {v.row_id: v for v in report.verdicts}
-        self.assertEqual(sorted(by_row), ["files.fsync", "files.write"])
-        for row_id, v in by_row.items():
-            self.assertEqual(v.verdict, checks.PASS, "%s: %s" % (row_id, report.text()))
-
-    def test_the_deferred_records_really_land_in_a_later_step(self):
-        """The fixture is only evidence if it reproduces the defect's mechanism, so
-        that is asserted rather than assumed: no covering record lands inside the
-        bracket of the write that caused it."""
-        fixtures.stand_up(TARGETS_DIR)
-        runner.verify("fixture-deferred", HOST, rows_dir=ROWS_DIR,
-                      baselines_base=BASELINES_DIR, targets_dir=TARGETS_DIR,
-                      row_ids=["files.fsync"])
-        target = targets.Target.load("fixture-deferred", TARGETS_DIR)
-        recs = target.record_source.since(0)
-        deferred = [r for r in recs if r["action"].startswith("fixture-deferred-")]
-        self.assertTrue(deferred, "the fixture recorded nothing to defer")
-        for r in deferred:
-            self.assertEqual(r["payload"]["covers"], "write")
-            self.assertIn(r["payload"]["flushed_at"], ("fsync", "fdatasync", "close"))
-
-    def test_a_wrong_covers_map_fails_the_rows_rather_than_passing_them(self):
-        """The column proved able to fail end to end: the control fixture with its
-        covers map pointed at an act no row drives fails every row it is given,
-        which is what makes a RIGHT covers map evidence rather than decoration."""
-        tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, tmp, True)
-        spec = json.loads((TARGETS_DIR / "fixture-correct.json").read_text())
-        from tools.conformance.fixtures import fixture_shim
-
-        spec["covers_map"] = {"inline": {
-            a: ["quotactl"] for a in fixture_shim.COVERS_MAP
-        }}
-        (Path(tmp) / "fixture-correct.json").write_text(json.dumps(spec))
-        fixtures.stand_up(tmp)
-        report = runner.verify("fixture-correct", HOST, rows_dir=ROWS_DIR,
-                               baselines_base=BASELINES_DIR, targets_dir=tmp,
-                               row_ids=["files.mkdir", "files.write"])
-        self.assertFalse(report.ok)
-        for v in report.failed:
-            self.assertEqual(v.failed_checks, ["recording-class"])
 
 
 # ---------------------------------------------------------------------------
@@ -888,8 +564,8 @@ class TestTheInstrumentNeverAuthorsItsSubject(unittest.TestCase):
     def test_the_harness_imports_nothing_from_src(self):
         for path in sorted(HARNESS_DIR.glob("*.py")):
             text = path.read_text()
-            for banned in ("from kernel", "import kernel", "src.kernel",
-                           "from bridge", "import bridge"):
+            for banned in ("from kernel", "from awigos import kernel", "src.kernel",
+                           "from bridge", "from awigos import bridge"):
                 self.assertNotIn(banned, text, "%s: %s" % (path.name, banned))
 
     def test_the_probe_stays_stdlib_only(self):

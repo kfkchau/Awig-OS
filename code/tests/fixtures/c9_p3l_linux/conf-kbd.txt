@@ -1,0 +1,14 @@
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test-fixture · the keyboard stage script of C9-P3l: conf-q5.conf.txt of the C9-P3h3 spike with its six `mark` lines removed (port 0x500 is declared in no row of the finished box) and WAITMS = 8000 guest ms as the C9-P3j A5 composite ran it. NON-GOAL: no offensive capability.
+say Q5 stage 4 start: keyboard
+load /m/hid.ko
+load /m/usbhid.ko
+load /m/hid-generic.ko
+load /m/xhci-pci-renesas.ko
+load /m/xhci-pci.ko
+wait_ms /dev/input/event0 8000
+ls /sys/bus/usb/devices
+ls /dev/input
+procirq /proc/interrupts
+evwait_ms /dev/input/event0 6000
+procirq /proc/interrupts
+done

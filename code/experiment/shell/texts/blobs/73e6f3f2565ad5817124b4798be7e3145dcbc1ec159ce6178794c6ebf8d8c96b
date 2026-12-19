@@ -1,0 +1,1 @@
+The act that takes a file's name out of the names in use is FILE-UNLINK, and every row and the content stay.

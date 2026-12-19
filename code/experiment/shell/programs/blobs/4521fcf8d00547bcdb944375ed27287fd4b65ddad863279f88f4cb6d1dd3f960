@@ -1,0 +1,1 @@
+c_reach_from=r_pa c_reach_kind=@spot c_reach_dim=@dst c_reach_far='999 c_rk_fix=@done c_reach_steps=r_pls c_rk_links=r_open c_rk_from=@ra c_rk_to=@rb c_rk_len=@len c_rk_both=@way c_rk_both_is='both

@@ -1,0 +1,1 @@
+a request passes the steps whose amount it reaches (a manager always, a finance officer from 1000.00, an owner from 10000.00); where it stands is computed from its acts, never stored: each approve passes a step, a reject ends it, a back returns it, a resend starts it again at step 1 with its steps made again

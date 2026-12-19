@@ -1,0 +1,1 @@
+c_bounce_thing=@you c_space=[@x,@y,@room] c_bounce_signs=[@vx,@vy] c_bounce_rems=[@rx,@ry] c_bounce_exit='0 c_bounce_size='1/4 c_bounce_keeps_fwd=['0,'0] c_bounce_keeps_back=['0,'0] c_bounce_blocks=[@solid] c_bounce_only='2

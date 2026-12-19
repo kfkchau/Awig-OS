@@ -1,0 +1,1 @@
+This cut writes no new grant: it ends a grant by REVOKE and puts it back by the same GRANT line.

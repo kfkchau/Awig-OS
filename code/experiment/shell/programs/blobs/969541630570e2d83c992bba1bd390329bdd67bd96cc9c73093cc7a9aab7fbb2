@@ -1,0 +1,1 @@
+c_make_kind=c_lay_door_kind c_make_holder=c_lay_holder c_make_geom='EM c_make_fields=[@x,@y,@room,@mark,@did,@pid] c_make_values=[c_lay_dx,c_lay_dy,c_lay_dr,'+,c_lay_did,c_lay_pid]

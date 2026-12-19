@@ -1,0 +1,36 @@
+# PROGRAMS of the shell: the ten small programs the shell lists with the word programs and runs with the word run (experiment/shell/shell_programs.py reads this file when first asked).
+# [SENTENCES]: one sentence a line, printed first by the word programs (archi board :11572 (3)). [PROGRAMS]: one row a line, five fields with a tab between:
+#   word (the name typed after run), folder (under experiment/), module (the folder's module that gives NAME, make, line, over, finish, result), what (one line of what it is), example (one line, typed as it stands after: run word).
+# The word run stands in the shell's part, not in this file: the example is the line a person types AFTER the program's name.
+[SENTENCES]
+Where the shell holds the programs' rows, every program in this list but the clock is on Awig OS's record.
+The one decider decides each act of their rows before it is written, and each step that you type says its cites.
+The clock is not on the record: its list lives in memory and ends when the shell ends.
+
+[PROGRAMS]
+calc	calc	calc.calc	the calculator: plus, minus, dist, count, tape, why, q	plus 3 4
+tower	tower	tower.tower	the tower puzzle: new, move, show, q	new 3
+bookings	bookings	bookings.bookings	the calendar of bookings: book, end, free, at, list, q	book standup 9 10
+clock	clock	clock.clock	the clock with places: set, place, at, all, apart, end, q	set 9 30
+notes	notes	notes.notes	the notes: note, read, name, same, who, names, end, q	note shop buy milk and bread
+counter	counter	counter.counter	the counter with a limit: new, add, take, show, all, end, q	new water 8 glass
+tasks	tasks	tasks.tasks	the task list with periods: task, done, day, open, late, ahead, list, end, q	task report 3 5
+snake	snake	snake.typed	the snake game, one move a line: up, down, left, right, or no word to go on, q	right
+stones	stones	stones.stones	the hidden stones: field, scatter, probe, mark, show, q	field 4 4
+layers	layers	layers.layers	the falling pieces: left, right, down, drop, show, q	left
+tictactoe	tictactoe	-	the three-in-a-row game: place, show, here, view, q	place 2 2
+connect4	connect4	-	the four-in-a-line game: drop, show, here, view, q	drop 4
+pong	pong	-	the ball and two paddles: tick, up, down, show, q	down 2
+breakout	breakout	-	the ball, the paddle and three bricks: tick, left, right, show, q	left 1
+2048	2048	-	the sliding tiles: new, board, deal, up, down, left, right, show, q	board 512 512 0 0 1024 0 0 0 0 0 0 0 0 0 0 2
+sokoban	sokoban	-	push the boxes onto the spots: up, down, left, right, show, q	show
+hangman	hangman	-	the hidden word: new, word, guess, show, q	guess a
+mastermind	mastermind	-	the hidden code of four digits: new, code, try, show, q	try 1 2 3 4
+battleship	battleship	-	the hidden fleet: new, ship, fire, show, here, view, q	ship 2 2 right 3
+memory	memory	-	the twelve cards: new, deal, flip, show, here, view, q	deal a b c d e f a b c d e f
+budget	budget	-	the budget with caps: cap, spend, left, all, q	cap food 200
+split	split	-	the shared bills: bill, owes, q	bill cake 10 dan ann bob cat dan
+convert	convert	-	the converter: rate, convert, why, list, q	rate usd eur 100 92
+checklist	checklist	-	the checklists: template, start, tick, left, runs, q	template trip passport tickets charger
+habits	habits	-	the habits with streaks: habit, mark, streak, habits, q	mark run 3
+dice	dice	-	a die, a coin and a pick: roll, flip, pick, deal, show, q	deal 4 2 3 6 1 2

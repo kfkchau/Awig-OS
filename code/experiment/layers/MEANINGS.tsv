@@ -1,0 +1,48 @@
+# MEANINGS of the game of layers: each is built from atoms of tools/constitution/words.py in ONE hop (built_from names atoms W.. and C.. only, never another meaning).
+# columns, with a tab between: term, built_from (atom ids, space between), reading (the function of layers/readings.py), in_the_game
+[MEANINGS]
+NUMBER	W07	number	the whole number a mark (digits) stands for at the measure 1, read by the unit: the field's size, the steps of a piece, a place written in a cell
+SHIFT	W08	shift	a place and a step that is not negative laid on it: the atom's op sum (a cell of a piece from the piece's place)
+ONE-ACROSS	W08	across	the place one step to the right (the sum of the place and the step 1) or one step to the left (the sum of the place and the step that the atom's difference of 1 and 0 gives)
+ONE-DOWN	W08	down	the row one step down: the sum of the row and the step 1
+NEXT-NUMBER	W08	next_number	the number and one step: the number of the next typed line, the next row of the field
+IN-FIELD	W01 W08	within	a place on one line is in the field when it is not before the first place and not after the last: the atom's op difference and op direction, whose first member is read by W01
+SAME-PLACE	W01	same_place	two places are the same when their across and their down are each the same (distinction 0)
+FREE	W01	free	no block of the list holds the place: the across and the down of each block, each read by W01
+ABOVE	W01 W08	above	a row is above another when the direction of the difference of the two rows is the same as 1 (the row above has the smaller number)
+ROWS-UNDER	W01 W08	rows_under	the count of the ended rows that a row is above: each pair read by ABOVE's way, then the atom's op count
+ON-ROW	W01	on_row	the blocks whose row is the same as a given row
+FULL-ROW	W01 W08	full_row	the count of the blocks of a row is the count that the field is wide: two counts, read by W01
+NEXT-PIECE	W01 W08	next_piece	the piece of the next slot of the declared order, the first slot after the last: the atom's op slots, W01 on the names, the atom's op sum on the slot
+SAME-WORD	W01	same_word	which line a typed word names: the row of the table whose word has distinction 0 from the typed one
+SAME	W01	same	two things are the same when their distinction is 0
+KIND-IS	W01	is_kind	a thing is of a kind when its kind is the same as that kind
+LAST	W08	last	the thing in the last filled slot of a list
+TALLY	W08	tally	the count of a list of things that are each named once (the pieces that landed, the refused lines, the rows that ended)
+REFUSALS	W01	refusals	the line reports that hold a cell on the reason field
+
+# The four pieces: name, then its cells, each as the steps across and down from the piece's place (X,Y), the left top cell
+[PIECES]
+bar	0,0	1,0	2,0
+pair	0,0	1,0
+post	0,0	0,1
+dot	0,0
+
+# The declared order of the pieces: after the last the first comes again
+[ORDER]
+order	bar	pair	post	dot
+
+# The field and the place where a piece enters
+[FIELD]
+across	5
+down	6
+enter	2,1
+
+# The words a person types: word, term (a meaning above, or a command), what (the handler)
+[WORDS]
+left	ONE-ACROSS	left
+right	ONE-ACROSS	right
+down	ONE-DOWN	down
+drop	ONE-DOWN	drop
+show	-	show
+q	-	q

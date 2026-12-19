@@ -782,7 +782,7 @@
       "recording_class": [
         "CACHE"
       ],
-      "conformance_note": "Reads derived inode/dentry state; no record. statx mask/attribute semantics identical; /proc metadata reflects gov-os's true derived state (03 \u00a75 note).",
+      "conformance_note": "Reads derived inode/dentry state; no record. statx mask/attribute semantics identical; /proc metadata reflects Awig OS's true derived state (03 \u00a75 note).",
       "status": "ENCODED",
       "rules": {
         "shape_only": true
@@ -941,7 +941,7 @@
       "recording_class": [
         "CACHE"
       ],
-      "conformance_note": "Derived aggregate; values reflect gov-os's true store.",
+      "conformance_note": "Derived aggregate; values reflect Awig OS's true store.",
       "status": "ENCODED",
       "rules": {
         "shape_only": true
@@ -2476,7 +2476,7 @@
       "recording_class": [
         "CACHE"
       ],
-      "conformance_note": "Not a governance decision: the writes it commits were already DECISIONS. It is a barrier making the recorded+derived state durable on media. In gov-os the record IS the durability substrate; fsync returns after the covering write-decisions are durable. EIO on flush failure surfaced identically.",
+      "conformance_note": "Not a governance decision: the writes it commits were already DECISIONS. It is a barrier making the recorded+derived state durable on media. In Awig OS the record IS the durability substrate; fsync returns after the covering write-decisions are durable. EIO on flush failure surfaced identically.",
       "status": "ENCODED",
       "probe": {
         "steps": [

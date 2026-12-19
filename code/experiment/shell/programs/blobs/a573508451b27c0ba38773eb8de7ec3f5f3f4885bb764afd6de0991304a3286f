@@ -1,0 +1,1 @@
+a step is the walk move of a facing row in quarters, across first then down, each part through the one bounce with a keep of 0: a wall stops only the part that meets it, and a part that enters a door crosses it (the module rooms-and-doors, by the part that entered)

@@ -1,0 +1,40 @@
+# MEANINGS of the clock with places: each is built from atoms of tools/constitution/words.py in ONE hop (built_from names atoms W.. and C.. only, never another meaning).
+# columns, with a tab between: term, built_from (atom ids, space between), reading (the function of clock/readings.py), in_the_program
+[MEANINGS]
+NUMBER	W07	number	the whole number a mark (digits, with a minus mark before them or none) stands for at the measure 1, read by the unit; a mark that names no dot is refused
+HOURS-AS-MINUTES	W07	hours_as_minutes	an hour mark read at the minute step: the unit reads the mark at the measure of one sixtieth, and the dot it names is the minutes (24 hours: the length of the day)
+TO-MINUTES	W07 W08	to_minutes	the minutes of a time of hours and minutes: the hours read at the minute step, the minutes laid on them
+LATER	W08	later	a time and an offset laid on it: two differences, the second from the opposite of the offset
+EARLIER	W08	earlier	a time less an offset: the atom's difference of the offset and the time
+DAY-TURN	W01 W08	day_turn	which day a time of the clock falls on and its minutes of that day: next when its difference from the day's length is not below zero, before when it is below zero, else the same day
+IN-RANGE	W01 W08	in_range	a number is in the range from zero to a top when its direction from zero and the direction of its difference from the top are not the two that say below and above
+HOURS-AND-MINUTES	W01 W07 W08	hours_and_minutes	which whole hour a count of minutes holds and what is left: the next hour mark read at the minute step against the minutes, each time one more hour
+TIME-DISTANCE	W11	time_distance	the distance, without a sign, of two time dots on the line of the minute
+TALLY	W08	tally	the count of a list of things that are each named once (the places, the ended places, the sets, the refused lines)
+NEXT-NUMBER	W08	next_number	the number and one step: the number of the next typed line, the next hour
+SAME	W01	same	two things are the same when their distinction is 0
+SAME-WORD	W01	same_word	which line, side or day word a typed or computed word names: the row of the table whose word has distinction 0 from it
+KIND-IS	W01	is_kind	a thing is of a kind when its kind is the same as that kind
+REFUSALS	W01	refusals	the line reports that hold a cell on the reason field
+ON-FIELD	W01	on_field	the cells of the list of one thing on one field: one for each allowed set of the base clock
+
+# The words a person types: word, term (a meaning above, or a command), what (the handler)
+[WORDS]
+set	TO-MINUTES	set
+place	TO-MINUTES	place
+at	DAY-TURN	at
+all	DAY-TURN	all
+apart	TIME-DISTANCE	apart
+end	-	end
+q	-	q
+
+# The two sides of a place: word, term
+[SIDES]
+east	LATER
+west	EARLIER
+
+# The three days (the word the day turn gives, the plain words)
+[DAYS]
+same	the same day
+next	the next day
+before	the day before

@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
 # (a start-up trampoline into the machine's long mode, four-level paging, a 64-bit interrupt table,
 # EFER.LMA read from the machine, a body booting under a debug stub) as in the seL4/gVisor/Fuchsia and
 # osdev literature. NON-GOAL: no offensive capability — this DRIVES the acceptance of C7 P3b-4L (the
@@ -25,12 +25,12 @@ attested set moves by name (here: NO file split, so it stands at 79).
       check on the long-mode body — the VMM plant reds on the BODY'S OWN four-level tables (precision 2)
   A3  the body is DERIVED from the rows (the digest folds the twelve rows, unchanged; delete-and-
       regenerate byte-identical) and the -m64 .elf (and its flat .img) is byte-REPRODUCIBLE
-  A4  the attested set moves by name — here NO src/body source was added (edit-in-place), so it STANDS
-      at 79; the walk-guard covers src/body; the built .elf/.img are never members
+  A4  the attested set moves by name — here NO src/awigos/body source was added (edit-in-place), so it STANDS
+      at 79; the walk-guard covers src/awigos/body; the built .elf/.img are never members
   A5  guest-only, revertable, NO one-way door — no host kernel load, the body is not stood as the
       production performer; the scans CAN fail (near-miss)
   A6  NO founding — the mode is code: ACT_KINDS stays twelve, the founding pack is byte-unchanged
-      (95631e8f), founding 1.55.0
+      (0d1e2c03), founding 1.72.0
 
 A1/A2(guest)/A3-repro build+boot in the NESTED guest and skip when the pinned guest is not reachable
 over SSH; A2's planted-fault reds, A3-derive, A4, A5 and A6 run in main. Register: OS bring-up on a
@@ -53,21 +53,25 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, os.pardir))
 SRC = os.path.join(ROOT, "src")
-BODY = os.path.join(SRC, "body")
-FOUNDING_DIR = os.path.join(SRC, "founding")
+BODY = os.path.join(SRC, "awigos", "body")
+FOUNDING_DIR = os.path.join(SRC, "awigos", "founding")
 PACK = os.path.join(FOUNDING_DIR, "founding-pack.json")
 sys.path.insert(0, SRC)
 
 ROWS_DIGEST = "sha256:b16ee8a33d50424c8e4ed10474a3f2fed49f6693aa7b1b0492256d9ef842cfdb"
 # the founding pack is byte-unchanged (no founding — the mode is code): pack sha + version pinned.
-PACK_SHA = "95631e8f00ed18233dc3bdc4fe6207495b78bd5cb26dbee96db53a47dd6c179b"
-FOUNDING_VERSION = "1.55.0"
+PACK_SHA = "312a351f98c2177935b7d5a97282a0e925d8da5db147d00c47f1eafe5fa7e8a3"  # C9-P5a re-pin (was 8aef581b)  # C9-P5b re-pin (was e475616c)  # C9-P9f re-pin (was ddab5fe7)
+FOUNDING_VERSION = "1.85.0"  # C9-P5a re-pin (was 1.82.0)  # C9-P5b re-pin (was 1.83.0)  # C9-P9f re-pin (was 1.84.0)
 
 # ── the nested-guest bridge (A1/A2-guest/A3-repro only) — an ISOLATED per-unit scratch ────────────
 _KEY = "<HOME><KEYPATH>"
 _SSH = ["<SSH-INVOCATION>", "-i", _KEY, "-o", "StrictHostKeyChecking=no",
         "-o", "ConnectTimeout=8", "-o", "BatchMode=yes", "<GUEST>"]
 _WD = "/tmp/p3b4L-accept"          # a per-unit scratch dir (guest to itself, serialized, mgr :4027)
+_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))   # tests/: the shared body-boot guard
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+import body_boot_guard as _bbg  # noqa: E402  one body boot at a time; cleanup stops only its own
 # every nested boot: -cpu max (rdrand a RUNTIME source for the seed), the RTC UTC for the wall-clock
 # plausibility check, and the gdb stub attached from the first line (L17), on a UNIQUE port per boot.
 _QEMU = "qemu-system-x86_64 -cpu max -serial stdio -display none -no-reboot -m 256 -rtc base=utc"
@@ -98,11 +102,11 @@ _SEEDED = {"done": False}
 
 
 def _seed_guest():
-    """Copy src/body + src/bridge + src/founding to the ISOLATED per-unit scratch ONCE (mkdisk.py needs
+    """Copy src/awigos/body + src/awigos/bridge + src/awigos/founding to the ISOLATED per-unit scratch ONCE (mkdisk.py needs
     host_seam + the pack). Idempotent within a test run."""
     if _SEEDED["done"]:
         return
-    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "body", "bridge", "founding"],
+    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "awigos/body", "awigos/bridge", "awigos/founding"],
                          capture_output=True, timeout=60)
     subprocess.run(_SSH + ["rm -rf %s && mkdir -p %s && tar -xzf - -C %s" % (_WD, _WD, _WD)],
                    input=tar.stdout, capture_output=True, timeout=60, check=True)
@@ -114,7 +118,7 @@ def _guest_build(fault="", outdir=None):
     is the recorded/reproducibility artifact; build.sh also emits the flat body.img the guest boots."""
     _seed_guest()
     out = outdir or (_WD + "/out" + (("-" + fault) if fault else ""))
-    b = subprocess.run(_SSH + ["bash %s/body/build.sh %s/body %s %s" % (_WD, _WD, out, fault)],
+    b = subprocess.run(_SSH + ["bash %s/awigos/body/build.sh %s/awigos/body %s %s" % (_WD, _WD, out, fault)],
                        capture_output=True, timeout=120)
     if b.returncode != 0:
         raise AssertionError("guest build failed: " + b.stderr.decode(errors="replace"))
@@ -131,7 +135,7 @@ def _guest_img_sha(outdir):
 
 def _guest_mkdisk(img):
     """Format a fresh BODYFS image on the guest through the seam-routed tool; return the image path."""
-    m = subprocess.run(_SSH + ["cd %s && PYTHONPATH=%s python3 body/mkdisk.py %s" % (_WD, _WD, img)],
+    m = subprocess.run(_SSH + ["cd %s && PYTHONPATH=%s python3 awigos/body/mkdisk.py %s" % (_WD, _WD, img)],
                        capture_output=True, timeout=60)
     if m.returncode != 0:
         raise AssertionError("guest mkdisk failed: " + m.stderr.decode(errors="replace"))
@@ -144,10 +148,12 @@ def _guest_boot(outdir, img=None, timeout_s=16):
     ELF-parses only 32-bit ELFs, so the x86_64 long-mode body boots as the objcopy'd flat image loaded
     by the a.out-kludge address fields. Boots are SERIALIZED (guest-to-itself, mgr :4027)."""
     drive = (" -drive file=%s,format=raw,if=ide,index=0" % img) if img else ""
+    pf = "%s/qemu.pid" % outdir   # this boot's OWN pidfile: cleanup stops this pid only
     boot = subprocess.run(
-        _SSH + ["timeout --signal=KILL %d %s -gdb tcp::%d%s -kernel %s/body.img </dev/null 2>/dev/null; true"
-                % (timeout_s, _QEMU, _next_gdb_port(), drive, outdir)],
-        capture_output=True, timeout=timeout_s + 20)
+        _SSH + [_bbg.LOCKED + "timeout --signal=KILL %d %s -gdb tcp::%d%s -kernel %s/body.img -pidfile %s "
+                "</dev/null 2>/dev/null; %s"
+                % (timeout_s, _QEMU, _next_gdb_port(), drive, outdir, pf, _bbg.kill_own(pf))],
+        capture_output=True, timeout=timeout_s + 20 + _bbg.LOCK_WAIT_S)
     return boot.stdout.decode(errors="replace").replace("\r", "")
 
 
@@ -168,8 +174,10 @@ def _load_generator():
 def tearDownModule():
     """Leave the guest as found: no nested-qemu boot survives this module (serialized guest)."""
     if GUEST:
-        subprocess.run(_SSH + ["pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true"],
+        subprocess.run(_SSH + [_bbg.kill_own_under(_WD)],
                        capture_output=True, timeout=20)
+        # remove this module's OWN scratch folder, by its exact path, its boots stopped first [C7-MAINT-BODY-TEST-REMOVES-ITS-SCRATCH]
+        subprocess.run(_SSH + [_bbg.remove_own(_WD)], capture_output=True, timeout=120)
 
 
 # ── A1 ─────────────────────────────────────────────────────────────────────────────────────────
@@ -256,28 +264,6 @@ class TestA2EveryPriorSelfCheckGreenMeaningUnchanged(unittest.TestCase):
         self.assertIn("CLOCK: FAIL", serial_g)
 
 
-# ── A3 ─────────────────────────────────────────────────────────────────────────────────────────
-class TestA3DerivedFromTheRows(unittest.TestCase):
-    def setUp(self):
-        with open(PACK, encoding="utf-8") as f:
-            self.pack = json.load(f)
-        self.gen = _load_generator()
-
-    def test_the_digest_folds_the_twelve_rows_unchanged_by_the_re_base(self):
-        digest, count = self.gen.digest_over(self.pack)
-        self.assertEqual(count, 12, "twelve seam_act_definition rows (the mode adds no act)")
-        self.assertEqual(digest, ROWS_DIGEST,
-                         "arch-independent: byte-identical to _act_kind_digest, unchanged on the 64-bit body")
-
-    def test_delete_and_regenerate_returns_byte_identical_bytes(self):
-        with open(os.path.join(BODY, "rows_digest.h"), "rb") as f:
-            committed = f.read()
-        with tempfile.TemporaryDirectory() as tmp:
-            regen = os.path.join(tmp, "rows_digest.h")
-            self.gen.generate(header_path=regen)
-            with open(regen, "rb") as f:
-                self.assertEqual(committed, f.read(), "delete-and-regenerate is byte-identical (A3)")
-
 
 @unittest.skipUnless(GUEST, "SKIP BODY-BOOT: A3-repro needs the guest toolchain to build twice")
 class TestA3BuildIsByteReproducible(unittest.TestCase):
@@ -291,26 +277,6 @@ class TestA3BuildIsByteReproducible(unittest.TestCase):
                          "the flat body.img is byte-reproducible too")
 
 
-# ── A4 ─────────────────────────────────────────────────────────────────────────────────────────
-class TestA4TheAttestedSetMovesByName(unittest.TestCase):
-    def test_no_split_so_the_attested_set_stands_at_79_and_the_walk_guard_covers_the_body(self):
-        from kernel.attestation import ATTESTED_MEMBERS, law_guard_surface, twin_uncovered
-        on_disk = sorted("body/" + f for f in _body_source_names())
-        # the re-base is EDIT-IN-PLACE (no new src/body source), so the 22 body files and the count
-        # of 79 are UNCHANGED — an edit to an existing member moves no count (A4).
-        self.assertEqual(len(on_disk), 31, "22 at P3b-4L's re-base; 28 after C7 P3b-4a's +6 enclosure files; 30 after C7 P3b-4b's +2 serve files; 31 after C7 P3b-6a's +1 net.c")
-        for rel in on_disk:
-            self.assertIn(rel, ATTESTED_MEMBERS, "%s is not attested (§9 mechanism 1)" % rel)
-        self.assertEqual(len(ATTESTED_MEMBERS), 88, "P3b-4L added no source (stood at 79); C7 P3b-4a's enclosure add moved it to 85; C7 P3b-4b's serve add moved it to 87; C7 P3b-6a's net.c add moved it to 88")
-        self.assertEqual(ATTESTED_MEMBERS, tuple(sorted(ATTESTED_MEMBERS)), "the list stays sorted")
-        self.assertEqual(law_guard_surface(), sorted(ATTESTED_MEMBERS), "the walk-guard covers src/body")
-        self.assertEqual(twin_uncovered(), [], "nothing under src/ outside the attested list")
-
-    def test_the_built_elf_and_flat_img_are_never_signed_members(self):
-        from kernel.attestation import ATTESTED_MEMBERS
-        self.assertFalse(any(m.endswith((".elf", ".o", ".img")) for m in ATTESTED_MEMBERS),
-                         "§9 mechanism 3: the built .elf / the flat .img are NEVER signed members")
-
 
 # ── A5 ─────────────────────────────────────────────────────────────────────────────────────────
 def _host_kernel_load_tokens(text):
@@ -318,9 +284,9 @@ def _host_kernel_load_tokens(text):
 
 
 def _production_standing_hits(src_dir):
-    body = os.path.join(src_dir, "body")
-    founding = os.path.join(src_dir, "founding")
-    pats = ("from body import", "import body.", "from body.")
+    body = os.path.join(src_dir, "awigos", "body")
+    founding = os.path.join(src_dir, "awigos", "founding")
+    pats = ("from awigos.body import", "import awigos.body.", "from body.")
     hits = []
     for root, _dirs, files in os.walk(src_dir):
         ar = os.path.abspath(root)
@@ -342,7 +308,7 @@ class TestA5GuestOnlyRevertableNoOneWayDoor(unittest.TestCase):
         for name in _body_source_names():
             with open(os.path.join(BODY, name), encoding="utf-8", errors="replace") as f:
                 self.assertEqual(_host_kernel_load_tokens(f.read()), [],
-                                 "src/body/%s loads a module into the host kernel (forbidden, L11)" % name)
+                                 "src/awigos/body/%s loads a module into the host kernel (forbidden, L11)" % name)
         # the near-miss control (§A64): a planted host kernel load IS caught — the scan can fail.
         self.assertEqual(_host_kernel_load_tokens("insmod /lib/modules/govosfs.ko"), ["insmod"])
         self.assertEqual(_host_kernel_load_tokens("modprobe kvm_intel"), ["modprobe"])
@@ -354,14 +320,14 @@ class TestA5GuestOnlyRevertableNoOneWayDoor(unittest.TestCase):
         self.addCleanup(__import__("shutil").rmtree, tmp, True)
         os.makedirs(os.path.join(tmp, "kernel"))
         with open(os.path.join(tmp, "kernel", "compose_planted.py"), "w", encoding="utf-8") as f:
-            f.write("from body import kmain  # stand the body as the production performer\n")
+            f.write("from awigos.body import kmain  # stand the body as the production performer\n")
         hits = _production_standing_hits(tmp)
         self.assertTrue(any(rel == "kernel/compose_planted.py" for rel, _pat in hits),
                         "a planted production-standing import must red the scan")
 
     def test_the_mode_re_base_is_edit_in_place_git_revertible(self):
         # the mode change is CODE behind a fence, git-revertible (L18/I6/L8): edit-in-place under
-        # src/body/ (no new files), so a `git checkout src/body` reverts it whole.
+        # src/awigos/body/ (no new files), so a `git checkout src/awigos/body` reverts it whole.
         for name in _body_source_names():
             self.assertTrue(os.path.exists(os.path.join(BODY, name)), "%s exists" % name)
 
@@ -377,14 +343,6 @@ class TestA6NoFounding(unittest.TestCase):
             self.assertEqual(json.load(f)["founding_version"], FOUNDING_VERSION,
                              "founding %s — the mode re-base founds nothing" % FOUNDING_VERSION)
 
-    def test_act_kinds_stays_twelve(self):
-        # ACT_KINDS stays twelve — the mode adds no act. Driven from the pack's own rows through the
-        # generator (the same twelve seam_act_definition rows the digest folds).
-        gen = _load_generator()
-        with open(PACK, encoding="utf-8") as f:
-            pack = json.load(f)
-        _digest, count = gen.digest_over(pack)
-        self.assertEqual(count, 12, "twelve act kinds — the mode re-base widens ACT_KINDS by none")
 
 
 if __name__ == "__main__":

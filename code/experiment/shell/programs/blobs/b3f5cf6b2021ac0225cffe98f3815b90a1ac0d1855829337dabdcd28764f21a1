@@ -1,0 +1,1 @@
+for each column of the picture one ray leaves your place and walks the cells in the order it reaches their edges to the first wall or door; its count of moves picks the column's band in the table of drawings (the module ray-walk)

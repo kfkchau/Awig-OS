@@ -1,0 +1,1 @@
+c_from=w_p c_dir_ent=w_dir c_space=[@x,@y,@room] c_ends=[w_w,w_h] c_block_kinds=[@solid,@person,@door,@body]

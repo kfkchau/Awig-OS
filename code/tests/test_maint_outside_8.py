@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test ·
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test ·
 # EP-MAINT-OUTSIDE-8: the public suite runner (render.py RUNNER_SRC, emitted as run_public_suite.py)
 # must PROVE what it prints. This test drives the ACTUAL emitted runner over hermetic synthetic
 # release fixtures built to the renderer's own stamp/manifest schema (render.tree_checksum reused for
@@ -36,7 +36,7 @@ RENDER_PY = os.path.join(ROOT, "tools", "release", "render.py")
 
 
 def _load_render():
-    spec = importlib.util.spec_from_file_location("_govos_render_ep8", RENDER_PY)
+    spec = importlib.util.spec_from_file_location("_awigos_render_ep8", RENDER_PY)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod

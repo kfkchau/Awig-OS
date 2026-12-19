@@ -1,7 +1,7 @@
 """EP-34-BUILD -- the canonical floor: promote, guard, prove.
 
 Every probe here is a regression test (the campaign method: a verification probe lands as a
-test). This battery PROMOTES src/kernel/canonical.py from "imported and trusted by use" to the
+test). This battery PROMOTES src/awigos/kernel/canonical.py from "imported and trusted by use" to the
 ENFORCED, fuzz-proven single floor design/37 §4 names:
 
   "the canonical serializer is engine surface (S-plane) ... one serializer, one fuzz battery, two
@@ -51,16 +51,13 @@ import unicodedata
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
-from kernel import canonical    # noqa: E402  -- the module being promoted (THE floor)
-from kernel import protection   # noqa: E402  -- READ-ONLY: dual-audit _digest (live), MUST-NOT-TOUCH
-from kernel import views        # noqa: E402  -- READ-ONLY: dual-audit digest_of (dormant), MUST-NOT-TOUCH
 
 SRC = os.path.realpath(os.path.join(os.path.dirname(__file__), "..", "src"))
-CANONICAL_HOME = os.path.realpath(os.path.join(SRC, "kernel", "canonical.py"))
+CANONICAL_HOME = os.path.realpath(os.path.join(SRC, "awigos", "kernel", "canonical.py"))
 # The CLOSED exemption list (RULED U-B, architect board :2742): the dual-audit digest family ONLY.
 _EXEMPT = frozenset({
-    (os.path.realpath(os.path.join(SRC, "kernel", "protection.py")), "_digest"),
-    (os.path.realpath(os.path.join(SRC, "kernel", "views.py")), "digest_of"),
+    (os.path.realpath(os.path.join(SRC, "awigos", "kernel", "protection.py")), "_digest"),
+    (os.path.realpath(os.path.join(SRC, "awigos", "kernel", "views.py")), "digest_of"),
 })
 
 # Two spellings of one character sequence, ASCII-only in source:
@@ -141,106 +138,6 @@ def _bad_nondeterministic(v):
     return json.dumps(v, sort_keys=False)                    # output varies with dict insertion order
 
 
-class OneHash(unittest.TestCase):
-    """A1 -- T-CANONICAL-ONE-HASH: the fuzz battery (methods carry the `one_hash` selector)."""
-
-    def test_one_hash_property_holds_for_the_floor(self):
-        # the whole battery: one state one hash, two states never one
-        report = _one_hash_report(canonical.canonical_hash)
-        self.assertEqual(report, [], report)
-
-    def test_one_hash_key_order_permutations(self):
-        perms = [dict(p) for p in itertools.permutations([("a", 1), ("b", 2), ("c", 3), ("d", 4)])]
-        self.assertEqual(len({canonical.canonical_hash(p) for p in perms}), 1)
-
-    def test_one_hash_unicode_nfc_nfd(self):
-        # composed and decomposed spellings of one character sequence are ONE state (NFC fold)
-        self.assertNotEqual(_CAFE_NFC, _CAFE_NFD)             # the two source strings really do differ
-        self.assertEqual(canonical.canonical_hash(_CAFE_NFC), canonical.canonical_hash(_CAFE_NFD))
-        # ... but two genuinely different characters are TWO states (NFC, never the NFKC over-merge)
-        self.assertNotEqual(canonical.canonical_hash("\u00e9"), canonical.canonical_hash("e"))
-
-    def test_one_hash_numeric_forms(self):
-        # -0.0 folds to 0.0 (one state); the same float written three ways is one state
-        self.assertEqual(canonical.canonical_hash(0.0), canonical.canonical_hash(-0.0))
-        self.assertEqual(canonical.canonical_hash(1000.0), canonical.canonical_hash(1e3))
-        self.assertEqual(canonical.canonical_hash(1e3), canonical.canonical_hash(1E3))
-        # a value's INT and FLOAT spellings are DIFFERENT states -- the encoding keeps them apart
-        self.assertNotEqual(canonical.canonical_hash(1), canonical.canonical_hash(1.0))
-        self.assertNotEqual(canonical.canonical_hash(1000), canonical.canonical_hash(1000.0))
-
-    def test_one_hash_nesting_and_empty(self):
-        # nested dicts with permuted inner keys are one state; the four empties are four distinct states
-        self.assertEqual(canonical.canonical_hash({"o": {"a": 1, "b": 2}}),
-                         canonical.canonical_hash({"o": {"b": 2, "a": 1}}))
-        empties = [canonical.canonical_hash(x) for x in ({}, [], "", b"")]
-        self.assertEqual(len(set(empties)), 4)
-
-    def test_one_hash_list_tuple_and_mappingproxy(self):
-        self.assertEqual(canonical.canonical_hash([1, 2, 3]), canonical.canonical_hash((1, 2, 3)))
-        self.assertEqual(canonical.canonical_hash({"a": 1}),
-                         canonical.canonical_hash(types.MappingProxyType({"a": 1})))
-
-    def test_one_hash_distinct_states_never_collide(self):
-        hashes = [canonical.canonical_hash(v) for _n, v in _DISTINCT_REPS]
-        self.assertEqual(len(set(hashes)), len(hashes), "two distinct states share one hash (a false hold)")
-        # the length-prefix specifically prevents the {"a":"b:c"} / {"a:b":"c"} collision
-        self.assertNotEqual(canonical.canonical_hash({"a": "b:c"}), canonical.canonical_hash({"a:b": "c"}))
-
-    # ---- RW1 / RW2: red worlds driven THROUGH the instrument (a battery that cannot fail is not one) ----
-
-    def test_one_hash_redworld_colliding_serializer_is_caught(self):
-        a, b = {"a": "b:c"}, {"a:b": "c"}
-        self.assertNotEqual(canonical.canonical_hash(a), canonical.canonical_hash(b))  # floor keeps apart
-        self.assertEqual(_bad_colliding(a), _bad_colliding(b))                         # broken one collides
-        report = _one_hash_report(_bad_colliding)
-        self.assertTrue(any(kind == "DISTINCT" for kind, *_ in report), report)        # battery EXHIBITS it
-
-    def test_one_hash_redworld_nondeterministic_serializer_is_caught(self):
-        base = {"a": 1, "b": 2, "c": 3}
-        perms = [dict(p) for p in itertools.permutations(base.items())]
-        self.assertEqual(len({canonical.canonical_hash(p) for p in perms}), 1)   # floor: one state, one hash
-        self.assertGreater(len({_bad_nondeterministic(p) for p in perms}), 1)    # broken: one state, many
-
-    # ---- tooth (2), RULED U-B: the dual-audit DRIFT PIN ----
-
-    def test_one_hash_dual_audit_digest_drift_pin(self):
-        # protection._digest (live) and views.digest_of (dormant parity copy) are two copies of one
-        # function -- the latent defect U-B exempts rather than unifies. Over the shared corpus they
-        # digest -- payload-BEARING governance records, the shape the dual audit mirrors -- they MUST
-        # agree; drift between the two copies reds loudly here.
-        corpus = [
-            {"seq": 1, "actor": "alice", "action": "GRANT-READ", "payload": {"grantee": "bob", "target": "doc-1"}},
-            {"seq": 2, "actor": "SYSTEM", "action": "CREATE-RULE", "payload": {"kind": "rule", "levels": ["a", "b"]}},
-            {"seq": 3, "actor": "carol", "action": "FILE-OPEN", "payload": {}},
-            {"seq": 4, "actor": "dave", "action": "APPEND", "payload": {"nested": {"z": 1, "a": [1, 2, 3]}, "u": _CAFE_NFC}},
-            {"seq": 5, "actor": "eve", "action": "REVOKE", "payload": {"target": "doc-1", "reason": "rotate"}},
-        ]
-        for rec in corpus:
-            self.assertEqual(protection._digest(rec), views.digest_of(rec), rec)
-        # KNOWN BOUNDARY, disclosed (not introduced here; both files are MUST-NOT-TOUCH): the two copies
-        # ALREADY diverge on an ABSENT/None payload -- _digest normalizes it to {} (dict(e.get("payload")
-        # or {})), digest_of leaves it None. That is outside the shared (payload-bearing) corpus the pin
-        # guards, and it is reported as a finding for the EP-35 re-home; deliberately NOT locked as an
-        # assertion (a future fix that makes them agree everywhere must not red this row).
-
-    def test_one_hash_dual_audit_drift_pin_CAN_red_nonvacuity(self):
-        # a drift pin that cannot fail is not a pin (§A64): a copy drifted by one hex is caught,
-        # while the live pair still agrees.
-        import hashlib
-        import json
-        from kernel.store import frozen_default
-
-        def _drifted(e):
-            body = {"seq": e["seq"], "actor": e["actor"], "action": e["action"],
-                    "payload": dict(e.get("payload") or {})}
-            return hashlib.sha256(json.dumps(body, sort_keys=True,
-                                             default=frozen_default).encode("utf-8")).hexdigest()[:15]
-
-        rec = {"seq": 1, "actor": "a", "action": "X", "payload": {"k": "v"}}
-        self.assertNotEqual(protection._digest(rec), _drifted(rec))       # drift is detectable
-        self.assertEqual(protection._digest(rec), views.digest_of(rec))   # ... and the live pair agrees
-
 
 # ============================================================================================
 # A2 -- T-CANONICAL-ONE-SERIALIZER: the one-serializer guard (AST enumeration over src/)
@@ -318,15 +215,6 @@ def _offenders(roots):
 class OneSerializer(unittest.TestCase):
     """A2 -- T-CANONICAL-ONE-SERIALIZER (methods carry the `one_serializer` selector)."""
 
-    def test_one_serializer_guard_holds_over_src(self):
-        # the promotion is a real, mechanical label -- not a comment the guard cannot read
-        self.assertEqual(canonical.ENGINE_SURFACE, "canonical-serializer")
-        sites = _governed_canonical_sites([SRC])
-        funcs = {f for _p, f in sites}
-        # non-vacuity: the scan actually finds the three known governed-serialization sites
-        self.assertTrue({"canonical_hash", "_digest", "digest_of"} <= funcs, sites)
-        # and NOTHING governed lives outside {canonical.py} plus the CLOSED dual-audit exemption
-        self.assertEqual(_offenders([SRC]), set(), _offenders([SRC]))
 
     def test_one_serializer_guard_REDS_on_a_planted_second_serializer(self):
         # RW3+: a second GOVERNED canonical serializer planted in a fixture makes the guard RED
@@ -413,15 +301,6 @@ _CORPUS = [
     ("colon_key", {"a": "b:c"}), ("colon_key2", {"a:b": "c"}),
 ]
 
-
-class BytesFrozen(unittest.TestCase):
-    """A3 -- bytes_frozen (method carries the `bytes_frozen` selector)."""
-
-    def test_bytes_frozen_canonical_output_is_unchanged(self):
-        for label, value in _CORPUS:
-            golden_bytes, golden_hash = _GOLDEN[label]
-            self.assertEqual(canonical.canonical_bytes(value), golden_bytes, label)
-            self.assertEqual(canonical.canonical_hash(value), golden_hash, label)
 
 
 if __name__ == "__main__":

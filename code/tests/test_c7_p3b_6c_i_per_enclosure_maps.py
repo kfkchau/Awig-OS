@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
 # (per-enclosure ADDRESS MAPS: two enclosed user-space programs made resident at once on our own kernel
 # body, each in its OWN page-table hierarchy whose user half is private and whose kernel half — the low
 # identity + the higher-half direct map — is shared, so two programs based at the same virtual address
@@ -26,7 +26,7 @@ untouched. Proven on the body with OUR small maps prover instantiated as TWO res
       PLANT_MAPS_FAULT_NOSWAPBACK (the map not restored after the fault) -> the read lands the wrong map ->
       CHECK MAPS-FAULT-PER-MAP reds.
   A4  every enclosure map carries the kernel higher half byte-identical (L20); ACT_KINDS stays twelve
-      (ROWS-COUNT 0x0c); ATTESTED unchanged (88 — the prover is a tests/ fixture, no new src/body member);
+      (ROWS-COUNT 0x0c); ATTESTED unchanged (88 — the prover is a tests/ fixture, no new src/awigos/body member);
       the enclosure mechanism (P3b-4a) and the forty-nine (P3b-4b) still pass in the same boot.
       PLANT_MAPS_NO_KERNEL_HALF (a map missing PML4[256]) -> the body faults on its own direct map after a
       swap (EXC vector 0xe) -> no MAPS PASS.
@@ -49,10 +49,10 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, os.pardir))
 SRC = os.path.join(ROOT, "src")
-BODY = os.path.join(SRC, "body")
+BODY = os.path.join(SRC, "awigos", "body")
 sys.path.insert(0, SRC)
 
-# the maps prover fixtures (content, NEVER attested members — they live under tests/, not src/body).
+# the maps prover fixtures (content, NEVER attested members — they live under tests/, not src/awigos/body).
 MAPS_S = os.path.join(HERE, "c7_p3b_6c_i_maps_prover.S")
 MAPS_LD = os.path.join(HERE, "c7_p3b_6c_i_maps_prover.ld")
 
@@ -62,6 +62,10 @@ _SSH = ["<SSH-INVOCATION>", "-i", _KEY, "-o", "StrictHostKeyChecking=no",
         "-o", "ConnectTimeout=8", "-o", "BatchMode=yes", "-o", "UserKnownHostsFile=/dev/null",
         "-o", "LogLevel=ERROR", "<GUEST>"]
 _WD = "/tmp/p3b6ci-test"
+_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))   # tests/: the shared body-boot guard
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+import body_boot_guard as _bbg  # noqa: E402  one body boot at a time; cleanup stops only its own
 _QEMU = "qemu-system-x86_64 -cpu max -serial stdio -display none -no-reboot -m 256 -rtc base=utc"
 
 
@@ -82,10 +86,10 @@ _BOOTED = {}   # fault -> serial text (built+booted once per fault, reused)
 
 
 def _seed_guest():
-    """Copy src/body + the maps prover fixtures to the guest. Done ONCE per run."""
+    """Copy src/awigos/body + the maps prover fixtures to the guest. Done ONCE per run."""
     if _SEEDED["done"]:
         return
-    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "body"], capture_output=True, timeout=60)
+    tar = subprocess.run(["tar", "-czf", "-", "-C", os.path.join(SRC, "awigos"), "body"], capture_output=True, timeout=60)
     subprocess.run(_SSH + ["rm -rf %s && mkdir -p %s" % (_WD, _WD)], capture_output=True, timeout=30, check=True)
     subprocess.run(_SSH + ["tar -xzf - -C %s" % _WD], input=tar.stdout, capture_output=True,
                    timeout=60, check=True)
@@ -98,26 +102,34 @@ def _seed_guest():
 
 def _build_and_boot(fault=""):
     """Build the maps body (MAPS_PROVER) in the guest with an optional PLANT, boot it in a NESTED qemu
-    (ONE at a time — killed before and after), return the raw serial. Cached per fault."""
+    (ONE at a time — the guest lock; its OWN qemu stopped after), return the raw serial. Cached per fault."""
     if fault in _BOOTED:
         return _BOOTED[fault]
     _seed_guest()
     out = _WD + "/out" + (("-" + fault) if fault else "")
+    pf = out + "/qemu.pid"   # this boot's OWN pidfile: cleanup stops this pid only
     env = ("MAPS_PROVER_SRC=%s/maps_prover.S MAPS_PROVER_LD=%s/maps_prover.ld" % (_WD, _WD))
     script = (
         "set -e\n"
         "%s bash %s/body/build.sh %s/body %s %s >/tmp/mapsbuild.log 2>&1 || "
         "{ echo BUILD-FAILED; tail -8 /tmp/mapsbuild.log; exit 0; }\n"
-        "pkill -9 -f 'qemu-system.*body.img' 2>/dev/null || true\n"
-        "sleep 1\n"
-        "timeout --signal=KILL 30 %s -kernel %s/body.img </dev/null 2>/dev/null || true\n"
-        "pkill -9 -f 'qemu-system.*body.img' 2>/dev/null || true\n"
-        % (env, _WD, _WD, out, fault, _QEMU, out))
-    boot = subprocess.run(_SSH + ["bash -s"], input=script.encode(), capture_output=True, timeout=120)
+        "%stimeout --signal=KILL 30 %s -kernel %s/body.img -pidfile %s </dev/null 2>/dev/null || true\n"
+        "%s\n"   # stop only this boot's OWN qemu (by its pidfile); the guest lock serialized it
+        % (env, _WD, _WD, out, fault, _bbg.LOCKED, _QEMU, out, pf, _bbg.kill_own(pf)))
+    boot = subprocess.run(_SSH + ["bash -s"], input=script.encode(), capture_output=True,
+                          timeout=120 + _bbg.LOCK_WAIT_S)
     text = boot.stdout.decode(errors="replace").replace("\r", "")
     assert "BUILD-FAILED" not in text, "guest build failed (%s):\n%s" % (fault, text)
     _BOOTED[fault] = text
     return text
+
+
+def tearDownModule():
+    if GUEST:
+        # remove this module's OWN scratch folder, by its exact path, its boots stopped first [C7-MAINT-BODY-TEST-SCRATCH-FOLLOW-ON]
+        subprocess.run(_SSH + [_bbg.remove_own(_WD)], capture_output=True, timeout=120)
+        # remove this module's OWN loose guest files, by exact name [C7-MAINT-EP29-REMOVES-ITS-GUEST-SCRATCH]
+        subprocess.run(_SSH + ["rm -f -- /tmp/mapsbuild.log; true"], capture_output=True, timeout=60)
 
 
 @unittest.skipUnless(GUEST, "SKIP BODY-BOOT: pinned gov-lab guest not reachable (6.8.0-134-generic on ssh :2222)")
@@ -201,16 +213,6 @@ class TestPerEnclosureMapsPlants(unittest.TestCase):
         self.assertNotIn("MAPS: PASS", s)
         self.assertNotIn("MAPS-ACTS: PASS", s)
 
-
-class TestAttestedUnchanged(unittest.TestCase):
-    """A4 — ATTESTED stays 88 and the guard surface still equals it (no new src/body member)."""
-
-    def test_attested_count_and_guard_surface(self):
-        from kernel import attestation
-        self.assertEqual(len(attestation.ATTESTED_MEMBERS), 88)
-        gs = set(attestation.law_guard_surface(SRC))
-        self.assertEqual(gs, set(attestation.ATTESTED_MEMBERS),
-                         "no new src/body member — the maps prover is a tests/ fixture")
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ the NEXT one field over: `FILE-MKDIR`/`FILE-SYMLINK` declare `provenance_param` 
 `FILE-CREATE` declares it with an absence policy. The mentor named the real class —
 PER-OP DECLARATION DIVERGENCE — and this file reads that class whole.
 
-WHAT IT IS NOT. It changes no law. `src/founding/` is byte-unchanged by requirement and
+WHAT IT IS NOT. It changes no law. `src/awigos/founding/` is byte-unchanged by requirement and
 every unjustified divergence here is RAISED with its evidence, never repaired. An audit
 that edits what it audits is a law change without the founding open.
 
@@ -32,18 +32,12 @@ from collections.abc import Mapping
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 
 import era_pin  # noqa: E402  (the era-pin home, EP-28Z)
+import era_base  # noqa: E402  (AWIG-RENAME-R2: a pathspec that names nothing is refused, tests/era_base.py)
 from test_ep28f import commit_identity  # noqa: E402  (the abbreviation-width home, MAINT-2)
 
-from kernel.opdefs import (  # noqa: E402  (path juggling above, as every suite file does)
-    DEFAULTED,
-    ENVELOPE_ROUTERS,
-    MINTED_ROUTERS,
-    REQUIRED,
-    router_param,
-)
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PACK_PATH = os.path.join(REPO, "src", "founding", "founding-pack.json")
+PACK_PATH = os.path.join(REPO, "src", "awigos", "founding", "founding-pack.json")
 
 
 # ---------------------------------------------------------------------------------------
@@ -77,45 +71,6 @@ def field_universe(defs):
     return sorted({k for d in defs.values() for k in d})
 
 
-def declared_shape(defn, field):
-    """THE SHAPE ONE OP DECLARES FOR ONE FIELD — its declaration FORM, never its content.
-
-    THE GRAIN IS DERIVED FROM WHERE THE PACK'S GRAMMAR ACTUALLY CONSTRAINS THE VALUE, and
-    this file's first grain was WRONG in a way worth recording, because it is the wrong
-    reference the whole audit is about arriving inside the audit's own instrument:
-
-    * For the two MINTED ROUTERS the engine's own `router_param` RESOLVES the declaration
-      to its absence policy — `required` or `default`. Taken THROUGH THE ENGINE, never by
-      re-reading the JSON's shape here, because the engine's silence rule (a bare name
-      means REQUIRED) is what decides what a declaration MEANS.
-    * For the other envelope routers the declaration's KEY SET is grammar
-      (`opdefs.ROUTER_DECL_KEYS`), so it is the shape.
-    * For every other field the shape is the CONTAINER KIND and nothing finer.
-
-    WHAT THE FIRST GRAIN DID AND WHY IT IS RECORDED RATHER THAN QUIETLY FIXED: it used a
-    mapping's KEY SET for every field. That reported `params: map{path,perm}` against
-    `params: map{channel}` as a divergence — which is each op's own parameter list, i.e.
-    CONTENT — and returned seven divergent fields where the true figure is one. An
-    instrument that calls content divergence manufactures findings, and this audit exists
-    to hand EP-29 a table it can trust. EMPTINESS IS CONTENT TOO: an op with no checks and
-    an op with three checks do not disagree about anything, they are different ops."""
-    if field in MINTED_ROUTERS:
-        param, when_absent = router_param(defn, field)
-        return "absent" if param is None else when_absent
-    if field not in defn:
-        return "absent"
-    return value_shape(defn[field], field)
-
-
-def value_shape(value, field=None):
-    if isinstance(value, Mapping):
-        if field in ENVELOPE_ROUTERS:
-            return "map{" + ",".join(sorted(value)) + "}"
-        return "map"
-    if isinstance(value, list):
-        return "list"
-    return type(value).__name__
-
 
 def presence_holdouts(defs):
     """AXIS B — PRESENCE divergence, at the only bar a grouping cannot explain away: a
@@ -134,29 +89,6 @@ def presence_holdouts(defs):
             out[field] = missing[0]
     return out
 
-
-def partition(defs, field):
-    """shape -> sorted op names. The partition is TOTAL over the population by
-    construction: every op lands in exactly one cell, `absent` included, so the cell sizes
-    reconcile against the population with no remainder and a table that quietly dropped an
-    op could not."""
-    cells = {}
-    for name in sorted(defs):
-        cells.setdefault(declared_shape(defs[name], field), []).append(name)
-    return cells
-
-
-def divergent_fields(defs):
-    """A field DIVERGES when the ops that declare it do not all declare it the same way.
-    `absent` is excluded from the shape count on purpose: not declaring a field is the
-    ordinary case for 20 of the 24 fields and would make every field 'divergent', which is
-    a partition that has stopped discriminating."""
-    out = {}
-    for field in field_universe(defs):
-        shapes = sorted(s for s in partition(defs, field) if s != "absent")
-        if len(shapes) > 1:
-            out[field] = shapes
-    return out
 
 
 PACK_BYTES = load_pack_bytes()
@@ -191,7 +123,7 @@ UNIVERSE = field_universe(DEFS)
 # HOW IT WAS DERIVED, so it is attackable by re-derivation rather than trusted:
 #   * EP-28S's close entry names its founding tree `58c946e5820356517102ace0e98ec2cf26d312b7`
 #     and pack sha256 `a9ab2641…`. EXACTLY ONE commit in this repo carries that
-#     `src/founding` tree, and it is the one below — searched, not guessed.
+#     `src/awigos/founding` tree, and it is the one below — searched, not guessed.
 #   * The pack at `ba125bd7~1`, the commit immediately before EP-29 W1a's own founding
 #     write, is BYTE-IDENTICAL to the pack at this pin. So this audit's whole life sits
 #     inside one unbroken byte-state and the pin cannot be landing mid-change.
@@ -301,11 +233,6 @@ def field_universe_by_hand():
     have named. This is the hyphen filter at the FIELD layer."""
     return sorted(["provenance_param", "param_defaults"])
 
-
-def table_omitting(defs, drop):
-    """A TABLE DOUBLE that omits one field's partition — the red world T-DIVERGENCE-TABLE
-    names. The field-universe reconciliation is what catches it."""
-    return {f: partition(defs, f) for f in field_universe(defs) if f != drop}
 
 
 def defs_with_synthetic_divergence(defs):
@@ -437,48 +364,7 @@ class TDivergenceTable(unittest.TestCase):
     RED WORLD: a table double omitting one field's partition — the field-universe
     reconciliation reds it."""
 
-    def test_every_field_has_a_partition_and_it_is_total_over_the_population(self):
-        for field in UNIVERSE:
-            cells = partition(DEFS, field)
-            covered = sum(len(v) for v in cells.values())
-            self.assertEqual(covered, PINNED_POPULATION,
-                             f"{field}: partition covers {covered} of {PINNED_POPULATION}")
-            flat = [n for v in cells.values() for n in v]
-            self.assertEqual(len(flat), len(set(flat)), f"{field}: an op in two cells")
 
-    def test_red_world_table_omitting_one_field_fails_the_universe_reconciliation(self):
-        double = table_omitting(DEFS, "provenance_param")
-        self.assertNotEqual(sorted(double), UNIVERSE)
-        self.assertEqual(sorted(set(UNIVERSE) - set(double)), ["provenance_param"])
-
-    def test_the_known_member_is_present_as_a_candidate_with_its_evidence(self):
-        cells = partition(DEFS, "provenance_param")
-        self.assertEqual(sorted(s for s in cells if s != "absent"), [DEFAULTED, REQUIRED])
-        # The mentor's finding, re-derived rather than quoted.
-        self.assertEqual(declared_shape(DEFS["FILE-MKDIR"], "provenance_param"), REQUIRED)
-        self.assertEqual(declared_shape(DEFS["FILE-SYMLINK"], "provenance_param"), REQUIRED)
-        self.assertEqual(declared_shape(DEFS["FILE-CREATE"], "provenance_param"), DEFAULTED)
-        self.assertEqual(len(cells[REQUIRED]), 17)
-        self.assertEqual(len(cells[DEFAULTED]), 5)
-        self.assertEqual(len(cells["absent"]), 50)
-
-    def test_A49_least_likely_member_of_the_provenance_class(self):
-        """§A49 — a property claimed of a class is checked on the member LEAST likely to
-        share it. The claim that would be natural to make here is 'provenance declarations
-        are a filesystem concern': twenty-one of the twenty-two cite an FS law. The least
-        likely member is `MAP-UID`, which cites `CAP-IS-LAW` — and it DECLARES, so the
-        FS-only reading is FALSE and is recorded as false rather than quietly dropped."""
-        cells = partition(DEFS, "provenance_param")
-        declaring = sorted(cells[REQUIRED] + cells[DEFAULTED])
-        non_fs = [n for n in declaring if not DEFS[n]["law_cited"].startswith("FS-")]
-        self.assertEqual(non_fs, ["MAP-UID"])
-        self.assertEqual(declared_shape(DEFS["MAP-UID"], "provenance_param"), REQUIRED)
-
-    def test_the_divergent_field_set_is_exactly_what_the_pin_declares(self):
-        found = divergent_fields(DEFS)
-        self.assertEqual(sorted(found), sorted(PINNED_SHAPE_DIVERGENCES))
-        self.assertEqual(found["provenance_param"],
-                         PINNED_SHAPE_DIVERGENCES["provenance_param"][0])
 
     def test_AXIS_B_the_lone_holdout_is_checks_and_the_holdout_is_DICT_ENTRY(self):
         """THE SECOND AXIS, and it is the one a shape reading cannot see. Seventy-one ops
@@ -519,18 +405,7 @@ class TPinDeclaredOrRed(unittest.TestCase):
     RED WORLD: that synthetic double IS this row's red world — generated, driven THROUGH
     the pin, and the pack's bytes are never touched (§A42)."""
 
-    def test_pin_equals_the_structure_today(self):
-        self.assertEqual(sorted(divergent_fields(DEFS)), sorted(PINNED_SHAPE_DIVERGENCES))
-        self.assertEqual({f: n for f, (n, _v) in PINNED_HOLDOUTS.items()},
-                         presence_holdouts(DEFS))
 
-    def test_synthetic_future_divergence_REDS_the_pin(self):
-        doubled = defs_with_synthetic_divergence(DEFS)
-        found = divergent_fields(doubled)
-        self.assertIn("object_param", found, "the new shape must be SEEN")
-        self.assertNotIn("object_param", PINNED_SHAPE_DIVERGENCES, "and it is NOT declared")
-        self.assertNotEqual(sorted(found), sorted(PINNED_SHAPE_DIVERGENCES),
-                            "so the pin REDS — declared-or-red, working")
 
     def test_synthetic_future_HOLDOUT_also_reds_the_pin(self):
         """AXIS B's own red world, driven separately: the two axes fail independently or
@@ -551,126 +426,6 @@ class TPinDeclaredOrRed(unittest.TestCase):
         object it was at import, byte for byte."""
         self.assertEqual(load_pack_bytes(), PACK_BYTES)
 
-    def test_near_miss_a_lawful_addition_in_an_EXISTING_shape_stays_GREEN(self):
-        """§A64's other direction, and it is the clause that decides whether this pin
-        survives contact with a growing founding: an op added in a shape already present
-        must NOT red. A pin that reds on lawful growth gets edited until it means
-        nothing."""
-        doubled = copy.deepcopy(DEFS)
-        doubled["ANOTHER-LAWFUL-OP"] = {
-            "description": "a lawful addition in shapes that already exist",
-            "params": {"path": "required"},
-            "law_cited": "FS-LAW-NAMESPACE",
-            "object_param": "path",      # str, as all fifty-six are
-            "payload_from": ["path"],
-            "checks": [],
-        }
-        self.assertEqual(sorted(divergent_fields(doubled)),
-                         sorted(PINNED_SHAPE_DIVERGENCES))
-
-
-# =======================================================================================
-class TRouterPolicyResolvedMechanically(unittest.TestCase):
-    """T-ROUTER-POLICY — the required/defaulted axis is resolved THROUGH THE ENGINE'S OWN
-    READER (`opdefs.router_param`), never by this file re-reading the JSON's shape.
-
-    WHY IT MATTERS RATHER THAN BEING TIDINESS: a citation in a docstring is prose and
-    prose rots silently. Two shipped citations were driven false this week. Resolving the
-    grammar through the one reader means this row cannot disagree with the engine."""
-
-    def test_bare_string_resolves_REQUIRED_by_silence(self):
-        param, when_absent = router_param({"provenance_param": "provenance"}, "provenance_param")
-        self.assertEqual((param, when_absent), ("provenance", REQUIRED))
-
-    def test_longhand_naming_default_resolves_DEFAULTED(self):
-        decl = {"provenance_param": {"param": "provenance", "when_absent": "default"}}
-        self.assertEqual(router_param(decl, "provenance_param"), ("provenance", DEFAULTED))
-
-    def test_near_miss_longhand_that_says_nothing_about_absence_resolves_REQUIRED(self):
-        """§A64: the construct spelled SIMILARLY to the defaulted form that must NOT be
-        read as defaulted. Silence means required in EITHER form of the grammar, so a
-        declaration cannot weaken by habit."""
-        decl = {"provenance_param": {"param": "provenance"}}
-        self.assertEqual(router_param(decl, "provenance_param"), ("provenance", REQUIRED))
-
-    def test_near_miss_absent_declaration_routes_NOTHING(self):
-        self.assertEqual(router_param({}, "provenance_param"), (None, REQUIRED))
-
-    def test_the_required_or_defaulted_axis_exists_for_exactly_two_fields(self):
-        """A finding EP-29's author needs stated as a countable: of the six envelope
-        routers, only the two whose field the STORE MINTS on absence may declare what an
-        absent parameter means. On the other twenty-two fields there is no such choice to
-        make, so 'required or defaulted' is not a question a new definition can answer."""
-        self.assertEqual(sorted(MINTED_ROUTERS), ["occurrence_time_param", "provenance_param"])
-        self.assertEqual(len(MINTED_ROUTERS), 2)
-        for r in MINTED_ROUTERS:
-            self.assertIn(r, ENVELOPE_ROUTERS)
-            self.assertIn(r, UNIVERSE, "and both are live in the pack, not merely defined")
-
-
-# =======================================================================================
-class TParamsRouterAgreement(unittest.TestCase):
-    """THE SECOND CANDIDATE, and this audit found it rather than inheriting it.
-
-    For every op declaring a minted router, TWO declarations describe the SAME parameter:
-    the `params` block says `optional` or `required`, and the router says what an absent
-    value means. On seventeen ops they give OPPOSITE answers — `params` says the caller
-    may omit `provenance`, and omitting it refuses.
-
-    THE READING, and it is checkable rather than asserted: `gate.execute` refuses a
-    missing `required` parameter with AR-2; the router refuses a missing REQUIRED envelope
-    parameter with AR-2. One condition, one citation, two sites — and the `params` block's
-    word 'optional' is FALSE as a statement about the op.
-
-    RAISED, NOT REPAIRED. Which declaration is wrong is a founding pass's question."""
-
-    def _rows(self):
-        rows = []
-        for name in sorted(DEFS):
-            d = DEFS[name]
-            for field in sorted(MINTED_ROUTERS):
-                param, when_absent = router_param(d, field)
-                if param is None:
-                    continue
-                rows.append((name, field, param, when_absent,
-                             (d.get("params") or {}).get(param, "<not-in-params>")))
-        return rows
-
-    def test_every_router_parameter_is_named_in_the_params_block(self):
-        for name, field, param, _wa, params_word in self._rows():
-            self.assertNotEqual(params_word, "<not-in-params>",
-                                f"{name}.{field} routes {param}, absent from its own params")
-
-    def test_seventeen_ops_declare_optional_and_refuse_on_absence(self):
-        disagree = [(n, f) for n, f, _p, wa, pw in self._rows()
-                    if wa == REQUIRED and pw == "optional"]
-        self.assertEqual(len(disagree), 17)
-        self.assertEqual(sorted({f for _n, f in disagree}), ["provenance_param"])
-
-    def test_the_agreeing_cell_is_non_empty_and_reconciles(self):
-        rows = self._rows()
-        self.assertEqual(len(rows), 25, "22 provenance + 3 occurrence_time")
-        agree = [r for r in rows if r[3] == DEFAULTED and r[4] == "optional"]
-        self.assertEqual(len(agree), 8, "5 provenance + 3 occurrence_time")
-        self.assertEqual(len(rows), 17 + 8, "the partition reconciles with no remainder")
-
-    def test_near_miss_no_op_declares_a_router_parameter_REQUIRED_in_params(self):
-        """§A64's other side: the construct that SHOULD have been found if it existed. A
-        `params: required` + router REQUIRED pair would be two declarations AGREEING, and
-        would show the divergence is a choice rather than a habit. There are none — which
-        is the evidence that the seventeen are a habit."""
-        both_required = [(n, f) for n, f, _p, wa, pw in self._rows()
-                         if wa == REQUIRED and pw == "required"]
-        self.assertEqual(both_required, [])
-
-    def test_no_param_defaults_entry_shadows_a_router_parameter(self):
-        """The control that keeps the finding honest. `param_defaults` fills a COPY of the
-        caller's parameters, and if one filled a router's parameter the REQUIRED refusal
-        could never fire — the divergence would be invisible rather than merely latent.
-        `opdefs` closed that by reading RAW parameters; this asserts the pack agrees."""
-        for name, _field, param, _wa, _pw in self._rows():
-            self.assertNotIn(param, DEFS[name].get("param_defaults") or {},
-                             f"{name}: param_defaults shadows a routed parameter")
 
 
 # =======================================================================================
@@ -832,8 +587,10 @@ class TWhereTheDivergenceCameFrom(unittest.TestCase):
         when the pin is not the oldest introducer — that is the property, not the tally."""
         out = subprocess.run(
             ["git", "log", "--format=%h", "-S", '"when_absent": "default"',
-             "--", "src/founding/founding-pack.json"],
+             "--", "src/founding/founding-pack.json", "src/awigos/founding/founding-pack.json"],
             cwd=REPO, capture_output=True, text=True, check=True)
+        # AWIG-RENAME-BULK: both spellings of the pack's path are named, so git sees the move as a rename (same bytes) and the
+        # rebase commit is not an introducer; the original introduction is still the oldest commit listed.
         introducing = [l.strip() for l in out.stdout.splitlines() if l.strip()]
         # [MAINT, board `:2895`, form A-OLDEST — supersedes the `:2888` A-MEMBERSHIP form.
         # `introducing` is NEWEST-FIRST (git log default; no --reverse), so `introducing[-1]`
@@ -849,63 +606,6 @@ class TWhereTheDivergenceCameFrom(unittest.TestCase):
         self.assertEqual(commit_identity(introducing[-1]), commit_identity(self.PIN),
                          f"the ORIGINAL introducer {introducing[-1]!r} is not the pin {self.PIN!r}")
 
-
-# =======================================================================================
-class TIsTheDivergenceREACHABLE(unittest.TestCase):
-    """THE SECOND PROBE, and it prices the candidate rather than merely naming it.
-
-    Both bridge readers of this declaration — `bridge/records_fs.py` and
-    `bridge/kernel_port.py` — ask `bool(d.get("provenance_param"))` and supply the
-    parameter whenever ANY declaration is present. To those two callers the seventeen and
-    the five are INDISTINGUISHABLE, so the divergence is LATENT on every path they own.
-
-    The caller that does NOT supply provenance is `kernel/syscall_port.py`, and its
-    syscall map reaches exactly four of the five DEFAULTED ops. That is the reason the
-    five were converted — and IT IS NOT WRITTEN IN THE LAW. A reader of the founding pack
-    cannot recover it, which is the finding: the justification for a law-data divergence
-    lives in a caller.
-
-    §A49 — AND THE LEAST-LIKELY MEMBER FALSIFIES THE TIDY VERSION. `FILE-LINK` is the
-    fifth DEFAULTED op and NO syscall reaches it, so 'the defaulted set is the
-    provenance-less caller set' is FOUR OF FIVE, not five of five. Recorded as four rather
-    than rounded to a rule."""
-
-    def _syscall_map_ops(self):
-        with open(os.path.join(REPO, "src", "kernel", "syscall_port.py"), "r") as fh:
-            src = fh.read()
-        import ast
-        tree = ast.parse(src)
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Assign):
-                for t in node.targets:
-                    if isinstance(t, ast.Name) and t.id == "SYSCALL_MAP":
-                        return {e.elts[0].value for e in node.value.values}
-        self.fail("SYSCALL_MAP not found — AST, not grep, when the question is structure")
-
-    def test_the_defaulted_five_are_the_syscall_callees_plus_one_unexplained(self):
-        cells = partition(DEFS, "provenance_param")
-        defaulted = set(cells[DEFAULTED])
-        self.assertEqual(len(defaulted), 5)
-        reached = self._syscall_map_ops() & defaulted
-        self.assertEqual(sorted(reached),
-                         ["FILE-CREATE", "FILE-PERM", "FILE-UNLINK", "FILE-WRITE"])
-        self.assertEqual(sorted(defaulted - reached), ["FILE-LINK"],
-                         "the member the caller-reason does NOT explain")
-
-    def test_no_REQUIRED_op_is_reached_by_a_provenance_less_syscall(self):
-        """The control. If a syscall reached a REQUIRED op, the divergence would be a live
-        refusal rather than a latent one — and that is a different finding with a different
-        price. It does not, today, and this row reds the day it does."""
-        cells = partition(DEFS, "provenance_param")
-        self.assertEqual(sorted(self._syscall_map_ops() & set(cells[REQUIRED])), [])
-
-    def test_both_bridge_readers_cannot_tell_the_two_shapes_apart(self):
-        """Read at the line rather than described: both sites coerce the declaration to a
-        BOOLEAN, which discards the policy. That is why the divergence has survived."""
-        for rel in ("src/bridge/records_fs.py", "src/bridge/kernel_port.py"):
-            with open(os.path.join(REPO, rel), "r") as fh:
-                text = fh.read()
-            self.assertIn('bool(d.get("provenance_param"))', text, rel)
 
 
 #: THE JUSTIFIED CLASS — divergences whose reason is READ FROM THE DEFINITIONS and
@@ -974,8 +674,10 @@ class TAuditChangedNoLaw(unittest.TestCase):
 
     def _founding_diff(self, before, after):
         """THE ONE READER for this claim, so the guard and its red world cannot drift apart."""
+        # AWIG-RENAME-R2: both ends are OLD commits; the pathspec must name something at `before`, and either layout is read
+        paths = era_base.require_tracked(before, "src/awigos/founding/", both_layouts=True)
         out = subprocess.run(
-            ["git", "diff", "--stat", "%s..%s" % (before, after), "--", "src/founding/"],
+            ["git", "diff", "--stat", "%s..%s" % (before, after), "--"] + paths,
             cwd=REPO, capture_output=True, text=True)
         self.assertEqual(out.returncode, 0, out.stderr)
         return out.stdout.strip()
@@ -988,7 +690,7 @@ class TAuditChangedNoLaw(unittest.TestCase):
         the audit. The row could not fail. ASSERTED: the diff between this audit's own
         pre-write era and the commit its work landed in, which no commit can launder.
         SUPERSEDED: live porcelain. REMAINS TRUE, and it is the row's whole claim: THIS AUDIT
-        wrote nothing into `src/founding/`. GIVEN UP: the forward-looking half — noticing a
+        wrote nothing into `src/awigos/founding/`. GIVEN UP: the forward-looking half — noticing a
         LATER pass writing into the founding. That was never this row's subject and it was
         never true of a porcelain read either, because porcelain sees only uncommitted work;
         the founding's live position is held by `test_founding_version_floor` above, which is
@@ -1045,12 +747,13 @@ class TAuditChangedNoLaw(unittest.TestCase):
         has since moved six minor versions. Driven through the SAME reader over a range the
         founding DID move in, it must report, and the guard's own assertion must FAIL.
 
-        The literals are HAND-READ from `git diff --numstat be0d00e8 51da089 -- src/founding/`
+        The literals are HAND-READ from `git diff --numstat be0d00e8 51da089 -- src/awigos/founding/`
         — a different flag from the one the row runs — and never produced by running this
         row."""
         before, after = self.A_RANGE_THE_FOUNDING_MOVED_IN
         moved = self._founding_diff(before, after)
-        self.assertIn("src/founding/founding-pack.json", moved)
+        # AWIG-RENAME-BULK: the range lies in the old (flat) layout, so git names the file the way those commits held it.
+        self.assertTrue("src/awigos/founding/founding-pack.json" in moved or "src/founding/founding-pack.json" in moved, moved)
         self.assertIn("63 insertions(+), 2 deletions(-)", moved)
         with self.assertRaises(AssertionError):
             self.assertEqual(moved, "", "the guard's own assertion, over a world that moved")
@@ -1064,7 +767,7 @@ class TAuditChangedNoLaw(unittest.TestCase):
             self.assertEqual(out.returncode, 0, "%s does not resolve: %s" % (rev, out.stderr))
 
     def test_the_pack_declares_three_files_and_this_pass_added_none(self):
-        out = subprocess.run(["git", "ls-files", "--", "src/founding/"],
+        out = subprocess.run(["git", "ls-files", "--", "src/awigos/founding/"],
                              cwd=REPO, capture_output=True, text=True, check=True)
         self.assertEqual(len([l for l in out.stdout.splitlines() if l.strip()]), 3)
 

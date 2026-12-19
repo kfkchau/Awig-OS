@@ -2,7 +2,7 @@
  "group": "10-info-pseudofs",
  "map_ref": "design/10-SYSCALL-CONFORMANCE-MAP.md \u00a710",
  "title": "Information & pseudo-filesystems",
- "subsystem_derivation": "03 \u00a75 (the ports \u2014 pseudo-filesystem surface). /proc and /sys are rendered as what they always morally were \u2014 computed views, now honestly derived from the record. Reads are CACHE-only reads over a computed view; their values reflect gov-os's true derived state, so byte-for-byte equality of dynamic fields is NOT promised \u2014 shape and schema are.",
+ "subsystem_derivation": "03 \u00a75 (the ports \u2014 pseudo-filesystem surface). /proc and /sys are rendered as what they always morally were \u2014 computed views, now honestly derived from the record. Reads are CACHE-only reads over a computed view; their values reflect Awig OS's true derived state, so byte-for-byte equality of dynamic fields is NOT promised \u2014 shape and schema are.",
  "active": false,
  "activates_at": null,
  "activation_note": "This group has no single home: design/36 \u00a76 lands the /proc files slices at EP-28 and the scheduling slices at EP-32, and names no home for the whole-system information calls (uname, sysinfo, getrusage, getrandom, syslog). Rows carry their own activates_at where the paper settles it and null where it does not; the nulls are raised, never guessed.",
@@ -18,7 +18,7 @@
    "recording_class": [
     "CACHE"
    ],
-   "conformance_note": "Computed identity view. sysname/release fields report gov-os's true identity (a governed kernel), while the ABI struct shape is identical. Programs that gate on version strings see gov-os's honest values (03 \u00a75).",
+   "conformance_note": "Computed identity view. sysname/release fields report Awig OS's true identity (a governed kernel), while the ABI struct shape is identical. Programs that gate on version strings see Awig OS's honest values (03 \u00a75).",
    "status": "ENCODED",
    "activates_at": "UNASSIGNED",
    "probe": null,
@@ -38,7 +38,7 @@
    "recording_class": [
     "CACHE"
    ],
-   "conformance_note": "Derived aggregates over recorded state + STREAM samples. Struct shape identical; values are gov-os's true derived state (some fields are honest-boundary observability, 03 \u00a71.5).",
+   "conformance_note": "Derived aggregates over recorded state + STREAM samples. Struct shape identical; values are Awig OS's true derived state (some fields are honest-boundary observability, 03 \u00a71.5).",
    "status": "ENCODED",
    "activates_at": "UNASSIGNED",
    "probe": null,
@@ -101,7 +101,7 @@
    "recording_class": [
     "CACHE"
    ],
-   "conformance_note": "CACHE-only read (computed view). The process list and per-process files are computed views over the record (03 \u00a75) \u2014 no record produced by reading them. Schema/field layout identical; dynamic values are gov-os's true state.",
+   "conformance_note": "CACHE-only read (computed view). The process list and per-process files are computed views over the record (03 \u00a75) \u2014 no record produced by reading them. Schema/field layout identical; dynamic values are Awig OS's true state.",
    "status": "ENCODED",
    "activates_at": "EP-28",
    "probe": null,

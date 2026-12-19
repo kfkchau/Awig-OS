@@ -1,4 +1,4 @@
-/* gov-os C7 P3b-6b — the BORROWED TCP worker's glue (design/54 §7 P3b-6b; A6/L5/L19).
+/* Awig OS C7 P3b-6b — the BORROWED TCP worker's glue (design/54 §7 P3b-6b; A6/L5/L19).
  *
  * CONFIGURATION ONLY. Compiled with the UNMODIFIED lwIP 2.2.0 core + the stack's OWN example
  * (src/apps/lwiperf/lwiperf.c, UNMODIFIED — the prover, L19) into a static NO_SYS worker. Our glue is:

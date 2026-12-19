@@ -1,0 +1,1 @@
+rate {v_qa} {v_ua} is {v_qb} {v_ub} | {v_amount} times {v_mul} = {v_prod} | {v_prod} over {v_div} = {v_res}

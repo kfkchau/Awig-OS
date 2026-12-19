@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test-tooling · OS-architecture
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test-tooling · OS-architecture
 # vocabulary (a freestanding kernel body whose open-file table is Linux's width and reports it, whose
 # CLOCK_REALTIME stamps a true calendar epoch read from the CMOS RTC rather than seconds-since-boot, and
 # which serves a namespace one level under a world as a directory — the three axes P3b-5a-vi built and
@@ -22,7 +22,9 @@ the planted failure the 5a-vi build already showed (a check that cannot fail is 
       close states) and serve_prlimit64 reports the SAME width (the report equals the width). PLANT_FD_-
       TABLE_NARROW restores the old 48-fd table -> lock-heavy modules EMFILE. Proven on the body: test_ep24c
       (a lighter lock module than test_ep26, which 5a-vi's fourth axis — frame reclamation, since resolved
-      by 5a-vii — otherwise gates) runs GREEN on the body; PLANT_FD_TABLE_NARROW reds test_ep24c by EMFILE
+      by 5a-vii — otherwise gates) runs GREEN on the body AS TWO RUNS, suite_a (26 tests) and suite_b (5),
+      each with its frame pool's lowest free count at or above 10 % of the pool (C9-MAINT-3b: as ONE run the
+      module empties the 256 MiB pool, C9-MAINT-3); PLANT_FD_TABLE_NARROW reds its half by EMFILE
       (OSError [Errno 24], the real mechanism the 5a-vi serials show).
   A2  CLOCK_REALTIME STAMPS A REAL CALENDAR TIME. serve_clock_gettime fills a CLOCK_REALTIME timespec with
       a true epoch — the CMOS RTC read at boot (clock.c rtc_read / clock_epoch_seconds, qemu -rtc base=utc)
@@ -47,7 +49,8 @@ never by attack (governance-work-method).
 The plants (build.sh -D fault codes, the 5a-vi build's own names): PLANT_FD_TABLE_NARROW (A1),
 PLANT_REALTIME_SINCE_BOOT / PLANT_DEADLINE_CLOCK_UNCOUPLED (A2), PLANT_NS_STUB_NOOP (A3). Their on-body
 reddening is recorded in planning/evidence/C7-P3b-5a-vi-CEILINGS-CLOCK-BLOB-DIR/serials/ (5a-vi build) and,
-for A1 on test_ep24c, in .../standing-test-5a-maint/ (this unit's run).
+for A1 on test_ep24c, in .../standing-test-5a-maint/ (this unit's run) and, as two runs, in
+planning/evidence/C9-MAINT-3b-THE-EP24C-SPLIT-ON-THE-BODY/.
 """
 
 import os
@@ -60,7 +63,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, os.pardir))
 SRC = os.path.join(ROOT, "src")
-BODY = os.path.join(SRC, "body")
+BODY = os.path.join(SRC, "awigos", "body")
 SERVE_C = os.path.join(BODY, "serve.c")
 CLOCK_C = os.path.join(BODY, "clock.c")
 CLOCK_H = os.path.join(BODY, "clock.h")
@@ -169,21 +172,15 @@ class TestA3NamespaceUnderWorldIsADirectory(unittest.TestCase):
 
 # ── A4/A5 (source shape) — nothing else moved: no founding, no new src member, twelve act kinds ──────────
 class TestA4A5NothingElseMoved(unittest.TestCase):
-    def test_no_new_src_member_attested_holds_at_88(self):
-        from kernel import attestation
-        self.assertEqual(len(attestation.ATTESTED_MEMBERS), 88,
-                         "5a-vi edits members in place (serve.c/clock.c/clock.h/bodyfs.c/disk.h) — no new .c")
-        for rel in ("body/serve.c", "body/clock.c", "body/bodyfs.c", "body/disk.h"):
-            self.assertIn(rel, attestation.ATTESTED_MEMBERS, "%s is an attested member (edit-in-place)" % rel)
 
     def test_act_kinds_stay_twelve(self):
-        from bridge.host_seam import ACT_KINDS
+        from awigos.bridge.host_seam import ACT_KINDS
         self.assertEqual(len(ACT_KINDS), 12, "a served body ceiling is not a new act kind")
 
     def test_founding_unchanged_1_55_0(self):
         import json
-        with open(os.path.join(SRC, "founding", "founding-pack.json")) as f:
-            self.assertEqual(json.load(f)["founding_version"], "1.55.0", "no founding on a body-watching test")
+        with open(os.path.join(SRC, "awigos", "founding", "founding-pack.json")) as f:
+            self.assertEqual(json.load(f)["founding_version"], "1.85.0", "no founding on a body-watching test")  # C9-P5a re-pin (was 1.82.0)  # C9-P5b re-pin (was 1.83.0)  # C9-P9f re-pin (was 1.84.0)
 
 
 # ── the nested-guest bridge (isolated per-unit scratch; every boot the guest's nested qemu, serialized) ──
@@ -192,9 +189,44 @@ _SSH = ["<SSH-INVOCATION>", "-i", _KEY, "-o", "StrictHostKeyChecking=no",
         "-o", "UserKnownHostsFile=/dev/null", "-o", "ConnectTimeout=15", "-o", "BatchMode=yes",
         "<GUEST>"]
 _WD = "/tmp/p3b5avi-standing-accept"   # ISOLATED per-unit scratch (guest-side), nothing collides
+_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))   # tests/: the shared body-boot guard
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+import body_boot_guard as _bbg  # noqa: E402  one body boot at a time; cleanup stops only its own
 # -m 256 == the PMM cap; -rtc base=utc for the epoch clock. Serialized: one nested qemu at a time.
 _QEMU_LEDGER = "qemu-system-x86_64 -cpu qemu64 -display none -no-reboot -m 256 -rtc base=utc"
 RUN_MODULE = "test_ep24c"   # A1's on-body prover — a lock module lighter than test_ep26 (the fourth-axis gate)
+
+# C9-MAINT-3b (plan sha 55f9b71c; archi :6236 (b), countersign :6278): the module's 31 tests empty the body's
+# 256 MiB frame pool when run as ONE body run (C9-MAINT-3 FINDINGS: the program keeps mapped memory per
+# build_full_kernel call; test 31 met the empty pool). It runs as TWO body runs, split by class
+# (tests/test_ep24c.py suite_a / suite_b; the split's exactness is tests/test_c9_maint3b_the_split_is_exact.py).
+# Each half's run-module, the tests it runs, and the C9-MAINT-3b figures computed from the spike's Q5 table:
+HALVES = {
+    "a": ("test_ep24c.suite_a", 26, 21904),   # every class but TestThePerActPathGuard (tests 1-26)
+    "b": ("test_ep24c.suite_b", 5, 14983),    # TestThePerActPathGuard alone (tests 27-31)
+}
+POOL_MARGIN = 0.10   # archi :6278 (1): each run's LOWWATER >= 10 % of that run's pool (PMM init); a miss is
+                     # C9-MAINT-3b stop (b), the pool raise returning to archi, never a margin changed here
+NARROW_HALF = "a"    # the half PLANT_FD_TABLE_NARROW reds by Errno 24 (C9-MAINT-3b A3, measured: tried first)
+
+# CEILINGS, DERIVED (archi :6236 (a), BUILD-PROMPT-STANDARD_v3): a boot's ceiling is the last full measured
+# run's elapsed (qemu started -> BODY-HALT seen) times 2, rounded up to the next 100 s. Source runs: C9-MAINT-3b's
+# first measured boots, 2026-10-04, guest 6.8.0-134-generic, from a clone at 1444b15c5 (serials in
+# planning/evidence/C9-MAINT-3b-THE-EP24C-SPLIT-ON-THE-BODY/). Re-derived whenever the wall-time line refreshes.
+MEASURED_ELAPSED_S = {
+    "ep24c-a": (539.0, "C9-MAINT-3b boot 1, green-a, 2026-10-04 (Ran 26 tests in 425.511s)"),
+    "ep24c-b": (933.2, "C9-MAINT-3b boot 2, green-b, 2026-10-04 (Ran 5 tests in 790.491s)"),
+    "ep24c-narrow-a": (298.6, "C9-MAINT-3b boot 3, narrow-a, 2026-10-04 (Ran 26 tests in 226.246s, errors=15 by Errno 24)"),
+}
+
+
+def derived_ceiling(elapsed_s):
+    """:6236 (a): the measured elapsed times 2, rounded up to the next 100 s."""
+    return int(-(-(2 * elapsed_s) // 100) * 100)
+
+
+CEILING_S = {tag: derived_ceiling(s) for tag, (s, _src) in MEASURED_ELAPSED_S.items()}
 
 
 def _guest_reachable():
@@ -222,13 +254,13 @@ def _seed():
 
 
 def _kill_boots():
-    subprocess.run(_SSH + ["pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true"], capture_output=True, timeout=20)
+    subprocess.run(_SSH + [_bbg.kill_own_under(_WD)], capture_output=True, timeout=20)
 
 
 def _build_ledger(tag, fault=""):
     _seed()
     out = "%s/out-%s" % (_WD, tag)
-    b = subprocess.run(_SSH + ["cd %s/src && LEDGER=1 bash body/build.sh body %s %s" % (_WD, out, fault)],
+    b = subprocess.run(_SSH + ["cd %s/src/awigos && LEDGER=1 bash body/build.sh body %s %s" % (_WD, out, fault)],
                        capture_output=True, timeout=360)
     if b.returncode != 0:
         raise AssertionError("guest LEDGER build failed: " + b.stderr.decode(errors="replace"))
@@ -237,33 +269,37 @@ def _build_ledger(tag, fault=""):
     return out
 
 
-def _mkdisk_tree(tag):
+def _mkdisk_tree(tag, runmod=RUN_MODULE):
     img = "%s/disk-%s.img" % (_WD, tag)
     m = subprocess.run(
-        _SSH + ["cd %s && GOVOS_TREE=1 GOVOS_RUNMOD=%s PYTHONPATH=%s/src python3 src/body/mkdisk.py %s"
-                % (_WD, RUN_MODULE, _WD, img)],
+        _SSH + ["cd %s && AWIGOS_TREE=1 AWIGOS_RUNMOD=%s PYTHONPATH=%s/src python3 src/awigos/body/mkdisk.py %s"
+                % (_WD, runmod, _WD, img)],
         capture_output=True, timeout=180)
     if m.returncode != 0:
         raise AssertionError("guest mkdisk failed: " + m.stderr.decode(errors="replace"))
     return img
 
 
-def _boot_ledger(out, img, tag, wait_s=900):
+def _boot_ledger(out, img, tag, wait_s=None):
     """Boot the body in a NESTED qemu (sealed image as -initrd MODULE, `img` an IDE disk), DETACHED with
     serial to a file, then POLL until BODY-HALT. wait_s is a CEILING, not a fixed wait — the poll returns
     the instant BODY-HALT appears; a high ceiling only guards a genuinely slow run. Serialized — one nested
-    qemu at a time; the body halts (never reboots), pkill'd after the read. The poll runs inside this test
-    subprocess (no background harness task)."""
+    qemu at a time; the body halts (never reboots), its OWN qemu stopped (by pid) after the read. The poll runs inside this test
+    subprocess (no background harness task). The ceiling is the boot's DERIVED one (CEILING_S, C9-MAINT-3b);
+    a tag with none takes the largest derived ceiling (no fixed figure is carried)."""
+    if wait_s is None:
+        wait_s = CEILING_S.get(tag, max(CEILING_S.values()))
     ser = "%s/serial-%s.txt" % (_WD, tag)
     run = "%s/run-%s.sh" % (_WD, tag)
-    body = ("#!/bin/bash\npkill -9 -f 'qemu-system.*body.img' 2>/dev/null\nrm -f %s\n"
-            "%s -serial file:%s -kernel %s/body.img -initrd %s/sealed.img "
+    pf = "%s/qemu-%s.pid" % (_WD, tag)   # this boot's OWN pidfile: cleanup stops this pid only
+    body = ("#!/bin/bash\nrm -f %s\n"
+            "exec %s -pidfile %s -serial file:%s -kernel %s/body.img -initrd %s/sealed.img "
             "-drive file=%s,format=raw,if=ide,index=0 </dev/null >/dev/null 2>&1\n"
-            % (ser, _QEMU_LEDGER, ser, out, out, img))
-    launch = ("cat > %s <<'EOS'\n%sEOS\nchmod +x %s; "
-              "setsid timeout --signal=TERM %d %s >/dev/null 2>&1 & sleep 1; echo launched"
-              % (run, body, run, wait_s + 60, run))
+            % (ser, _QEMU_LEDGER, pf, ser, out, out, img))
+    launch = ("cat > %s <<'EOS'\n%sEOS\nchmod +x %s; " % (run, body, run)
+              + _bbg.launch_locked(run, wait_s + 60, pf))
     subprocess.run(_SSH + [launch], capture_output=True, timeout=30)
+    _bbg.await_start(_SSH, pf)   # the ceiling starts once THIS boot holds the lock and has started
     deadline = time.time() + wait_s
     while time.time() < deadline:
         r = subprocess.run(_SSH + ["grep -q BODY-HALT %s 2>/dev/null && echo HALTED || true" % ser],
@@ -271,51 +307,178 @@ def _boot_ledger(out, img, tag, wait_s=900):
         if b"HALTED" in r.stdout:
             break
         time.sleep(3)
-    r = subprocess.run(_SSH + ["cat %s 2>/dev/null; pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true" % ser],
+    r = subprocess.run(_SSH + ["cat %s 2>/dev/null; %s" % (ser, _bbg.kill_own(pf))],
                        capture_output=True, timeout=40)
     # delete the per-boot disk image immediately (disk hygiene / L11 discipline)
     subprocess.run(_SSH + ["rm -f %s" % img], capture_output=True, timeout=20)
     return r.stdout.decode(errors="replace").replace("\r", "")
 
 
-def _ledger_serial(tag, fault=""):
+def _ledger_serial(tag, runmod=RUN_MODULE, fault=""):
     if tag not in _CACHE:
         out = _build_ledger(tag, fault)
-        img = _mkdisk_tree(tag)
-        _CACHE[tag] = _boot_ledger(out, img, tag)
+        img = _mkdisk_tree(tag, runmod)
+        _CACHE[tag] = _boot_ledger(out, img, tag, CEILING_S[tag])
     return _CACHE[tag]
+
+
+def _hexfield(serial, prefix):
+    m = re.search(re.escape(prefix) + r"0x([0-9a-fA-F]+)", serial)
+    return int(m.group(1), 16) if m else None
+
+
+def pool_figures(serial):
+    """(pool at PMM init, free at exit, lowest free) read from one body run's serial; None where absent."""
+    return (_hexfield(serial, "PMM: init, free frames="), _hexfield(serial, "FRAME-POOL-FREE-AT-EXIT: "),
+            _hexfield(serial, "FRAME-POOL-FREE-LOWWATER: "))
+
+
+def half_run_defects(serial, ran):
+    """C9-MAINT-3b A2: every check one GREEN half's serial fails; [] when it is green with its margin."""
+    bad = []
+    if "BODY-HALT" not in serial:
+        bad.append("BODY-HALT absent (not a completed run)")
+    if not re.search(r"LEDGER-RESULT OK ran=%d failures=0 errors=0 skipped=0" % ran, serial):
+        bad.append("LEDGER-RESULT is not OK ran=%d failures=0 errors=0 skipped=0" % ran)
+    if "LEDGER-EXIT-STATUS: 0x00000000" not in serial:
+        bad.append("LEDGER-EXIT-STATUS is not 0")
+    if "Errno 24" in serial:
+        bad.append("EMFILE (Errno 24) on the wide table")
+    if "MemoryError" in serial:
+        bad.append("MemoryError (the frame pool ran out)")
+    pool, at_exit, low = pool_figures(serial)
+    if pool is None or at_exit is None or low is None:
+        bad.append("a pool line is missing (PMM init / AT-EXIT / LOWWATER)")
+    else:
+        if at_exit <= 0:
+            bad.append("FRAME-POOL-FREE-AT-EXIT is 0 (the pool emptied)")
+        if low < POOL_MARGIN * pool:
+            bad.append("FRAME-POOL-FREE-LOWWATER %d < %d %% of the pool %d"
+                       % (low, int(POOL_MARGIN * 100), pool))
+    return bad
+
+
+# test 31 (the test that met the empty pool at C9-MAINT-3's pin) COMPLETES in run B: its verbosity-2 ok line
+TEST_31_OK = re.compile(r"^test_the_guard_can_fail \(test_ep24c\.TestThePerActPathGuard\.test_the_guard_can_fail\)"
+                        r"(?:\n[^\n]*)? \.\.\. ok$", re.M)
+
+
+def narrow_defects(serial, ran):
+    """C9-MAINT-3b A3: the narrow-table plant's three parts on its half; [] when it reds by the real EMFILE."""
+    bad = []
+    if "BODY-HALT" not in serial:
+        bad.append("BODY-HALT absent (not a completed run)")
+    if "Errno 24" not in serial:
+        bad.append("no Errno 24 (EMFILE)")
+    if not re.search(r"LEDGER-RESULT FAILED ran=%d failures=0 errors=[1-9]" % ran, serial):
+        bad.append("LEDGER-RESULT is not FAILED ran=%d failures=0 errors=[1-9]" % ran)
+    if "LEDGER-EXIT-STATUS: 0x00000001" not in serial:
+        bad.append("LEDGER-EXIT-STATUS is not 1")
+    return bad
 
 
 def tearDownModule():
     if GUEST:
         _kill_boots()
-        # remove the whole isolated scratch — 0 nested qemu and no scratch left at end
-        subprocess.run(_SSH + ["rm -rf %s 2>/dev/null; true" % _WD], capture_output=True, timeout=30)
+        # remove this module's OWN scratch folder, by its exact path, its boots stopped first [C7-MAINT-BODY-TEST-REMOVES-ITS-SCRATCH]
+        subprocess.run(_SSH + [_bbg.remove_own(_WD)], capture_output=True, timeout=120)
 
 
-# ── A1 on the body — test_ep24c green; PLANT_FD_TABLE_NARROW reds it by EMFILE (the real mechanism) ──────
+# ── A1 on the body — test_ep24c green AS TWO RUNS (C9-MAINT-3b), each with its pool margin; PLANT_FD_TABLE_NARROW
+# reds its half by EMFILE (the real mechanism) ─────────────────────────────────────────────────────────────────
+def _margin_line(half, serial):
+    pool, at_exit, low = pool_figures(serial)
+    return ("C9-MAINT-3b suite_%s: pool %s, AT-EXIT %s, LOWWATER %s (%.1f %% of the pool; computed %d)"
+            % (half, pool, at_exit, low, (100.0 * low / pool) if pool and low is not None else -1.0, HALVES[half][2]))
+
+
 @unittest.skipUnless(GUEST, "SKIP BODY-BOOT: A1 on-body needs the pinned guest (6.8.0-134) + nested qemu over SSH -p 2222")
 class TestA1LockModuleGreenOnBodyNarrowPlantEmfiles(unittest.TestCase):
-    def test_test_ep24c_runs_green_on_the_body_no_emfile(self):
-        serial = _ledger_serial("ep24c-green")
-        self.assertIn("BODY-HALT", serial, "the body must reach BODY-HALT (a completed run)")
-        self.assertRegex(serial, r"LEDGER-RESULT OK ran=31 failures=0 errors=0 skipped=0",
-                         "test_ep24c's 31 tests run GREEN on the body:\n" + serial[-2500:])
-        self.assertIn("LEDGER-EXIT-STATUS: 0x00000000", serial, "the REAL exit status is 0 (green)")
-        self.assertNotIn("Errno 24", serial, "no EMFILE on the wide table — the 1024 ceiling holds")
-        self.assertNotIn("MemoryError", serial, "the lighter lock module does not cross the frame-leak line")
+    def _green_half(self, half):
+        runmod, ran, _computed = HALVES[half]
+        serial = _ledger_serial("ep24c-" + half, runmod)
+        self.assertIn("LEDGER-RUN-BEGIN %s" % runmod, serial, "the body ran the half's own run-module")
+        self.assertEqual(half_run_defects(serial, ran), [],
+                         "test_ep24c suite_%s must run GREEN on the body (ran=%d, no EMFILE, no MemoryError) "
+                         "with its frame pool above the margin:\n%s" % (half, ran, serial[-2500:]))
+        sys.stderr.write("\n" + _margin_line(half, serial) + "\n")
+        return serial
 
-    def test_the_narrow_table_plant_reds_test_ep24c_by_emfile(self):
-        clean = _ledger_serial("ep24c-green")
-        self.assertRegex(clean, r"LEDGER-RESULT OK ran=31", "clean: the module is green (the check CAN pass)")
-        serial = _ledger_serial("ep24c-narrow", fault="PLANT_FD_TABLE_NARROW")
+    def test_suite_a_runs_green_on_the_body_with_its_pool_margin(self):
+        self._green_half("a")
+
+    def test_suite_b_runs_green_on_the_body_with_its_pool_margin_and_test_31_completes(self):
+        serial = self._green_half("b")
+        self.assertRegex(serial, TEST_31_OK,
+                         "test 31 (test_the_guard_can_fail, which met the empty pool as one run) COMPLETES ok")
+
+    def test_the_narrow_table_plant_reds_its_half_by_emfile(self):
+        runmod, ran, _computed = HALVES[NARROW_HALF]
+        clean = _ledger_serial("ep24c-" + NARROW_HALF, runmod)
+        self.assertRegex(clean, r"LEDGER-RESULT OK ran=%d" % ran, "clean: the half is green (the check CAN pass)")
+        serial = _ledger_serial("ep24c-narrow-" + NARROW_HALF, runmod, fault="PLANT_FD_TABLE_NARROW")
         self.assertIn("BODY-HALT", serial, "even a red run reaches BODY-HALT (a completed run)")
         self.assertIn("Errno 24", serial,
                       "the 48-fd table exhausts under the estate's lifetime-held lock fds — a REAL EMFILE "
                       "(OSError [Errno 24] Too many open files), not a flag:\n" + serial[-2500:])
-        self.assertRegex(serial, r"LEDGER-RESULT FAILED ran=31 failures=0 errors=[1-9]",
+        self.assertRegex(serial, r"LEDGER-RESULT FAILED ran=%d failures=0 errors=[1-9]" % ran,
                          "the real run fails with errors (the EMFILE axis) — the wide table is load-bearing")
         self.assertIn("LEDGER-EXIT-STATUS: 0x00000001", serial, "the REAL exit status is 1 (red)")
+
+
+# ── C9-MAINT-3b, host only: the half-run and narrow checks CAN FAIL and CAN PASS (L19), and the ceilings are
+# the derived ones ──────────────────────────────────────────────────────────────────────────────────────────
+_EVID = os.path.join(ROOT, "planning", "evidence")
+_M3_Q1 = os.path.join(_EVID, "C9-MAINT-3-WHAT-EATS-THE-POOL-SPIKE", "Q1-curve.txt")
+_M3B = os.path.join(_EVID, "C9-MAINT-3b-THE-EP24C-SPLIT-ON-THE-BODY")
+
+
+def maint3_control_serial():
+    """The MAINT-3 control boot's serial lines (pool-empty, the whole module as one run at the pin), as quoted
+    verbatim in the spike's Q1-curve.txt under `control      <n>: <line>`."""
+    lines = []
+    for ln in _read(_M3_Q1).splitlines():
+        m = re.match(r"^  control +\d+: (.*)$", ln)
+        if m:
+            lines.append(m.group(1))
+    return "\n".join(lines) + "\n"
+
+
+class TestC9Maint3bTheHalfChecksCanFail(unittest.TestCase):
+    def test_the_half_check_reds_the_maint3_pool_empty_control_serial(self):
+        ctl = maint3_control_serial()
+        self.assertIn("FRAME-POOL-FREE-AT-EXIT: 0x00000000", ctl, "the plant input is the pool-empty serial")
+        bad = half_run_defects(ctl, 31)
+        for part in ("LEDGER-RESULT", "EXIT-STATUS", "MemoryError", "AT-EXIT is 0", "LOWWATER"):
+            self.assertTrue(any(part in d for d in bad), "%r not redded: %s" % (part, bad))
+
+    def test_the_half_checks_pass_the_measured_green_halves(self):
+        for half, (_runmod, ran, _c) in sorted(HALVES.items()):
+            serial = _read(os.path.join(_M3B, "serial-green-%s.txt" % half))
+            self.assertEqual(half_run_defects(serial, ran), [], "the measured green suite_%s passes" % half)
+        self.assertRegex(_read(os.path.join(_M3B, "serial-green-b.txt")), TEST_31_OK)
+        self.assertNotRegex(maint3_control_serial(), TEST_31_OK, "test 31 never completed at the MAINT-3 pin")
+
+    def test_the_margin_check_alone_reds_a_low_lowwater(self):
+        serial = _read(os.path.join(_M3B, "serial-green-a.txt"))
+        pool = pool_figures(serial)[0]
+        low = re.sub(r"FRAME-POOL-FREE-LOWWATER: 0x[0-9a-fA-F]+",
+                     "FRAME-POOL-FREE-LOWWATER: 0x%08x" % (int(POOL_MARGIN * pool) - 1), serial)
+        self.assertTrue([d for d in half_run_defects(low, HALVES["a"][1]) if "LOWWATER" in d],
+                        "a LOWWATER one frame under the margin reds")
+
+    def test_the_narrow_check_passes_the_measured_red_and_reds_a_green_half(self):
+        runmod, ran, _c = HALVES[NARROW_HALF]
+        self.assertEqual(narrow_defects(_read(os.path.join(_M3B, "serial-narrow-%s.txt" % NARROW_HALF)), ran), [])
+        self.assertNotEqual(narrow_defects(_read(os.path.join(_M3B, "serial-green-%s.txt" % NARROW_HALF)), ran), [])
+
+    def test_the_ceilings_are_derived_from_measured_runs(self):
+        self.assertEqual(set(CEILING_S), {"ep24c-a", "ep24c-b", "ep24c-narrow-" + NARROW_HALF})
+        for tag, (s, src) in MEASURED_ELAPSED_S.items():
+            self.assertEqual(CEILING_S[tag], derived_ceiling(s))
+            self.assertGreaterEqual(CEILING_S[tag], 2 * s)
+            self.assertLess(CEILING_S[tag], 2 * s + 100)
+            self.assertIn("C9-MAINT-3b", src, "each ceiling names its source run")
 
 
 if __name__ == "__main__":

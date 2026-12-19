@@ -1,0 +1,1 @@
+move {x} {y} = disk {mover_size} | {pegs_text}

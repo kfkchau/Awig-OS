@@ -1,0 +1,1 @@
+what a place holds of an item is the sum of the rows of that item at that place, computed at every read and never stored; an item in stock is that sum over every place

@@ -1,0 +1,2 @@
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: build-tooling · Vocabulary is OS-architecture (one importable package of the deciding code: the words, the region store and query, the checker, the loop, the reader, the stamper).
+# NON-GOAL: no offensive capability. The package holds no code of its own; its modules import one another by relative import. Full declaration: SCOPE-STATEMENT.md. · SPDX-License-Identifier: GPL-3.0-or-later · Copyright (C) Kelvin Chau · see LICENSE and LICENSING.md

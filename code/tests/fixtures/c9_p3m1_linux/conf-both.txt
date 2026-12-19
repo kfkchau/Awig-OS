@@ -1,0 +1,24 @@
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test-fixture · the stage script of C9-P3m1: the stick stage's three USB loads, then the three NVM Express loads (nvme-auth is nvme-core's dependency in modules.dep; it is not among the 12 carried modules and is loaded from the lab guest's own modules, as the C9-P3m0 spike loaded it), then both devices waited for and both first sectors read (the recovered conf-q4b script of the spike, its header and its say line replaced). No `mark` line: port 0x500 is declared in no row of the finished box (C9-P3l). NON-GOAL: no offensive capability.
+say P3m1 stage: the xHCI with the stick and the NVM Express disk on one wired line (read only)
+load /m/xhci-pci-renesas.ko
+load /m/xhci-pci.ko
+load /m/usb-storage.ko
+load /m/nvme-auth.ko
+load /m/nvme-core.ko
+load /m/nvme.ko
+wait_ms /dev/sda 8000
+wait_ms /dev/nvme0n1 8000
+ls /sys/bus/pci/devices
+ls /sys/bus/usb/devices
+ls /sys/class/nvme
+ls /sys/block
+cat /sys/bus/pci/devices/0000:00:04.0/irq
+cat /sys/bus/pci/devices/0000:00:08.0/irq
+rl /sys/bus/pci/devices/0000:00:04.0/driver
+rl /sys/bus/pci/devices/0000:00:08.0/driver
+cat /sys/bus/usb/devices/2-1:1.0/bInterfaceProtocol
+procirq /proc/interrupts
+readsec /dev/sda
+readsec /dev/nvme0n1
+procirq /proc/interrupts
+done

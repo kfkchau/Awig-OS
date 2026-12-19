@@ -1,0 +1,33 @@
+# MEANINGS of the calendar of bookings: each is built from atoms of tools/constitution/words.py in ONE hop (built_from names atoms W.. and C.. only, never another meaning).
+# columns, with a tab between: term, built_from (atom ids, space between), reading (the function of bookings/readings.py), in_the_program
+[MEANINGS]
+NUMBER	W07	number	the whole number a mark (digits, with a minus mark before them or none) stands for at the measure 1, read by the unit; a mark that names no dot is refused
+SEGMENT	W06	segment	the segment from a start to a stop that run forward; the atom refuses hours that run backward
+VENN	W09	venn	the word of the hours asked against another segment (a booking, the day): ONE, NS, EM, NSi, EMi, UR, AD or IN; the atom refuses a side of one dot
+IN-SEGMENT	W08 W01	in_segment	a dot is in a segment when the distance from the start to it and the distance from it to the stop, laid one after the other by the sum, give the segment's own distance
+SAME	W01	same	two things are the same (a name and a name, a word and a word) when their distinction is 0
+SAME-WORD	W01	same_word	which line a typed word names, and which row of the table of the five words an answer of VENN names: the row whose first field has distinction 0 from it
+BOOKING	W01	booking	a thing is a booking when its kind is the kind booking
+TALLY	W08	tally	the count of a list of things that are each named once (the bookings, the refused lines)
+NEXT-TICK	W08	next_tick	the number of the line and one step: the number of the next typed line
+REFUSALS	W01	refusals	the line reports that hold a cell on the reason field
+
+# The words a person types: word, term (a meaning above, or a command), what (the handler)
+[WORDS]
+book	SEGMENT	book
+end	-	end
+free	VENN	free
+at	IN-SEGMENT	at
+list	-	list
+q	-	q
+
+# THE EIGHT ANSWERS OF W09 (the asked hours against a booking or against the day) and their plain words: the answer, the plain words, the hours are free, inside the day
+[STANDS]
+UR	separate from	yes	no
+AD	touching	yes	no
+IN	overlapping	no	no
+NS	nested at the edge of	no	yes
+EM	nested in the core of	no	yes
+NSi	holds at its edge	no	no
+EMi	holds in its core	no	no
+ONE	the same hours as	no	yes

@@ -1,0 +1,45 @@
+# owner_words.tsv - the seat words the owner banned for anything he reads, and the plain word or phrase to write instead (C9-MAINT-70).
+# Two TAB-separated columns per data line: the banned seat word, then the plain word or phrase. Lines starting with # are comments; the comment line directly above a data line gives its source.
+# The word test in tests/test_awigos_refound_w1_the_papers_tables.py reads this file; it fails when a banned word is printed in the three review-paper appendices outside the counting script's own
+# reason cells, its own example cells, the raw key names (the field of Appendix A, the raw key path of Appendix B) and the one paragraph that defines the seat words those reason cells still hold.
+# The owner's lexicon is planning/method/OWNER-LEXICON-2026-10-24.md (read only); LEXICON-F below means its section "MTR'S FOUR SEAT WORDS WITH NO ROW, AND THE SIX THE APPENDICES STILL PRINT" (25 Oct 2026, board :8116).
+# source: OWNER-LEXICON-2026-10-24.md, archi's window extension, row "target field": his word "target field" stands, "slots" is seat-only.
+slot	field of the row (the actor, action, object or target field)
+# source: LEXICON-F, row "positional": no quote of his; plain word "by its place in the row".
+positional	by its place in the row
+# source: OWNER-LEXICON-2026-10-24.md, archi's window extension, row "translation layer / rule table": his form is "IF FIELD X SAY Y" and "WHAT CONDITION DO WHAT", condition-and-write lines.
+pattern row	condition row (the row that holds one condition of a rule)
+# source: same row as above ("translation layer / rule table").
+pattern	condition (of a rule)
+# source: LEXICON-F, row "anchor": no quote of his; plain word "the sealing row", defined once as the row that locks all earlier rows by their hash.
+anchor	the sealing row
+# source: OWNER-LEXICON-2026-10-24.md, row "hash": "hash" to him; fingerprint, digest, sha256 and pin are seat words.
+fingerprint	hash
+# source: OWNER-LEXICON-2026-10-24.md, mtr's three rows owed to archi (:8058), row "ontological term": his word exists only in "ontological term"; say "the kinds of thing the record knows".
+ontology	ontological term (the kinds of thing the record knows)
+# source: LEXICON-F, row "floors": his "floor" is in the owner-line check as an invented noun; plain words "lower bounds" or "at least this many".
+floors	lower bounds
+# source: LEXICON-F, row "nil": no quote of his; plain word "empty", or "nothing here".
+nil	empty
+# source: row "ontological term" as above: the kinds of thing the record knows.
+class tag	the kind of thing the row is
+# source: OWNER-LEXICON-2026-10-24.md, archi's window extension, row "target field": the stored form is a seat word; and row "the id-ed chain shorter": say it his way.
+stored form	how the row is written down
+# source: OWNER-LEXICON-2026-10-24.md, row "the record": "the record" stands; "the store", "the ledger" are seat-only.
+declared world	the record
+# source: OWNER-LEXICON-2026-10-24.md, row "ep, and its number": he says "id" and "number" ("allocate an id as soon as decision of the need").
+identifier	id
+# source: OWNER-LEXICON-2026-10-24.md, row "refound / refounding": "refound" to him; "the re-founding ceremony" is a seat word.
+ceremony	refound
+# source: LEXICON-F, row "census": table F already says "a count".
+census	a count
+# source: LEXICON-F, row "probe": no quote of his; plain phrase "a test that the field matches the value the reason names".
+probe	a test that the field matches the value the reason names
+# source: LEXICON-F, row "THIN": no quote of his; plain phrase "too close to call".
+THIN	too close to call
+# source: LEXICON-F, row "CLASS-FLIP": no quote of his; plain phrase "the token length changes".
+CLASS-FLIP	the token length changes
+# source: LEXICON-F, row "RANK-FLIP": no quote of his; plain phrase "the rank changes".
+RANK-FLIP	the rank changes
+# source: board :8116 (mtr's ruling on the follow-up): INFERRED stays only inside the counting script's reason cells and is defined in the head paragraph of Appendix A; not a lexicon row.
+INFERRED	the counting script read it and no code confirms it

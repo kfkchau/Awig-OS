@@ -1,4 +1,4 @@
-/* gov-os — THE DYNAMIC LOADER PROVER (C7 P3b-4d; design/54 §5 L19; the floor of P3b-4f UNDER ld.so).
+/* Awig OS — THE DYNAMIC LOADER PROVER (C7 P3b-4d; design/54 §5 L19; the floor of P3b-4f UNDER ld.so).
  *
  * An ORDINARY DYNAMICALLY-LINKED, MULTI-THREADED glibc C program. It is NOT written to fit the body
  * (L19): it is compiled by the guest's own `gcc -pthread -no-pie` against the real C library with NO
@@ -23,7 +23,7 @@
  *                                                reads the wrong bytes for libc and cannot load it.
  *
  * It writes with the raw write(2) to fd 1 (the body routes fd 1 to the serial line), so no stdio
- * buffering surface is needed. Its SOURCE lives under tests/ (:4107 b), never under src/body (so it is
+ * buffering surface is needed. Its SOURCE lives under tests/ (:4107 b), never under src/awigos/body (so it is
  * never a signed member); only the built binary is staged for the body to load.
  */
 #include <stddef.h>

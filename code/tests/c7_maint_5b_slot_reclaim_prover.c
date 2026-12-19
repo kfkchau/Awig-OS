@@ -1,4 +1,4 @@
-/* gov-os — THE SLOT-BOUND DISCRIMINATING PROVER (C7-MAINT-5B-THREAD-SLOT-RECLAIM; design/54 §5 L19).
+/* Awig OS — THE SLOT-BOUND DISCRIMINATING PROVER (C7-MAINT-5B-THREAD-SLOT-RECLAIM; design/54 §5 L19).
  *
  * An ORDINARY statically-linked, MULTI-THREADED glibc C program. It is NOT written to fit the body
  * (L19): it is compiled by the guest's own `gcc -static -pthread` against the real C library and
@@ -25,7 +25,7 @@
  *     (its join never returns). NO SLOTPROVER-KEEP-INTACT, NO SLOTPROVER-DONE.
  *
  * It writes its results with the raw write(2) to fd 1 (the body routes fd 1 to the serial line), so no
- * stdio buffering surface is needed. Its SOURCE lives under tests/ (never src/body): only the built
+ * stdio buffering surface is needed. Its SOURCE lives under tests/ (never src/awigos/body): only the built
  * binary is staged for the body to load; it is never a signed member.
  */
 #include <stddef.h>

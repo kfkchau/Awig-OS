@@ -1,0 +1,1 @@
+c_cursor=@the-sea c_dir_ent=found c_space=[@x,@y] c_cursor_do='move c_cursor_ends=- c_cursor_noun='board c_cursor_on=- c_cursor_want='0 spots=spots head=head

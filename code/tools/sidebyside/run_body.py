@@ -1,10 +1,10 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: build-tooling · machine register.
-# The body arm of the C7 side-by-side: gov-os's OWN core, booted in a nested qemu inside the pinned guest
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: build-tooling · machine register.
+# The body arm of the C7 side-by-side: Awig OS's OWN core, booted in a nested qemu inside the pinned guest
 # (L11 / EP-00 rule 9), running the SAME stretch module via LEDGER mode (the P8 one-module-on-both form),
 # one nested boot at a time. Reuses tools/bench/bench_body.py's preflight/seed/build/mkdisk/boot (not
 # re-authored) with its own guest scratch. Runs and reports only (A5): the body is BUILT and BOOTED, never
 # changed; the switch not taken. Full declaration: SCOPE-STATEMENT.md.
-"""Run the stretch on gov-os's own core over SSH and write planning/evidence/C7-SIDE-BY-SIDE/body/.
+"""Run the stretch on Awig OS's own core over SSH and write planning/evidence/C7-SIDE-BY-SIDE/body/.
 
     python3 tools/sidebyside/run_body.py build      # preflight + seed src/tests + the LEDGER body build
     python3 tools/sidebyside/run_body.py boot       # re-seed, then TWO serialized boots: agree + plant

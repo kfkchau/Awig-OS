@@ -1,0 +1,1 @@
+c_make_kind=@conversion c_make_holder=@convert c_make_geom='EM c_make_fields=[@amount,@src,@dst,@res,@took] c_make_values=[v_amount,v_f,v_t,v_res,v_took]

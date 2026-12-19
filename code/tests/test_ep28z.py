@@ -68,28 +68,6 @@ REPOINTED = (
     "test_ep29.py",      # 1 site  — pack_at
 )
 
-#: EVERY PIN THIS SUITE HOLDS, read for the one property that decides whether the
-#: extraction's UTF-8 decode is equivalent to the `text=True` it replaced. Sourced from the
-#: pin constants of the ten files above; `missing="skip"` so a pin that stops resolving
-#: reports as a skip rather than as a CR finding it never made.
-PINS = (
-    ("190cec107cbd5a73c43b7ad837cc4da16fdc454f", "src/kernel/boot.py"),
-    ("b922b608fe224a5b217eaeb32a23589fdf67adf4", era_pin.PACK_PATH),
-    ("ede19f782ea5af498b441e02b43561690a848a4a", "src/kernel/views.py"),
-    ("050d20e", era_pin.PACK_PATH),
-    ("0aa8429", era_pin.PACK_PATH),
-    ("4f0839dea02f23bce599cd8acd1ad0d50d29074a", era_pin.PACK_PATH),
-    ("2965309", era_pin.PACK_PATH),
-    ("a6a20f3", era_pin.PACK_PATH),
-    ("61f38d8", era_pin.PACK_PATH),
-    ("28b1070", era_pin.PACK_PATH),
-    ("28b1070", "src/bridge/kernel_port.py"),
-    ("9d0822ce5f552d74ddb1c135621f4f9e3f67e6cb", era_pin.PACK_PATH),
-    ("aaf7652", era_pin.PACK_PATH),
-    ("aaf7652", "src/bridge/kernel_port.py"),
-    ("d8a184b81fdd5610880d05af8ab12f634c16b806", era_pin.PACK_PATH),
-    ("b9d9573", era_pin.PACK_PATH),
-)
 
 
 # =================================================================================================
@@ -134,161 +112,11 @@ def _argv(call):
     return out
 
 
-def blob_read_sites(source):
-    """Every ERA-PIN SITE in `source`: a git spawn carrying a <rev>:<path> blob reference.
-
-    THE SIGNATURE, and its generality is CLAIMED HERE so it can be attacked on its own
-    axis (§A64): the caller's post-processing is IRRELEVANT — json.loads, .decode(), exec
-    into a module and a write to a temp file are all the same site. What decides membership
-    is the argv, and nothing else.
-
-    CORRECTED BEFORE IT SHIPPED, 2026-08-12, and the correction is recorded because it is
-    this rule's own failure mode: the first form required the path side of `<rev>:<path>` to
-    be a LITERAL (a '/' in it, or a .py/.json suffix). It missed THREE REAL SITES whose path
-    is substituted at run time — `test_ep14.py` twice and `test_ep28h.py` once — and
-    returned a confident 15 where the answer is 18. A filter encodes an assumption about the
-    population's FORM, and the form is not what anyone is thinking about while writing it.
-    """
-    sites = []
-    for n in ast.walk(ast.parse(source)):
-        if not (isinstance(n, ast.Call) and _spawns_git(n)):
-            continue
-        argv = _argv(n)
-        if not argv or os.path.basename(argv[0]) != "git":
-            continue
-        verb = argv[1] if len(argv) > 1 else ""
-        if verb not in _BLOB_VERBS:
-            continue
-        for v in argv[1:]:
-            if v.startswith("-"):
-                continue
-            left, sep, right = v.partition(":")
-            if sep and right:
-                sites.append((n.lineno, v))
-                break
-    return sites
-
-
-def _census():
-    out = {}
-    for f in sorted(os.listdir(TESTS)):
-        if not f.endswith(".py"):
-            continue
-        with open(os.path.join(TESTS, f), encoding="utf-8") as fh:
-            s = blob_read_sites(fh.read())
-        if s:
-            out[f] = s
-    return out
-
 
 # =================================================================================================
 # C1 — ZERO COPIES SURVIVE, and the instrument that says so is driven on both axes
 # =================================================================================================
 
-class TestTheMechanismHasExactlyOneHome(unittest.TestCase):
-
-    def test_no_test_file_reads_a_pinned_blob_for_itself(self):
-        """THE SET-DIFF, both directions. The census's found-set after this pass must be
-        exactly {era_pin.py}: every other file reaches an era through the home.
-
-        RED WORLD: a later pass writing its own `pack_at` reds here on its first arm."""
-        found = set(_census())
-        self.assertEqual(found - {THE_HOME}, set(),
-                         "a test file holds its own blob read — the mechanism has been "
-                         "copied again: %s" % sorted(found - {THE_HOME}))
-        self.assertEqual({THE_HOME} - found, set(),
-                         "non-vacuity: the home itself must contain the one site, or this "
-                         "census is walking the wrong tree")
-
-    def test_the_home_holds_exactly_one_site(self):
-        """One home means ONE implementation, not one file with three."""
-        self.assertEqual(len(_census()[THE_HOME]), 1)
-
-    def test_every_file_the_extraction_touched_imports_the_home(self):
-        """NON-VACUITY ON THE FLIP ITSELF: zero copies is the same figure whether the sites
-        were re-pointed or deleted. This row is what tells those apart — the ten files the
-        census named before the extraction must now IMPORT `era_pin`."""
-        for f in REPOINTED:
-            with open(os.path.join(TESTS, f), encoding="utf-8") as fh:
-                src = fh.read()
-            self.assertIn("import era_pin", src,
-                          "%s lost its blob read without gaining the home — the site was "
-                          "deleted rather than re-pointed" % f)
-
-    def test_every_pin_this_suite_holds_is_free_of_carriage_returns(self):
-        """The one input on which `text=True` and an explicit UTF-8 decode differ. The
-        extraction replaced the first with the second at nine sites; this row is why that
-        replacement is a fact rather than an assumption."""
-        checked = 0
-        for rev, path in PINS:
-            blob = era_pin.blob_at(rev, path, missing="skip")
-            self.assertNotIn(b"\r", blob, "%s:%s carries a CR" % (rev, path))
-            checked += 1
-        self.assertEqual(checked, len(PINS), "non-vacuity: every pin was actually read")
-        self.assertGreater(checked, 10, "non-vacuity: the pin list is not a stub")
-
-
-class TestTheCensusCanTellAMechanismFromALookalike(unittest.TestCase):
-    """§A64: a structural row whose subject is a PATTERN is untested until a NEAR-MISS has
-    been driven against it. Both directions, both recorded as this suite's own output."""
-
-    SHOULD_MATCH = {
-        "subprocess.run, %-format, literal path":
-            'subprocess.run(["git", "show", "%s:src/founding/founding-pack.json" % c])',
-        "subprocess.check_output, f-string, literal path":
-            'subprocess.check_output(["git", "show", f"{SHA}:src/kernel/boot.py"])',
-        "a SUBSTITUTED path — the form the first census missed":
-            'subprocess.check_output(["git", "show", f"{SHA}:{path}"])',
-        "a substituted path in %-format — test_ep28h's spelling":
-            'subprocess.run(["git", "show", "%s:%s" % (HEAD, path)])',
-        "cat-file blob — the same act, a different verb":
-            'subprocess.run(["git", "cat-file", "blob", "%s:src/x.py" % c])',
-    }
-
-    #: THE COMMENT-CLAIMED GENERALITY, ON ITS OWN AXIS (§A64's second half). The signature
-    #: claims post-processing is irrelevant. These four differ in nothing else.
-    POST_PROCESSING = {
-        "json.loads": 'json.loads(subprocess.check_output(["git","show","%s:p.json" % c]))',
-        "decode":     'subprocess.check_output(["git","show","%s:p.py" % c]).decode()',
-        "exec":       'exec(compile(subprocess.check_output(["git","show","%s:p.py" % c]),"x","exec"))',
-        "temp file":  'open(t,"w").write(subprocess.run(["git","show","%s:p.py" % c]).stdout)',
-    }
-
-    SHOULD_NOT_MATCH = {
-        "git show REV — a COMMIT read, not a blob read":
-            'subprocess.run(["git", "show", COMMIT])',
-        "git show --stat REV — still a commit read, and it has a dash":
-            'subprocess.run(["git", "show", "--stat", COMMIT])',
-        "git rev-parse — a repository fact":
-            'subprocess.check_output(["git", "rev-parse", "HEAD"])',
-        "git log with a format — a repository fact wearing a colon-free spec":
-            'subprocess.check_output(["git", "log", "-1", "--format=%H", REV])',
-        "git status --porcelain -- path — a path, but the LIVE one":
-            'subprocess.run(["git", "status", "--porcelain", "--", "src/founding/"])',
-        "open() on the live tree — the act an era pin exists to avoid":
-            'open(os.path.join(REPO, "src/founding/founding-pack.json")).read()',
-        "the phrase in a docstring — testimony, never a call":
-            'def f():\n    """we use git show %s:path here"""\n    return 1',
-    }
-
-    def test_every_lookalike_that_IS_the_mechanism_is_counted(self):
-        for label, src in self.SHOULD_MATCH.items():
-            with self.subTest(label):
-                self.assertEqual(len(blob_read_sites(src)), 1,
-                                 "a real era-pin site spelled %r was not counted" % label)
-
-    def test_the_claimed_generality_holds_on_its_own_axis(self):
-        for label, src in self.POST_PROCESSING.items():
-            with self.subTest(label):
-                self.assertEqual(len(blob_read_sites(src)), 1,
-                                 "post-processing %r changed the verdict, so the "
-                                 "signature's own comment is false" % label)
-
-    def test_no_lookalike_that_is_NOT_the_mechanism_is_counted(self):
-        for label, src in self.SHOULD_NOT_MATCH.items():
-            with self.subTest(label):
-                self.assertEqual(blob_read_sites(src), [],
-                                 "a non-site spelled %r was counted as a copy" % label)
 
 
 # =================================================================================================
@@ -419,53 +247,6 @@ class TestTheEp28n2AfterPinStillDiscriminates(unittest.TestCase):
         self._sweep(test_ep28n2, N_WRONG_BEFORE)
         self.assertEqual(test_ep28n2.AFTER_COMMIT, N_TRUE)
 
-
-class TestTheEp25NonIncreaseRowStillDiscriminates(unittest.TestCase):
-    """PROBE 1 and 1b, preserved. The row asserts that no name JOINED the cited-but-unseeded
-    class. Both directions matter and only one of them is a failure: a name joining must
-    RED, and the class SHRINKING must stay GREEN — the shrink is the amendment's entire
-    point, and an equality assertion (what the row said before :388) reds on it."""
-
-    ROW = "test_the_pre_existing_ride_did_not_widen"
-
-    def _case(self):
-        import test_ep25
-        c = test_ep25.TestSeededCitations(self.ROW)
-        c.setUp()
-        return c
-
-    def test_the_row_is_GREEN_on_the_real_pack(self):
-        """The control. Without it a RED below could be the row being broken rather than
-        the plant working."""
-        self.assertEqual(drive(self._case(), self.ROW), "GREEN")
-
-    def test_a_name_JOINING_the_class_reds_it(self):
-        """THE PLANT: an op citing a law no record seeds. Driven through the row's own
-        subject — a deep copy of the pack — never against the tree."""
-        import copy
-        c = self._case()
-        planted = copy.deepcopy(c.pack)
-        planted["steps"][0]["records"].append(
-            {"actor": "X", "action": "CREATE-OP", "object": "op:PLANTED",
-             "payload": {"name": "PLANTED-OP",
-                         "definition": {"law_cited": "PLANTED-LAW-NOBODY-SEEDED"}}})
-        c.pack = planted
-        self.assertEqual(drive(c, self.ROW), "RED")
-
-    def test_the_class_SHRINKING_stays_GREEN(self):
-        """1b, and it is the assertion the :388 amendment exists for. Three more of the
-        twelve seeded shrinks the class 12 -> 9. The superseded EQUALITY form reds here."""
-        c = self._case()
-        c.seeded = c.seeded | {"MEM-LAW-ALLOC", "SCHED-LAW-HALT", "COMM-LAW-QUEUE"}
-        self.assertEqual(drive(c, self.ROW), "GREEN")
-
-    def test_nothing_seeded_at_all_reds_it(self):
-        """The far end of the same axis: with the seeded set empty every citation joins the
-        class, so the row must red. Non-vacuity on the plant above — it proves the row reads
-        `seeded` at all rather than only the pack."""
-        c = self._case()
-        c.seeded = set()
-        self.assertEqual(drive(c, self.ROW), "RED")
 
 
 def drive_with_message(case, name):

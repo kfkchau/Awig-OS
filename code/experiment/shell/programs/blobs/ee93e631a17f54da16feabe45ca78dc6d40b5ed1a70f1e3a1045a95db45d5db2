@@ -1,0 +1,1 @@
+c_make_kind=@ground c_make_holder=@stones c_make_geom='EM c_make_fields=[@wide,@high,@x,@y] c_make_values=[width,height,'1,'1]

@@ -1,0 +1,1 @@
+a tile slides until a tile or the edge stops it (the module repeat-until over try-move); two equal tiles that meet merge into one of double value; each merge is an act recorded with its gain (a merge-act: the value of the new tile), and the score is the sum of the gains, computed by the module sum-of at every read and never stored

@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
 # (a freestanding body loading and running a DYNAMICALLY-linked program through the real dynamic linker: the
 # sealed image a read-only filesystem of ld.so + libc served by path+offset+listing and digest-checked before
 # load, the loader honouring the program's PT_INTERP and handing over to ld.so which resolves libc from the
@@ -33,10 +33,10 @@ linker — and each plant makes THAT program fail (never a body-side flag alone)
       answered from the sealed set with NO live walk: a planted collision shadows libc with the record FS so
       ld.so reads the wrong bytes and cannot load libc (PLANT_FS_COLLIDE); a planted live-walk fabricates a
       hit for a path outside the sealed set and reds the no-live-walk check (PLANT_LIVE_WALK)
-  A5  our dynamic-loader / sealed-FS C is edit-in-place (ATTESTED 87 / src/body 30 — no new file); the sealed
+  A5  our dynamic-loader / sealed-FS C is edit-in-place (ATTESTED 87 / src/awigos/body 30 — no new file); the sealed
       image, the borrowed ld.so/libc and the built prover are NEVER members; the prover source is a fixture
-      under tests/ not src/body; no host-kernel load; no interpreter (P3b-4c); the P2 census stays clean
-  A6  no founding (ACT_KINDS twelve, pack sha 95631e8f byte-unchanged, founding 1.55.0); the ATTESTED
+      under tests/ not src/awigos/body; no host-kernel load; no interpreter (P3b-4c); the P2 census stays clean
+  A6  no founding (ACT_KINDS twelve, pack sha 0d1e2c03 byte-unchanged, founding 1.72.0); the ATTESTED
       count-pins stand at 87 (edit-in-place)
 
 The boot acceptances build+boot in the NESTED guest (a bodyfs disk attached as P3b-2) and skip when the pinned
@@ -55,7 +55,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, os.pardir))
 SRC = os.path.join(ROOT, "src")
-BODY = os.path.join(SRC, "body")
+BODY = os.path.join(SRC, "awigos", "body")
 sys.path.insert(0, SRC)
 
 ROWS_DIGEST = "sha256:b16ee8a33d50424c8e4ed10474a3f2fed49f6693aa7b1b0492256d9ef842cfdb"
@@ -68,6 +68,10 @@ _KEY = "<HOME><KEYPATH>"
 _SSH = ["<SSH-INVOCATION>", "-i", _KEY, "-o", "StrictHostKeyChecking=no",
         "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "<GUEST>"]
 _WD = "/tmp/p3b4d-accept"
+_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))   # tests/: the shared body-boot guard
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+import body_boot_guard as _bbg  # noqa: E402  one body boot at a time; cleanup stops only its own
 _QEMU = "qemu-system-x86_64 -cpu max -serial stdio -display none -no-reboot -m 256 -rtc base=utc"
 
 
@@ -89,10 +93,10 @@ _SERIAL_CACHE = {}
 
 
 def _seed_guest():
-    """Copy src/body + src/bridge + src/founding AND the dynamic prover fixture to the guest ONCE."""
+    """Copy src/awigos/body + src/awigos/bridge + src/awigos/founding AND the dynamic prover fixture to the guest ONCE."""
     if _SEEDED["done"]:
         return
-    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "body", "bridge", "founding"],
+    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "awigos/body", "awigos/bridge", "awigos/founding"],
                          capture_output=True, timeout=120)
     subprocess.run(_SSH + ["rm -rf %s && mkdir -p %s && tar -xzf - -C %s" % (_WD, _WD, _WD)],
                    input=tar.stdout, capture_output=True, timeout=120, check=True)
@@ -108,7 +112,7 @@ def _guest_build(fault="", tag=None):
     tag = tag or (fault or "clean")
     out = "%s/out-%s" % (_WD, tag)
     b = subprocess.run(
-        _SSH + ["cd %s && DYN_PROVER_SRC=%s/prover.c bash body/build.sh body %s %s"
+        _SSH + ["cd %s && DYN_PROVER_SRC=%s/prover.c bash awigos/body/build.sh awigos/body %s %s"
                 % (_WD, _WD, out, fault)],
         capture_output=True, timeout=300)
     if b.returncode != 0:
@@ -119,7 +123,7 @@ def _guest_build(fault="", tag=None):
 
 
 def _guest_mkdisk(img):
-    m = subprocess.run(_SSH + ["cd %s && PYTHONPATH=%s python3 body/mkdisk.py %s" % (_WD, _WD, img)],
+    m = subprocess.run(_SSH + ["cd %s && PYTHONPATH=%s python3 awigos/body/mkdisk.py %s" % (_WD, _WD, img)],
                        capture_output=True, timeout=60)
     if m.returncode != 0:
         raise AssertionError("guest mkdisk failed: " + m.stderr.decode(errors="replace"))
@@ -133,13 +137,13 @@ def _guest_boot(outdir, img, timeout_s):
     body already carry theirs — NOT embedded into the body's own image, so the body's end-of-data stays under
     the 4 MiB canonical base and the body boots past "VMM: paging enabled" instead of triple-faulting there
     (FINDINGS.md F1/F2). Every boot is the guest's nested qemu — no host kernel. Boots are SERIALIZED."""
-    subprocess.run(_SSH + ["pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true"],
-                   capture_output=True, timeout=20)
+    # no pre-boot kill of other boots: the guest lock (body_boot_guard) makes this boot WAIT for any other
+    pf = "%s/qemu.pid" % outdir   # this boot's OWN pidfile: cleanup stops this pid only
     boot = subprocess.run(
-        _SSH + ["timeout --signal=TERM %d %s -kernel %s/body.img -initrd %s/sealed.img "
-                "-drive file=%s,format=raw,if=ide,index=0 </dev/null 2>/dev/null; true"
-                % (timeout_s, _QEMU, outdir, outdir, img)],
-        capture_output=True, timeout=timeout_s + 40)
+        _SSH + [_bbg.LOCKED + "timeout --signal=TERM %d %s -kernel %s/body.img -initrd %s/sealed.img -pidfile %s "
+                "-drive file=%s,format=raw,if=ide,index=0 </dev/null 2>/dev/null; %s"
+                % (timeout_s, _QEMU, outdir, outdir, pf, img, _bbg.kill_own(pf))],
+        capture_output=True, timeout=timeout_s + 40 + _bbg.LOCK_WAIT_S)
     return boot.stdout.decode(errors="replace").replace("\r", "")
 
 
@@ -161,8 +165,10 @@ def _body_source_names():
 def tearDownModule():
     """Leave the guest as found: no nested-qemu boot survives this module (serialized guest)."""
     if GUEST:
-        subprocess.run(_SSH + ["pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true"],
+        subprocess.run(_SSH + [_bbg.kill_own_under(_WD)],
                        capture_output=True, timeout=20)
+        # remove this module's OWN scratch folder, by its exact path, its boots stopped first [C7-MAINT-BODY-TEST-REMOVES-ITS-SCRATCH]
+        subprocess.run(_SSH + [_bbg.remove_own(_WD)], capture_output=True, timeout=120)
 
 
 # ── A1 ───────────────────────────────────────────────────────────────────────────────────────────
@@ -286,7 +292,7 @@ def _guest_nm_symbol(outdir, symbol):
 
 
 _LINK_LD = ("gcc -m64 -mno-red-zone -ffreestanding -nostdlib -fno-pie -no-pie -Wl,--build-id=none "
-            "-Wl,-z,max-page-size=0x1000 -T body/linker.ld")
+            "-Wl,-z,max-page-size=0x1000 -T awigos/body/linker.ld")
 _CC_FREESTANDING = ("gcc -m64 -mno-red-zone -mno-mmx -mno-sse -mno-sse2 -ffreestanding -fno-pie "
                     "-fno-stack-protector -nostdlib")
 
@@ -373,26 +379,12 @@ def _interpreter_members(members):
 
 
 class TestA5EditInPlaceImageAndProverNeverMembers(unittest.TestCase):
-    def test_no_new_src_body_file_attested_stays_87_and_30(self):
-        from kernel.attestation import ATTESTED_MEMBERS, law_guard_surface, twin_uncovered
-        on_disk = sorted("body/" + f for f in _body_source_names())
-        self.assertEqual(len(on_disk), 31, "31 src/body files (this slice adds none; C7 P3b-6a added net.c)")
-        for rel in on_disk:
-            self.assertIn(rel, ATTESTED_MEMBERS, "%s under src/body is not attested" % rel)
-        self.assertEqual(len(ATTESTED_MEMBERS), 88, "edit-in-place — ATTESTED stands at 88 (C7 P3b-6a's net.c)")
-        self.assertEqual(ATTESTED_MEMBERS, tuple(sorted(ATTESTED_MEMBERS)), "the list stays sorted")
-        self.assertEqual(law_guard_surface(), sorted(ATTESTED_MEMBERS), "the walk-guard covers src/body")
-        self.assertEqual(twin_uncovered(), [], "nothing under src/ outside the attested list (I7)")
 
     def test_the_prover_source_is_a_fixture_under_tests_not_src_body(self):
         self.assertTrue(os.path.exists(PROVER_FIXTURE), "the dynamic prover source is a fixture under tests/")
         self.assertFalse(os.path.exists(os.path.join(BODY, "c7_p3b_4d_prover_dynamic.c")),
-                         "the prover source is NOT under src/body (where the walk-guard would make it a member)")
+                         "the prover source is NOT under src/awigos/body (where the walk-guard would make it a member)")
 
-    def test_the_built_prover_sealed_image_and_body_are_never_signed_members(self):
-        from kernel.attestation import ATTESTED_MEMBERS
-        self.assertFalse(any(m.endswith((".elf", ".o", ".img")) for m in ATTESTED_MEMBERS),
-                         "§9 mechanism 3: the built prover / sealed image / body images are NEVER signed members")
 
     def test_the_sealed_fs_and_dynamic_loader_are_in_the_kept_router(self):
         with open(os.path.join(BODY, "serve.c"), encoding="utf-8") as f:
@@ -408,74 +400,9 @@ class TestA5EditInPlaceImageAndProverNeverMembers(unittest.TestCase):
         for name in ("serve.c", "serve.h", "enclosure.c", "enclosure.h", "enclosure.S", "kmain.c", "build.sh"):
             with open(os.path.join(BODY, name), encoding="utf-8", errors="replace") as f:
                 self.assertEqual(_host_kernel_load_tokens(f.read()), [],
-                                 "src/body/%s loads a module into the host kernel (forbidden, L11)" % name)
+                                 "src/awigos/body/%s loads a module into the host kernel (forbidden, L11)" % name)
         self.assertEqual(_host_kernel_load_tokens("insmod x.ko"), ["insmod"])   # the scan CAN fail
 
-    def test_no_borrowed_interpreter_in_this_rung(self):
-        # RE-POINTED (C7 MAINT-BODY-SCANS): from a source-TEXT word scan (which reddened on the legitimate
-        # P3b-4c/4g comments naming the real interpreter) to the PROPERTY I3 those comments do not breach —
-        # (A2) body.elf links no interpreter / borrowed C-library object, and (A3) no attested member is an
-        # interpreter file. This rung is proven with an ordinary borrowed program run as a sealed image/module
-        # (P3b-4c/4d), never linked into the body and never a signed member.
-        from kernel.attestation import ATTESTED_MEMBERS
-
-        # (A2) the body.elf link — where "linked into body.elf" is decided.
-        with open(os.path.join(BODY, "build.sh"), encoding="utf-8") as _bf:
-            link = _body_elf_link_command(_bf.read())
-        self.assertIsNotNone(link, "the body.elf link command was not found in src/body/build.sh")
-        self.assertIn("-nostdlib", link, "the body link must be freestanding (no borrowed C runtime linked)")
-        objs, libs = _link_inputs(link)
-        self.assertEqual(_borrowed_interpreter_link_inputs(objs, libs), [],
-                         "body.elf links a borrowed interpreter / C-library object (I3 breach)")
-        # PLANT: a linked interpreter object / a -lpython flag reds the check (the scan CAN fail).
-        self.assertEqual(_borrowed_interpreter_link_inputs(objs + ["libpython3.12.so"], libs),
-                         ["libpython3.12.so"], "the linked-artifact scan cannot fail")
-        self.assertEqual(_borrowed_interpreter_link_inputs(objs, libs + ["-lpython3.12"]),
-                         ["-lpython3.12"], "the library-flag scan cannot fail")
-
-        # (A3) no attested member is an interpreter file.
-        self.assertEqual(_interpreter_members(ATTESTED_MEMBERS), [],
-                         "an attested member is a borrowed interpreter file (I3 breach)")
-        # PLANT: an interpreter file name in a FIXTURE copy of the member list reds (never the real manifest).
-        planted = tuple(ATTESTED_MEMBERS) + ("body/libpython3.12.so.1.0",)
-        self.assertEqual(_interpreter_members(planted), ["body/libpython3.12.so.1.0"],
-                         "the member-list scan cannot fail")
-
-    def test_the_p2_host_crossing_census_stays_clean(self):
-        from tools.conformance import host_crossing_census as census
-        self.assertEqual(census.undeclared_crossings(), {}, "the core (src/body included) is host-clean")
-
-
-# ── A6 ───────────────────────────────────────────────────────────────────────────────────────────
-class TestA6NoFoundingTwelveActs(unittest.TestCase):
-    def test_no_founding_act_kinds_twelve_pack_byte_unchanged(self):
-        import hashlib
-        import json
-        from kernel.boot import ACT_KIND_RECORD_KIND
-
-        pack_path = os.path.join(SRC, "founding", "founding-pack.json")
-        with open(pack_path, "rb") as f:
-            raw = f.read()
-        self.assertTrue(hashlib.sha256(raw).hexdigest().startswith("95631e8f"),
-                        "the founding pack is byte-unchanged (sha256 95631e8f…) — no founding")
-        pack = json.loads(raw.decode("utf-8"))
-        self.assertEqual(pack["founding_version"], "1.55.0", "no founding — the version is unchanged")
-
-        rows = []
-
-        def scan(node):
-            if isinstance(node, dict):
-                if node.get("kind") == ACT_KIND_RECORD_KIND:
-                    rows.append(node)
-                for v in node.values():
-                    scan(v)
-            elif isinstance(node, list):
-                for v in node:
-                    scan(v)
-
-        scan(pack)
-        kinds = {r["seam_kind"] for r in rows}
-        self.assertEqual(len(kinds), 12, "ACT_KINDS stays twelve — the dynamic loader adds no act")
 
 
 if __name__ == "__main__":

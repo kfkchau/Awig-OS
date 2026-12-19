@@ -1,0 +1,6 @@
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: build-tooling · the ONE declared list of the stock kernel's driver files the stick's worker loads, in the order it loads them. One line a file: its name, then its duty. A line that begins with # is a comment. NON-GOAL: no offensive capability.
+hid read the keys: the HID core that usbhid and hid-generic bind to
+usbhid read the keys: the USB transport of the HID core, the keyboard's driver layer
+hid-generic read the keys: the generic HID driver that makes the keyboard's input node
+xhci-pci-renesas read the keys: the controller helper module that xhci-pci needs before it loads
+xhci-pci read the keys: the xHCI controller's PCI driver, the road the keyboard's port is reached by

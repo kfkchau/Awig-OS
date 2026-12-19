@@ -1,0 +1,1 @@
+positions and speeds are in quarters of a cell (a position is a cell and a part of it, 0 to 3); each tick the run builds the speed across by 1 up to 4 or slides it by 1 toward 0, the pull adds 1 to the speed down up to 4 unless you stand, then you move down and then across, a meet turning the speed back at half (the modules speed-and-fall and bounce)

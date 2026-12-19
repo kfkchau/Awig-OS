@@ -1,0 +1,326 @@
+--- src/awigos/body/ata.c
++++ src/awigos/body/ata.c
+@@ -115,6 +115,35 @@
+     }
+ }
+ 
++/* ===== LRR OBSERVER (C7-MAINT-LOST-RECORD-ROW-REPAIR A1) - SCRATCH BUILD ONLY, NEVER MERGED =====
++ * The measurement's instrument, re-seated on the repaired wait: each wait records how many status reads it
++ * spent, the last status and WHY it ended; each op prints one "@L A" line on the COM2 trail (serial.c) in
++ * the measurement's format, plus "@L EXPIRE" on an expiry and one "@L CLK" line at the disk's first use
++ * (the recording clock read there, with the TSC). Results are printed, never acted on. */
++extern void lrrm_puts(const char *s);
++extern void lrrm_hex32(uint32_t v);
++extern void lrrm_hex64(uint64_t v);
++extern void lrrm_rc(int rc);
++static uint32_t g_w_spins, g_w_why, g_ata_seq;
++static uint8_t  g_w_status;
++static int      g_lrrm_clk_done;
++static void lrrm_ata(char op, uint32_t lba, int rc, uint32_t stage, uint32_t s1, uint32_t s2,
++                     uint8_t st, uint32_t why, uint64_t cyc) {
++    char o[2] = { op, 0 };
++    lrrm_puts("@L A "); lrrm_puts(o); lrrm_puts(" #"); lrrm_hex32(g_ata_seq++);
++    lrrm_puts(" lba="); lrrm_hex32(lba); lrrm_puts(" rc="); lrrm_rc(rc);
++    lrrm_puts(" stage="); lrrm_hex32(stage); lrrm_puts(" why="); lrrm_hex32(why);
++    lrrm_puts(" s1="); lrrm_hex32(s1); lrrm_puts(" s2="); lrrm_hex32(s2);
++    lrrm_puts(" st="); lrrm_hex32(st); lrrm_puts(" cy="); lrrm_hex64(cyc);
++    lrrm_puts(" t="); lrrm_hex64(rdtsc()); lrrm_puts("\n");
++    if (why == 1) {
++        lrrm_puts("@L EXPIRE op="); lrrm_puts(o); lrrm_puts(" lba="); lrrm_hex32(lba);
++        lrrm_puts(" stage="); lrrm_hex32(stage); lrrm_puts(" st="); lrrm_hex32(st);
++        lrrm_puts(" cy="); lrrm_hex64(cyc); lrrm_puts("\n");
++    }
++}
++/* ===== end LRR OBSERVER (helpers) ===== */
++
+ /* one status read (the plant hold, when armed, reports the measured busy status instead) */
+ static inline uint8_t ata_status(void) {
+     uint8_t s = inb(ATA_REG_STATUS);
+@@ -184,8 +213,15 @@
+     uint64_t t0 = 0, c0 = 0;
+     int timed = 0;
+     uint32_t k = 0;                    /* status reads since the clock was last read */
++    uint32_t lrrm_total = 0;           /* LRR OBSERVER: every status read of this wait */
++    if (!g_lrrm_clk_done) {            /* LRR OBSERVER: the recording clock at the disk's first use */
++        g_lrrm_clk_done = 1;
++        uint64_t e0 = ata_clock_s();
++        lrrm_puts("@L CLK first-use epoch="); lrrm_hex64(e0); lrrm_puts(" tsc="); lrrm_hex64(rdtsc()); lrrm_puts("\n");
++    }
+     for (;;) {
+         uint8_t s = ata_status();
++        lrrm_total++;
+ #ifdef LRF_FLUSH_ERR_PLANT
+         if (op == 'F' && post) { s = 0x51u; }      /* the plant: the flush completes with the device's error bit */
+ #endif
+@@ -193,15 +229,17 @@
+         if (op == 'P') { s = 0xC0u; }              /* the plant: the probed device stays busy */
+ #endif
+         if (s == 0xFFu) {
++            g_w_spins = lrrm_total; g_w_status = s; g_w_why = 4;
+             return -1;                 /* floating bus — no drive: at once, as before */
+         }
+         if (want_drq) {
+-            if (s & ATA_SR_ERR) { ata_state_error(op, post, lba, s); return -1; }
+-            if (!(s & ATA_SR_BSY) && (s & ATA_SR_DRQ)) { return 0; }
++            if (s & ATA_SR_ERR) { g_w_spins = lrrm_total; g_w_status = s; g_w_why = 3; ata_state_error(op, post, lba, s); return -1; }
++            if (!(s & ATA_SR_BSY) && (s & ATA_SR_DRQ)) { g_w_spins = lrrm_total; g_w_status = s; g_w_why = 0; return 0; }
+         } else if (!(s & ATA_SR_BSY) && (s & ATA_SR_DRDY)) {
+ #ifndef PLANT_LRF_ERR_UNREAD
+-            if (s & ATA_SR_ERR) { ata_state_error(op, post, lba, s); return -1; }   /* ready WITH ERR: failed */
++            if (s & ATA_SR_ERR) { g_w_spins = lrrm_total; g_w_status = s; g_w_why = 3; ata_state_error(op, post, lba, s); return -1; }   /* ready WITH ERR: failed */
+ #endif
++            g_w_spins = lrrm_total; g_w_status = s; g_w_why = 0;
+             return 0;
+         }
+         if (++k < (timed ? ATA_CLOCK_EVERY : ATA_FAST_POLLS)) { continue; }
+@@ -209,8 +247,8 @@
+         uint64_t now = ata_clock_s();
+         if (!timed) { t0 = now; c0 = rdtsc(); timed = 1; continue; }
+         if (now < t0) { t0 = now; }    /* a clock stepped back restarts the count; it never shortens it */
+-        if (now - t0 > ATA_BUSY_BOUND_S) { ata_state_expiry(op, post, lba, s, now - t0, 0); return ATA_WAIT_EXPIRED; }
+-        if (rdtsc() - c0 > ATA_TSC_BACKSTOP) { ata_state_expiry(op, post, lba, s, now - t0, 1); return ATA_WAIT_EXPIRED; }
++        if (now - t0 > ATA_BUSY_BOUND_S) { g_w_spins = lrrm_total; g_w_status = s; g_w_why = 1; ata_state_expiry(op, post, lba, s, now - t0, 0); return ATA_WAIT_EXPIRED; }
++        if (rdtsc() - c0 > ATA_TSC_BACKSTOP) { g_w_spins = lrrm_total; g_w_status = s; g_w_why = 5; ata_state_expiry(op, post, lba, s, now - t0, 1); return ATA_WAIT_EXPIRED; }
+     }
+ #endif
+ }
+@@ -267,12 +305,16 @@
+ }
+ 
+ int ata_read_sector(uint32_t lba, void *buf512) {
++    uint64_t lt0 = rdtsc(); uint32_t ls1 = 0;                                   /* LRR OBSERVER */
+     if (ata_wait(0, 'R', 0, lba) != 0) {
++        lrrm_ata('R', lba, -1, 1, g_w_spins, 0, g_w_status, g_w_why, rdtsc() - lt0);
+         return -1;
+     }
++    ls1 = g_w_spins;
+     ata_select_lba(lba);
+     outb(ATA_REG_CMD, ATA_CMD_READ_PIO);
+     if (ata_wait(1, 'R', 1, lba) != 0) {
++        lrrm_ata('R', lba, -1, 2, ls1, g_w_spins, g_w_status, g_w_why, rdtsc() - lt0);
+         return -1;
+     }
+     uint16_t *w = (uint16_t *)buf512;
+@@ -280,16 +322,21 @@
+         w[i] = inw(ATA_REG_DATA);
+     }
+     ata_delay400();
++    lrrm_ata('R', lba, 0, 0, ls1, g_w_spins, g_w_status, g_w_why, rdtsc() - lt0);
+     return 0;
+ }
+ 
+ int ata_write_sector(uint32_t lba, const void *buf512) {
++    uint64_t lt0 = rdtsc(); uint32_t ls1 = 0;                                   /* LRR OBSERVER */
+     if (ata_wait(0, 'W', 0, lba) != 0) {
++        lrrm_ata('W', lba, -1, 1, g_w_spins, 0, g_w_status, g_w_why, rdtsc() - lt0);
+         return -1;
+     }
++    ls1 = g_w_spins;
+     ata_select_lba(lba);
+     outb(ATA_REG_CMD, ATA_CMD_WRITE_PIO);
+     if (ata_wait(1, 'W', 1, lba) != 0) {
++        lrrm_ata('W', lba, -1, 2, ls1, g_w_spins, g_w_status, g_w_why, rdtsc() - lt0);
+         return -1;
+     }
+     const uint16_t *w = (const uint16_t *)buf512;
+@@ -297,6 +344,7 @@
+         outw(ATA_REG_DATA, w[i]);
+     }
+     ata_delay400();
++    lrrm_ata('W', lba, 0, 0, ls1, g_w_spins, g_w_status, g_w_why, rdtsc() - lt0);
+     return 0;
+ }
+ 
+@@ -305,9 +353,14 @@
+      * the record pen's fdatasync and the atomic-write-once's dir fsync. A wait that expired is NOT a
+      * barrier: -1 then, and every caller checks it (archi :5006 (2)). Nor is a flush that completes with the
+      * device's error bit set: -1, stated (C7-MAINT-LOST-ROW-FOLLOW-ON-ERR-AND-PROBE). */
++    uint64_t lt0 = rdtsc(); uint32_t ls1 = 0;                                   /* LRR OBSERVER */
+     if (ata_wait(0, 'F', 0, 0) != 0) {
++        lrrm_ata('F', 0, -1, 1, g_w_spins, 0, g_w_status, g_w_why, rdtsc() - lt0);
+         return -1;
+     }
++    ls1 = g_w_spins;
+     outb(ATA_REG_CMD, ATA_CMD_CACHE_FLUSH);
+-    return (ata_wait(0, 'F', 1, 0) == 0) ? 0 : -1;    /* ERR (the device reports the flush failed) or expiry: -1 */
++    int lrc = (ata_wait(0, 'F', 1, 0) == 0) ? 0 : -1;    /* ERR (the device reports the flush failed) or expiry: -1 */
++    lrrm_ata('F', 0, lrc, lrc ? 2u : 0u, ls1, g_w_spins, g_w_status, g_w_why, rdtsc() - lt0);
++    return lrc;
+ }
+--- src/awigos/body/bodyfs.c
++++ src/awigos/body/bodyfs.c
+@@ -107,6 +107,40 @@
+ static int g_mounted;        /* the directory is in memory: a later mount COMPARES, never adopts (arm 4)  */
+ static int g_diverged;       /* a re-mount disagreed: no later write takes either side                    */
+ 
++/* ===== LRR OBSERVER (C7-MAINT-LOST-RECORD-ROW-REPAIR A1) - SCRATCH BUILD ONLY, NEVER MERGED =====
++ * "@L" lines on the COM2 trail: every mount (first / compare, its result, the mounted record length), every
++ * directory and superblock persist WITH both results, every record append with its final result, every record
++ * read. Printed, never acted on. */
++extern void lrrm_puts(const char *s);
++extern void lrrm_hex32(uint32_t v);
++extern void lrrm_rc(int rc);
++static uint32_t g_lrrm_mounts;
++static void lrrm_name(const char *n) { char b[40]; uint32_t k = 0; for (; k < 39 && n[k]; k++) { b[k] = n[k]; } b[k] = 0; lrrm_puts(b); }
++static void lrrm_pe(uint32_t i, uint32_t sec, const struct bfs_entry *e, int wr, int fl) {
++    lrrm_puts("@L PE idx="); lrrm_hex32(i); lrrm_puts(" sec="); lrrm_hex32(sec);
++    lrrm_puts(" name="); lrrm_name(e->name); lrrm_puts(" type="); lrrm_hex32(e->type);
++    lrrm_puts(" present="); lrrm_hex32(e->present); lrrm_puts(" len="); lrrm_hex32(e->length);
++    lrrm_puts(" wr="); lrrm_rc(wr); lrrm_puts(" fl="); if (fl == 9) { lrrm_puts("n"); } else { lrrm_rc(fl); }
++    lrrm_puts((wr || (fl && fl != 9)) ? " DIR-PERSIST-FAILED\n" : "\n");
++}
++static void lrrm_ps(int wr, int fl) {
++    lrrm_puts("@L PS next_free="); lrrm_hex32(g_super.next_free);
++    lrrm_puts(" wr="); lrrm_rc(wr); lrrm_puts(" fl="); if (fl == 9) { lrrm_puts("n"); } else { lrrm_rc(fl); }
++    lrrm_puts((wr || (fl && fl != 9)) ? " SUPER-PERSIST-FAILED\n" : "\n");
++}
++static void lrrm_mnt(int rc, const char *mode) {
++    uint32_t present = 0, rlen = 0xFFFFFFFFu, rstart = 0xFFFFFFFFu;
++    for (uint32_t i = 0; i < BFS_MAX_ENTRIES; i++) {
++        struct bfs_entry *m = (struct bfs_entry *)(g_dir + i * BFS_ENTRY_SIZE);
++        if (m->present) { present++; if (fs_name_eq(m->name, "record")) { rlen = m->length; rstart = m->start_sector; } }
++    }
++    lrrm_puts("@L MNT #"); lrrm_hex32(++g_lrrm_mounts); lrrm_puts(" rc="); lrrm_rc(rc);
++    lrrm_puts(" mode="); lrrm_puts(mode); lrrm_puts(" present="); lrrm_hex32(present);
++    lrrm_puts(" next_free="); lrrm_hex32(g_super.next_free);
++    lrrm_puts(" record.len="); lrrm_hex32(rlen); lrrm_puts(" record.start="); lrrm_hex32(rstart); lrrm_puts("\n");
++}
++/* ===== end LRR OBSERVER (decls) ===== */
++
+ static void put_name(const char *name) {
+     for (uint32_t i = 0; i < BFS_NAME_MAX && name[i]; i++) { serial_putc(name[i]); }
+ }
+@@ -192,7 +226,14 @@
+ #endif
+ }
+ 
+-int fs_mount(void) {
++static int fs_mount_inner(void);
++int fs_mount(void) {                               /* LRR OBSERVER wrapper */
++    const char *mode = g_diverged ? "diverged" : (g_mounted ? "compare" : "first");
++    int rc = fs_mount_inner();
++    lrrm_mnt(rc, mode);
++    return rc;
++}
++static int fs_mount_inner(void) {
+     if (g_diverged) { return -1; }                 /* refused since the stated disagreement */
+     if (g_mounted) { return fs_remount_compare(); }
+     if (ata_read_sector(0, &g_super) != 0) { return -1; }
+@@ -241,24 +282,36 @@
+     uint32_t sec = g_super.dir_start + i / BFS_ENTRIES_PER_SECTOR;
+     int wr = ata_write_sector(sec, g_dir + (i / BFS_ENTRIES_PER_SECTOR) * SECTOR_SIZE);
+ #ifdef PLANT_LRR_PERSIST_DISCARDED
+-    (void)wr; (void)ata_flush();
++    { int lfl = ata_flush(); lrrm_pe(i, sec, e, wr, lfl); }
+     return 0;                          /* the fault (A1's red): both results discarded, success answered */
+ #else
+-    if (wr != 0) { return fs_refuse_io(e->name, "directory-write"); }
+-    if (ata_flush() != 0) { return fs_refuse_io(e->name, "directory-flush"); }
++    if (wr != 0) { lrrm_pe(i, sec, e, wr, 9); return fs_refuse_io(e->name, "directory-write"); }
++    { int lfl = ata_flush(); lrrm_pe(i, sec, e, wr, lfl);
++      if (lfl != 0) { return fs_refuse_io(e->name, "directory-flush"); } }
+     return 0;
+ #endif
+ }
+ 
+ /* the superblock, written and flushed; BOTH results returned. `entry` names the act it serves. */
+ static int persist_super(const char *entry) {
+-    if (ata_write_sector(0, &g_super) != 0) { return fs_refuse_io(entry, "superblock-write"); }
+-    if (ata_flush() != 0) { return fs_refuse_io(entry, "superblock-flush"); }
++    if (ata_write_sector(0, &g_super) != 0) { lrrm_ps(-1, 9); return fs_refuse_io(entry, "superblock-write"); }
++    { int lfl = ata_flush(); lrrm_ps(0, lfl);
++      if (lfl != 0) { return fs_refuse_io(entry, "superblock-flush"); } }
+     return 0;
+ }
+ 
+ /* ── record-pen: the append-only record file ──────────────────────────────────────────────────*/
++static int fs_record_write_at_inner(uint32_t off, const uint8_t *payload, uint32_t n, uint32_t *out_start_sector);
+ int fs_record_write_at(uint32_t off, const uint8_t *payload, uint32_t n, uint32_t *out_start_sector) {
++    uint32_t lstart = 0xFFFFFFFFu;                 /* LRR OBSERVER wrapper: the append's final answer */
++    int rc = fs_record_write_at_inner(off, payload, n, &lstart);
++    if (rc == 0 && out_start_sector) { *out_start_sector = lstart; }
++    lrrm_puts("@L RA off="); lrrm_hex32(off); lrrm_puts(" start="); lrrm_hex32(lstart);
++    lrrm_puts(" seq="); lrrm_hex32(off / SECTOR_SIZE); lrrm_puts(" n="); lrrm_hex32(n);
++    lrrm_puts(" rc="); lrrm_rc(rc == 0 ? 0 : -1); lrrm_puts("\n");
++    return rc;
++}
++static int fs_record_write_at_inner(uint32_t off, const uint8_t *payload, uint32_t n, uint32_t *out_start_sector) {
+     struct bfs_entry *e = fs_find("record");
+     if (!e || e->type != FT_RECORD) { return -1; }
+ 
+@@ -316,7 +369,16 @@
+     return fs_record_write_at(e->length, payload, n, out_start_sector);
+ }
+ 
++static int fs_record_read_inner(uint32_t start_sector, uint8_t *out, uint32_t max, uint32_t *out_len);
+ int fs_record_read(uint32_t start_sector, uint8_t *out, uint32_t max, uint32_t *out_len) {
++    uint32_t l = 0xFFFFFFFFu;                      /* LRR OBSERVER wrapper */
++    int rc = fs_record_read_inner(start_sector, out, max, &l);
++    if (rc == 0 && out_len) { *out_len = l; }
++    lrrm_puts("@L RR sec="); lrrm_hex32(start_sector); lrrm_puts(" rc="); lrrm_rc(rc);
++    lrrm_puts(" len="); lrrm_hex32(l); lrrm_puts("\n");
++    return rc;
++}
++static int fs_record_read_inner(uint32_t start_sector, uint8_t *out, uint32_t max, uint32_t *out_len) {
+     if (ata_read_sector(start_sector, g_sec) != 0) { return -1; }
+     struct bfs_rechdr hdr;
+     memcpy(&hdr, g_sec, sizeof(hdr));
+--- src/awigos/body/serial.c
++++ src/awigos/body/serial.c
+@@ -22,6 +22,40 @@
+     return r;
+ }
+ 
++/* ===== LRRM INSTRUMENT (C7-MAINT-LOST-RECORD-ROW-MEASURE) - SCRATCH BUILD ONLY, NEVER MERGED =====
++ * A second UART (COM2, 0x2F8) carries the measurement trail: every COM1 byte mirrored, plus the
++ * instrument's own "@L " lines (ata.c, bodyfs.c). COM1's text is untouched, so every line-for-line
++ * test comparison sees the same serial. COM2 is detected once (the 16550 scratch register); a boot
++ * with no second -serial has no COM2 and the trail is simply off. */
++#define LRRM_COM2 0x2F8
++static int g_lrrm_on;
++static void lrrm_raw(char c) {
++    if (!g_lrrm_on) { return; }
++    for (uint32_t i = 0; i < 1000000u; i++) { if (inb(LRRM_COM2 + 5) & 0x20) { break; } }
++    outb(LRRM_COM2, (uint8_t)c);
++}
++static void lrrm_init(void) {
++    outb(LRRM_COM2 + 7, 0x5A);
++    if (inb(LRRM_COM2 + 7) != 0x5A) { g_lrrm_on = 0; return; }
++    outb(LRRM_COM2 + 7, 0xA5);
++    if (inb(LRRM_COM2 + 7) != 0xA5) { g_lrrm_on = 0; return; }
++    outb(LRRM_COM2 + 1, 0x00); outb(LRRM_COM2 + 3, 0x80); outb(LRRM_COM2 + 0, 0x03);
++    outb(LRRM_COM2 + 1, 0x00); outb(LRRM_COM2 + 3, 0x03); outb(LRRM_COM2 + 2, 0xC7);
++    outb(LRRM_COM2 + 4, 0x0B);
++    g_lrrm_on = 1;
++}
++void lrrm_puts(const char *s) { while (*s) { lrrm_raw(*s++); } }
++void lrrm_hex32(uint32_t v) {
++    static const char hx[] = "0123456789abcdef";
++    for (int i = 7; i >= 0; i--) { lrrm_raw(hx[(v >> (i * 4)) & 0xF]); }
++}
++void lrrm_hex64(uint64_t v) {
++    static const char hx[] = "0123456789abcdef";
++    for (int i = 15; i >= 0; i--) { lrrm_raw(hx[(v >> (i * 4)) & 0xF]); }
++}
++void lrrm_rc(int rc) { lrrm_puts(rc == 0 ? "0" : (rc == -1 ? "-1" : "?")); }
++/* ===== end LRRM INSTRUMENT ===== */
++
+ void serial_init(void) {
+     outb(COM1 + 1, 0x00);   /* disable interrupts                     */
+     outb(COM1 + 3, 0x80);   /* DLAB: set baud divisor                 */
+@@ -30,6 +64,7 @@
+     outb(COM1 + 3, 0x03);   /* 8 bits, no parity, one stop bit        */
+     outb(COM1 + 2, 0xC7);   /* enable FIFO, clear, 14-byte threshold  */
+     outb(COM1 + 4, 0x0B);   /* RTS/DSR set                            */
++    lrrm_init();
+ }
+ 
+ static int thr_empty(void) {
+@@ -39,6 +74,7 @@
+ void serial_putc(char c) {
+     while (!thr_empty()) { }
+     outb(COM1, (uint8_t)c);
++    lrrm_raw(c);                    /* LRRM INSTRUMENT: mirror onto the COM2 trail */
+     /* C9 P2b — THE ONE CHOKE POINT: the same byte is mirrored to the screen console AFTER it has gone
+      * to COM1, so the COM1 stream is identical, in order and count, with or without a screen. */
+     console_putc(c);

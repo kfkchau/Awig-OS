@@ -1,0 +1,214 @@
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: experiment · the COLOUR TABLE of the live screens (NR-C1, 30 Nov 2026): the screen layer's own data, read by mr_live.py. NON-GOAL: no offensive capability.
+# THE OWNER'S THREE LAYERS: the PROGRAM prints plain marks and lines; THIS TABLE says which colour (0 to 255) each mark and each first word takes; the LIVE SCREEN paints by it as it draws. The typed path (run <program> <line>) never reads this file. No colour enters a program's rows or the record.
+# Columns are tab-separated. A colour is a number 0 to 255, or - for none. A mark with no row is drawn plain.
+# [LINES]   word  fg  bg          a line whose FIRST WORD is the word is painted whole (view lines and log lines).
+# [MODE]    program  cells|any    cells: a view line is painted by marks only when each of its parts is a mark, a number mark or a bracket; any: every mark in every view line is painted.
+# [MARKS]   program  kind  keys  fg  bg      kind chars: each character of keys takes the colour; token: the whole token keys takes it (looked up first); numbers: a token of digits only; none: the screen is text and has no mark of its own.
+# [FALLBACK16]  colour256  colour16    the nearest of the 16 (xterm palette, least squared distance in RGB) for each colour used above; a 16-colour terminal gets this one.
+[LINES]
+WON:	46	-
+LOST:	196	-
+DRAW:	226	-
+REFUSED:	208	-
+OVER:	196	-
+DONE:	46	-
+FULL:	208	-
+CLEAR:	46	-
+SOLVED	46	-
+[MODE]
+hangman	any
+mastermind	any
+calc	any
+tower	any
+bookings	any
+notes	any
+counter	any
+budget	any
+split	any
+convert	any
+checklist	any
+habits	any
+dice	any
+dungeon	any
+roam	any
+text	any
+sheet	any
+dictionary	any
+history	any
+forms	any
+stock	any
+ledger	any
+approval	any
+routes	any
+[MARKS]
+snake	chars	.	240	-
+snake	chars	o	34	-
+snake	chars	@	46	-
+snake	chars	*	196	-
+layers	chars	.	240	-
+layers	chars	x	208	-
+layers	chars	o	39	-
+calc	chars	=	244	-
+calc	numbers	-	117	-
+tower	chars	|	244	-
+tower	numbers	-	117	-
+bookings	numbers	-	117	-
+notes	none	-	-	-
+counter	numbers	-	117	-
+tasks	chars	.	240	-
+tasks	chars	SMTWF	244	-
+tasks	chars	o	117	-
+tasks	chars	*	226	-
+tasks	chars	t	208	-
+tasks	chars	[]	16	226
+stones	chars	.	240	-
+stones	chars	0123456789	117	-
+stones	chars	#	196	-
+stones	chars	*	208	-
+stones	chars	[]	16	226
+tictactoe	chars	.	240	-
+tictactoe	chars	X	203	-
+tictactoe	chars	O	75	-
+tictactoe	chars	[]	16	226
+connect4	chars	.	240	-
+connect4	chars	X	196	-
+connect4	chars	O	214	-
+connect4	chars	[]	16	226
+memory	chars	#	244	-
+memory	token	a	196	-
+memory	token	b	208	-
+memory	token	c	226	-
+memory	token	d	46	-
+memory	token	e	51	-
+memory	token	f	201	-
+memory	chars	[]	16	226
+battleship	chars	.	240	-
+battleship	chars	o	39	-
+battleship	chars	x	196	-
+battleship	chars	[]	16	226
+pong	chars	.	240	-
+pong	chars	|	46	-
+pong	chars	o	226	-
+breakout	chars	.	240	-
+breakout	chars	#	208	-
+breakout	chars	=	46	-
+breakout	chars	o	226	-
+2048	chars	.	240	-
+2048	token	2	252	-
+2048	token	4	229	-
+2048	token	8	214	-
+2048	token	16	208	-
+2048	token	32	202	-
+2048	token	64	196	-
+2048	token	128	227	-
+2048	token	256	226	-
+2048	token	512	190	-
+2048	token	1024	118	-
+2048	token	2048	46	-
+sokoban	chars	#	244	-
+sokoban	chars	.	240	-
+sokoban	chars	@	51	-
+sokoban	chars	b	214	-
+sokoban	chars	o	46	-
+sokoban	chars	B	82	-
+hangman	chars	_	214	-
+hangman	chars	|	244	-
+mastermind	chars	=	244	-
+mastermind	chars	1	196	-
+mastermind	chars	2	208	-
+mastermind	chars	3	226	-
+mastermind	chars	4	46	-
+mastermind	chars	5	51	-
+mastermind	chars	6	201	-
+dice	chars	=	244	-
+dice	numbers	-	226	-
+budget	numbers	-	117	-
+split	numbers	-	117	-
+convert	chars	=	244	-
+convert	numbers	-	117	-
+checklist	numbers	-	117	-
+habits	numbers	-	117	-
+village	chars	.	240	-
+village	chars	#	244	-
+village	chars	+	214	-
+village	chars	~	39	-
+village	chars	o	117	-
+village	chars	=	208	-
+village	chars	@	46	-
+village	chars	WPMBS	226	-
+dungeon	chars	.	240	-
+dungeon	chars	#	244	-
+dungeon	chars	+	214	-
+dungeon	chars	^>v<	46	-
+dungeon	chars	\/|-	117	-
+jump	chars	.	240	-
+jump	chars	#	244	-
+jump	chars	=	208	-
+jump	chars	$	214	-
+jump	chars	o	226	-
+jump	chars	f	51	-
+jump	chars	F	196	-
+jump	chars	@	46	-
+roam	chars	.	240	-
+roam	chars	#	252	-
+roam	chars	%	244	-
+roam	chars	=	244	-
+roam	chars	-	240	-
+roam	chars	+	214	-
+roam	chars	|	117	-
+roam	chars	^>v<	46	-
+text	chars	+-|	244	-
+text	chars	^	214	-
+maze	chars	#	244	-
+maze	chars	.	240	-
+maze	chars	@	46	-
+maze	chars	E	214	-
+maze	chars	*	226	-
+sheet	chars	[]	16	226
+sheet	token	#DIV/0!	196	-
+sheet	token	#VALUE!	196	-
+sheet	token	#NUM!	196	-
+sheet	numbers	-	117	-
+dictionary	chars	()	244	-
+dictionary	numbers	-	117	-
+history	token	-	196	-
+history	token	+	46	-
+history	numbers	-	117	-
+forms	token	required	214	-
+forms	token	required:	214	-
+forms	token	optional	244	-
+forms	token	optional:	244	-
+forms	numbers	-	117	-
+stock	numbers	-	117	-
+ledger	token	dr	46	-
+ledger	token	cr	214	-
+ledger	numbers	-	117	-
+approval	token	approved	46	-
+approval	token	rejected	196	-
+approval	numbers	-	117	-
+routes	chars	.	240	-
+routes	chars	ABCDEFGHIJKLMNOPQRSTUVWXYZ	226	-
+
+[FALLBACK16]
+16	0
+34	2
+39	6
+46	10
+51	14
+75	12
+82	10
+117	7
+118	3
+190	11
+196	9
+201	13
+202	9
+203	9
+208	3
+214	3
+226	11
+227	11
+229	7
+240	8
+244	8
+252	7

@@ -6,7 +6,7 @@
 # ~/gov-lab on the import path (fusepy imported from ~/gov-lab/fuse.py), so a stock machine's
 # result differed from the estate's. This script makes the honest form mechanical:
 #
-#   CLEAN SCRATCH : /tmp/govos-conformance removed before the run (the conformance fixtures'
+#   CLEAN SCRATCH : /tmp/awigos-conformance removed before the run (the conformance fixtures'
 #                   standing world is not a shipped dependency; a downloader has no warm world).
 #   STOCK HOME    : HOME set to a fresh empty dir with no ~/gov-lab, so os.path.expanduser("~/...")
 #                   resolves nowhere and any third-party adapter (fusepy) is genuinely absent —
@@ -23,16 +23,16 @@ if [ ! -f "$CODE/run_public_suite.py" ]; then
   exit 2
 fi
 
-STOCKHOME="$(mktemp -d /tmp/govos-stockhome.XXXXXX)"
+STOCKHOME="$(mktemp -d /tmp/awigos-stockhome.XXXXXX)"
 cleanup() { rm -rf "$STOCKHOME"; }
 trap cleanup EXIT
 
 # CLEAN SCRATCH — remove the conformance fixtures' standing world (a downloader has none).
-rm -rf /tmp/govos-conformance 2>/dev/null
+rm -rf /tmp/awigos-conformance 2>/dev/null
 
 # STOCK HOME — no ~/gov-lab on the path; the third-party adapter is genuinely absent.
 ( cd "$CODE" && HOME="$STOCKHOME" python3 run_public_suite.py )
 rc=$?
 
-echo "stranger.sh: gate form = clean scratch (/tmp/govos-conformance removed) + stock HOME ($STOCKHOME); public-suite rc=$rc"
+echo "stranger.sh: gate form = clean scratch (/tmp/awigos-conformance removed) + stock HOME ($STOCKHOME); public-suite rc=$rc"
 exit $rc

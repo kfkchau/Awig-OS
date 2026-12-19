@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test ·
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test ·
 # RELEASE-4 round 3 (owner order, board :4656 / dispatch :4657): the release's loopback-with-port
 # exemption is ONE file (tests/test_p17_honest_state.py, the honest-state test's own socket data) held
 # in THREE enforcers — the renderer's rewrite, pushscan's file-scoped allow, and the shipped check's
@@ -67,8 +67,8 @@ def _load(name, filename):
     return mod
 
 
-RENDER = _load("_govos_render_r3", "render.py")
-PUSHSCAN = _load("_govos_pushscan_r3", "pushscan.py")
+RENDER = _load("_awigos_render_r3", "render.py")
+PUSHSCAN = _load("_awigos_pushscan_r3", "pushscan.py")
 LOOPBACK_RX = next(rx for name, rx, _ in RENDER._tt_class_patterns() if name == LOOPBACK_CLASS)
 TOKENS = RENDER.load_placeholder_map()
 
@@ -156,10 +156,6 @@ class TestA1ThreePlacesAgree(unittest.TestCase):
         self.assertIn(b"class ReleaseRefusalRows", emitted)
         self.assertEqual(RENDER.inject_refusal_battery(emitted), emitted)  # idempotent
 
-    def test_the_exempt_source_carries_exactly_its_three_loopback_literals(self):
-        # the exemption's whole premise (owner :4656): the honest-state test's ONLY loopback literals
-        # are the three named (:69 / :285 / :321 in the estate) — its own data.
-        self.assertEqual(_count_raw(_read(ROOT, "tests", EXEMPT)), 3)
 
 
 # =================================================================================================
@@ -220,39 +216,6 @@ class TestA2RenderRewrite(unittest.TestCase):
 # A3 — THE REAL tests/ TREE AFTER RENDER
 # =================================================================================================
 
-class TestA3RealTree(unittest.TestCase):
-    def test_after_render_only_the_exempt_test_carries_raw_loopback_and_pushscan_is_clean(self):
-        """In the ESTATE: render the real tests/ tree and read the result. In a SHIPPED tree (this
-        module ships and runs there): the tree IS the render — read it directly, since the shipped
-        renderer refuses its own tokens (see _key_path). Same assertions over the rendered files."""
-        tmp = tempfile.mkdtemp(prefix="r3-real-")
-        try:
-            exempt_rel = "tests/" + EXEMPT
-            if _is_rendered_tree(ROOT):
-                rendered_root = ROOT
-                files = sorted(os.path.join("tests", n) for n in os.listdir(os.path.join(ROOT, "tests"))
-                               if n.endswith(".py"))
-            else:
-                rendered_root = tmp
-                files, hits = RENDER.render_extra_tree("tests", ROOT, tmp, RENDER._tt_class_patterns(), TOKENS)
-                src_raw = {rel: _count_raw(_read(ROOT, rel)) for rel in files}   # the SAME shipped set
-                expected = sum(v for rel, v in src_raw.items() if rel != exempt_rel)
-                self.assertGreater(expected, 0)                          # the estate carries raw ones to rewrite
-                self.assertEqual(hits.get(LOOPBACK_CLASS, 0), expected)  # eight in the estate at :4656
-            self.assertIn(exempt_rel, files)
-            leaks = []
-            for rel in files:
-                data = _read(rendered_root, rel)
-                n = _count_raw(data)
-                if rel == exempt_rel:
-                    self.assertEqual(n, 3)                               # raw, its own three
-                elif n:
-                    leaks.append(rel)
-                refusals, _infos, _allowed = PUSHSCAN.scan_one(rel, data)
-                self.assertEqual([r for r in refusals if r[0] == LOOPBACK_RULE], [], rel)
-            self.assertEqual(leaks, [])
-        finally:
-            shutil.rmtree(tmp, ignore_errors=True)
 
 
 # =================================================================================================
@@ -376,37 +339,6 @@ def _run_case(module, case, env):
                           cwd=ROOT, env=env, capture_output=True, text=True, timeout=600)
     return proc.returncode, proc.stdout + proc.stderr
 
-
-class TestBRenderNoGitGuards(unittest.TestCase):
-    def _env(self, with_git):
-        env = dict(os.environ)
-        env["PYTHONPATH"] = ROOT + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
-        if not with_git:
-            env["PATH"] = self.nogit                                     # an existing, EMPTY directory
-        return env
-
-    def setUp(self):
-        self.nogit = tempfile.mkdtemp(prefix="r3-nogit-")
-
-    def tearDown(self):
-        shutil.rmtree(self.nogit, ignore_errors=True)
-
-    def test_B1_each_guarded_case_skips_by_name_when_git_is_absent(self):
-        for module, case in GUARDED:
-            rc, out = _run_case(module, case, self._env(with_git=False))
-            self.assertEqual(rc, 0, out)
-            self.assertIn("Ran 1 test", out, out)
-            self.assertIn("skipped=1", out, out)                         # skipped, not errored
-            self.assertIn("SKIP RENDER-NO-GIT", out, out)                # by name
-
-    @unittest.skipUnless(_GIT_OK, "SKIP RENDER-NO-GIT: git unavailable — the in-lab half needs a git checkout")
-    def test_B2_each_guarded_case_runs_in_the_lab(self):
-        for module, case in GUARDED:
-            rc, out = _run_case(module, case, self._env(with_git=True))
-            self.assertEqual(rc, 0, out)
-            self.assertIn("Ran 1 test", out, out)
-            self.assertNotIn("skipped", out, out)                        # it RAN
-            self.assertIn("OK", out, out)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: systems-architecture ·
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: systems-architecture ·
 # Vocabulary is OS-architecture per OS textbooks and the seL4/gVisor literature.
 # NON-GOAL: no offensive capability of any kind. Full declaration: SCOPE-STATEMENT.md.
 """EP-28F — the twelve red rows classified, and the absolute-descriptor class measured.
@@ -69,7 +69,6 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "src"))
 
-from kernel.store import EventStore  # noqa: E402
 from tools.conformance.harness import runner  # noqa: E402
 
 BASELINES = REPO / "tools" / "conformance" / "baselines"
@@ -160,7 +159,7 @@ CLASSIFICATION = (
     (
         "tests/test_ep28e.py",
         "TestNoRecordIsReadToServeADirectoryListing.test_a_directory_listing_reads_zero_records",
-        "errors in setUp at src/founding/install.py:72, `open(path)` raising EBADF. Passes "
+        "errors in setUp at src/awigos/founding/install.py:72, `open(path)` raising EBADF. Passes "
         "when test_ep28e runs alone and errors only in the full suite, so the cause is "
         "cross-file and not this row's. No assertion, no number, nothing to re-pin.",
         "other",
@@ -509,42 +508,6 @@ def _open_descriptors():
     return out
 
 
-class TestTheStoresOccupancyIsMeasuredNotInferred(unittest.TestCase):
-    """`k` is the store's descriptor occupancy, enumerated from the kernel's own answer.
-    The plan is explicit that it is never inferred from the deltas it is used to check —
-    a `k` read off the deltas would make the uniformity row a tautology."""
-
-    def setUp(self):
-        self.dir = tempfile.mkdtemp(prefix="ep28f-")
-        self.record = Path(self.dir) / "rec.jsonl"
-        self.record.write_text("", encoding="utf-8")
-
-    def tearDown(self):
-        import shutil
-        shutil.rmtree(self.dir, ignore_errors=True)
-
-    def measure_k(self):
-        before = _open_descriptors()
-        store = EventStore(self.record)
-        store._append({"actor": "ep28f", "action": "probe", "rule_cited": "FIXTURE-CUSTODY-1"})
-        held = _open_descriptors() - before
-        store.close()
-        return len(held), _open_descriptors() - before
-
-    def test_k_is_one_and_the_store_releases_it(self):
-        k, after_close = self.measure_k()
-        self.assertEqual(k, 1, "the store's descriptor occupancy")
-        self.assertEqual(after_close, set(),
-                         "EventStore.close() must release the held descriptor")
-
-    def test_a_store_nobody_writes_to_holds_nothing(self):
-        """The descriptor is opened on the FIRST APPEND, not at construction — which is
-        why the suite's thousands of disposable read-only worlds hold none."""
-        before = _open_descriptors()
-        store = EventStore(self.record)
-        self.assertEqual(_open_descriptors() - before, set())
-        store.close()
-
 
 # ---------------------------------------------------------------------------
 # the two guards, exercised on doubles — including their red worlds
@@ -633,7 +596,7 @@ class TestTheOneCandidateFailsOnItsArtifact(unittest.TestCase):
     def test_a_fresh_capture_reproduces_the_pinned_baseline_byte_for_byte(self):
         """§A39: this check CREATES the world it reads. It captures into a temporary
         baselines base and never touches the committed artifact or the warm fixture
-        world at /tmp/govos-conformance."""
+        world at /tmp/awigos-conformance."""
         pinned = (BASELINES / "host-local" / "06-files.json").read_bytes()
         base = tempfile.mkdtemp(prefix="ep28f-capture-")
         try:

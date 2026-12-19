@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary.
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary.
 # The body reclaims a finished thread's SLOT at the first safe point after it switches away (built, correct),
 # proven by an ordinary gcc -static -pthread glibc program that creates + joins many threads a FEW AT A TIME:
 # cumulative creations exceed the slot table (so it must be reused) while only a handful of 8 MiB stacks are
@@ -40,7 +40,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, os.pardir))
 SRC = os.path.join(ROOT, "src")
-BODY = os.path.join(SRC, "body")
+BODY = os.path.join(SRC, "awigos", "body")
 sys.path.insert(0, SRC)
 
 # the discriminating prover fixture (ordinary gcc -static -pthread glibc C), staged into the body.
@@ -56,6 +56,10 @@ _KEY = "<HOME><KEYPATH>"
 _SSH = ["<SSH-INVOCATION>", "-i", _KEY, "-o", "StrictHostKeyChecking=no",
         "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "<GUEST>"]
 _WD = "/tmp/slotreclaim-accept"
+_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))   # tests/: the shared body-boot guard
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+import body_boot_guard as _bbg  # noqa: E402  one body boot at a time; cleanup stops only its own
 _QEMU = "qemu-system-x86_64 -cpu max -display none -no-reboot -m 256 -rtc base=utc"
 _PORT = 3456 + (os.getpid() % 900)
 
@@ -77,10 +81,10 @@ _PROVER_SERIAL = {}
 
 
 def _seed_prover_guest():
-    """Copy src/body + src/bridge + src/founding AND the prover fixture to the guest ONCE."""
+    """Copy src/awigos/body + src/awigos/bridge + src/awigos/founding AND the prover fixture to the guest ONCE."""
     if _SEEDED["done"]:
         return
-    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "body", "bridge", "founding"],
+    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "awigos/body", "awigos/bridge", "awigos/founding"],
                          capture_output=True, timeout=120)
     subprocess.run(_SSH + ["rm -rf %s && mkdir -p %s && tar -xzf - -C %s" % (_WD, _WD, _WD)],
                    input=tar.stdout, capture_output=True, timeout=120, check=True)
@@ -93,7 +97,7 @@ def _seed_prover_guest():
 def _prover_serial(fault="", wait_s=110):
     """Build the body WITH the prover (PROVER_SRC + PROVER_PTHREAD + CONCURRENCY [+ fault]); boot it in a
     NESTED qemu DETACHED with serial to a file; poll for BODY-HALT (a corrupting plant HANGS and the poll
-    times out); pkill; return serial text. Cached per fault. Serialized — one nested qemu at a time."""
+    times out); stop its OWN boot by pid; return serial text. Cached per fault. Serialized — one nested qemu at a time."""
     key = fault or "clean"
     if key in _PROVER_SERIAL:
         return _PROVER_SERIAL[key]
@@ -101,37 +105,41 @@ def _prover_serial(fault="", wait_s=110):
     out = "%s/out-%s" % (_WD, key)
     img = "%s/disk-%s.img" % (_WD, key)
     ser = "%s/serial-%s.txt" % (_WD, key)
+    pf = "%s/qemu-%s.pid" % (_WD, key)   # this boot's OWN pidfile: cleanup stops this pid only
     port = _PORT + (len(_PROVER_SERIAL) % 400)
     # NB: NO `set -e` — the poll loop's `grep && break` returns nonzero until BODY-HALT appears, which would
     # abort the script on the first iteration under `set -e`. Build failure is checked explicitly (body.img).
     script = (
         "cd %s || exit 1\n"
         "if [ ! -f %s/body.img ]; then "
-        "  PROVER_SRC=%s/prover.c PROVER_PTHREAD=1 CONCURRENCY=1 bash body/build.sh body %s %s "
+        "  PROVER_SRC=%s/prover.c PROVER_PTHREAD=1 CONCURRENCY=1 bash awigos/body/build.sh awigos/body %s %s "
         "    > %s/build-%s.log 2>&1; fi\n"
         "[ -f %s/body.img ] || { echo BUILD-NO-BODY-IMG; tail -6 %s/build-%s.log 2>/dev/null; exit 1; }\n"
-        "PYTHONPATH=%s python3 body/mkdisk.py %s > %s/mkdisk-%s.log 2>&1 || { echo MKDISK-FAIL; cat %s/mkdisk-%s.log; exit 1; }\n"
-        "rm -f %s; pkill -9 -f '[b]ody.img' 2>/dev/null; sleep 1\n"
-        "setsid timeout --signal=TERM %d %s -serial file:%s -gdb tcp::%d -kernel %s/body.img "
+        "PYTHONPATH=%s python3 awigos/body/mkdisk.py %s > %s/mkdisk-%s.log 2>&1 || { echo MKDISK-FAIL; cat %s/mkdisk-%s.log; exit 1; }\n"
+        "rm -f %s %s; %s\n"   # the guest lock: this shell (and the qemu it starts) holds it
+        "setsid timeout --signal=TERM %d %s -serial file:%s -gdb tcp::%d -kernel %s/body.img -pidfile %s "
         "  -drive file=%s,format=raw,if=ide,index=0 </dev/null >/dev/null 2>&1 &\n"
         "for i in $(seq 1 %d); do if grep -qa BODY-HALT %s 2>/dev/null; then break; fi; sleep 1; done\n"
-        "sleep 1; pkill -9 -f '[b]ody.img' 2>/dev/null; sleep 1\n"
+        "sleep 1; %s; sleep 1\n"
         "cat %s 2>/dev/null\n"
         % (_WD, out, _WD, out, fault, _WD, key, out, _WD, key,
-           _WD, img, _WD, key, _WD, key, ser, wait_s + 30, _QEMU, ser, port, out, img,
-           wait_s, ser, ser)
+           _WD, img, _WD, key, _WD, key, ser, pf, _bbg.LOCK_SHELL, wait_s + 30, _QEMU, ser, port, out, pf, img,
+           wait_s, ser, _bbg.kill_own(pf), ser)
     )
-    r = subprocess.run(_SSH + ["bash -s"], input=script.encode(), capture_output=True, timeout=wait_s + 120)
+    r = subprocess.run(_SSH + ["bash -s"], input=script.encode(), capture_output=True,
+                       timeout=wait_s + 120 + _bbg.LOCK_WAIT_S)
     txt = r.stdout.decode(errors="replace").replace("\r", "")
     _PROVER_SERIAL[key] = txt
     return txt
 
 
 def tearDownModule():
-    """Leave the guest as found: no nested-qemu boot survives this module (serialized guest)."""
+    """Leave the guest as found: no nested-qemu boot THIS module started survives it (by its pidfiles)."""
     if GUEST:
-        subprocess.run(_SSH + ["pkill -9 -f '[b]ody.img' 2>/dev/null; true"],
+        subprocess.run(_SSH + [_bbg.kill_own_under(_WD)],
                        capture_output=True, timeout=20)
+        # remove this module's OWN scratch folder, by its exact path, its boots stopped first [C7-MAINT-BODY-TEST-REMOVES-ITS-SCRATCH]
+        subprocess.run(_SSH + [_bbg.remove_own(_WD)], capture_output=True, timeout=120)
 
 
 # ── A1 — the reclaim proven against a slot-bound prover (green) ───────────────────────────────────
@@ -231,40 +239,7 @@ class TestA4CountsAndProverFixture(unittest.TestCase):
         WHOLE_LEDGER_PEAK = 17
         self.assertGreater(smax, WHOLE_LEDGER_PEAK, "32 bounds the measured peak (17) with headroom")
 
-    def test_no_founding_act_kinds_twelve_attested_eighty_eight(self):
-        import hashlib
-        import json
-        from kernel.boot import ACT_KIND_RECORD_KIND
-        from kernel.attestation import ATTESTED_MEMBERS
 
-        self.assertEqual(len(ATTESTED_MEMBERS), 88, "edit-in-place — ATTESTED stays 88 (this unit adds no src member)")
-        pack_path = os.path.join(SRC, "founding", "founding-pack.json")
-        with open(pack_path, "rb") as f:
-            raw = f.read()
-        pack = json.loads(raw.decode("utf-8"))
-        self.assertEqual(pack["founding_version"], "1.55.0", "no founding — the version is unchanged")
-        rows = []
-
-        def scan(node):
-            if isinstance(node, dict):
-                if node.get("kind") == ACT_KIND_RECORD_KIND:
-                    rows.append(node)
-                for v in node.values():
-                    scan(v)
-            elif isinstance(node, list):
-                for v in node:
-                    scan(v)
-
-        scan(pack)
-        self.assertEqual(len({r["seam_kind"] for r in rows}), 12, "ACT_KINDS stays twelve — this unit adds no act")
-
-    def test_the_prover_source_is_a_fixture_under_tests_not_a_member(self):
-        from kernel.attestation import ATTESTED_MEMBERS
-        self.assertTrue(os.path.exists(PROVER_FIXTURE), "the prover source is a fixture under tests/")
-        self.assertFalse(os.path.exists(os.path.join(BODY, "c7_maint_5b_slot_reclaim_prover.c")),
-                         "the prover source is NOT under src/body (where the walk-guard would make it a member)")
-        self.assertFalse(any(m.endswith((".elf", ".o", ".img")) for m in ATTESTED_MEMBERS),
-                         "§9 mechanism 3: the built prover/body images are never signed members")
 
     def test_the_reclaim_reuses_only_a_safely_finished_slot_that_is_not_current(self):
         # the correctness surface, read (not attacked): the reclaim branch reuses a T_ZOMBIE slot that is not

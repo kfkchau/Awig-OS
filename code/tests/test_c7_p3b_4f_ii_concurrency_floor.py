@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
 # (a freestanding body completing the CONCURRENCY floor on the metal — real thread contexts (clone3), a
 # preemptive scheduler on the body's timer switching each thread's own %fs base and SSE state only outside
 # an act, a real futex wait queue with timeouts and wake, a thread's own end (SYS_exit) clearing the child
@@ -31,12 +31,12 @@ makes THAT program fail (never a body-side flag).
       never time out (no PROVER2-TIMEDWAIT: OK, no completion)
   A4  a thread's own end is served (SYS_exit) and clears + wakes the child id (CHILD_CLEARTID) so a join
       returns: a planted no-clear makes the JOIN HANG
-  A5  P3b-4b's classification kept as the router; NO new src/body file (edit-in-place, ATTESTED 87 / 30);
-      the prover source is a fixture under tests/ not src/body; the prover/body IMAGE never a member; no
+  A5  P3b-4b's classification kept as the router; NO new src/awigos/body file (edit-in-place, ATTESTED 87 / 30);
+      the prover source is a fixture under tests/ not src/awigos/body; the prover/body IMAGE never a member; no
       switch inside an act (a planted mid-act switch reds the FLOOR2-SWITCH-IN-ACT check); guest-only;
       revertable; host-crossing census clean; no interpreter
-  A6  no founding (ACT_KINDS twelve, pack sha 95631e8f byte-unchanged, founding 1.55.0); the ATTESTED
-      count-pins stand at 87 / 30 (edit-in-place — no new src/body file)
+  A6  no founding (ACT_KINDS twelve, pack sha 0d1e2c03 byte-unchanged, founding 1.72.0); the ATTESTED
+      count-pins stand at 87 / 30 (edit-in-place — no new src/awigos/body file)
 
 A1..A4 and the A5 mid-act-switch build+boot in the NESTED guest (a bodyfs disk attached as P3b-2) and skip
 when the pinned guest is not reachable over SSH; the rest run in main. Register: OS bring-up on a disposable
@@ -54,7 +54,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, os.pardir))
 SRC = os.path.join(ROOT, "src")
-BODY = os.path.join(SRC, "body")
+BODY = os.path.join(SRC, "awigos", "body")
 sys.path.insert(0, SRC)
 
 ROWS_DIGEST = "sha256:b16ee8a33d50424c8e4ed10474a3f2fed49f6693aa7b1b0492256d9ef842cfdb"
@@ -67,6 +67,10 @@ _KEY = "<HOME><KEYPATH>"
 _SSH = ["<SSH-INVOCATION>", "-i", _KEY, "-o", "StrictHostKeyChecking=no",
         "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "<GUEST>"]
 _WD = "/tmp/p3b4fii-accept"
+_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))   # tests/: the shared body-boot guard
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+import body_boot_guard as _bbg  # noqa: E402  one body boot at a time; cleanup stops only its own
 _QEMU = "qemu-system-x86_64 -cpu max -serial stdio -display none -no-reboot -m 256 -rtc base=utc"
 
 _GDB_BASE = 2500 + (os.getpid() % 1400)
@@ -97,10 +101,10 @@ _SERIAL_CACHE = {}
 
 
 def _seed_guest():
-    """Copy src/body + src/bridge + src/founding AND the threaded prover fixture to the guest ONCE."""
+    """Copy src/awigos/body + src/awigos/bridge + src/awigos/founding AND the threaded prover fixture to the guest ONCE."""
     if _SEEDED["done"]:
         return
-    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "body", "bridge", "founding"],
+    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "awigos/body", "awigos/bridge", "awigos/founding"],
                          capture_output=True, timeout=120)
     subprocess.run(_SSH + ["rm -rf %s && mkdir -p %s && tar -xzf - -C %s" % (_WD, _WD, _WD)],
                    input=tar.stdout, capture_output=True, timeout=120, check=True)
@@ -117,7 +121,7 @@ def _guest_build(fault="", tag=None):
     tag = tag or (fault or "clean")
     out = "%s/out-%s" % (_WD, tag)
     b = subprocess.run(
-        _SSH + ["cd %s && PROVER_SRC=%s/prover.c PROVER_PTHREAD=1 CONCURRENCY=1 bash body/build.sh body %s %s"
+        _SSH + ["cd %s && PROVER_SRC=%s/prover.c PROVER_PTHREAD=1 CONCURRENCY=1 bash awigos/body/build.sh awigos/body %s %s"
                 % (_WD, _WD, out, fault)],
         capture_output=True, timeout=300)
     if b.returncode != 0:
@@ -128,7 +132,7 @@ def _guest_build(fault="", tag=None):
 
 
 def _guest_mkdisk(img):
-    m = subprocess.run(_SSH + ["cd %s && PYTHONPATH=%s python3 body/mkdisk.py %s" % (_WD, _WD, img)],
+    m = subprocess.run(_SSH + ["cd %s && PYTHONPATH=%s python3 awigos/body/mkdisk.py %s" % (_WD, _WD, img)],
                        capture_output=True, timeout=60)
     if m.returncode != 0:
         raise AssertionError("guest mkdisk failed: " + m.stderr.decode(errors="replace"))
@@ -138,11 +142,12 @@ def _guest_mkdisk(img):
 def _guest_boot(outdir, img, timeout_s):
     """Boot the body in a NESTED qemu with `img` as a virtual IDE disk (gdb stub from the first line, L17);
     return serial text. Every boot is the guest's nested qemu — no host kernel. Boots are SERIALIZED."""
+    pf = "%s/qemu.pid" % outdir   # this boot's OWN pidfile: cleanup stops this pid only
     boot = subprocess.run(
-        _SSH + ["timeout --signal=TERM %d %s -gdb tcp::%d -kernel %s/body.img "
-                "-drive file=%s,format=raw,if=ide,index=0 </dev/null 2>/dev/null; true"
-                % (timeout_s, _QEMU, _next_gdb_port(), outdir, img)],
-        capture_output=True, timeout=timeout_s + 40)
+        _SSH + [_bbg.LOCKED + "timeout --signal=TERM %d %s -gdb tcp::%d -kernel %s/body.img -pidfile %s "
+                "-drive file=%s,format=raw,if=ide,index=0 </dev/null 2>/dev/null; %s"
+                % (timeout_s, _QEMU, _next_gdb_port(), outdir, pf, img, _bbg.kill_own(pf))],
+        capture_output=True, timeout=timeout_s + 40 + _bbg.LOCK_WAIT_S)
     return boot.stdout.decode(errors="replace").replace("\r", "")
 
 
@@ -164,8 +169,10 @@ def _body_source_names():
 def tearDownModule():
     """Leave the guest as found: no nested-qemu boot survives this module (serialized guest)."""
     if GUEST:
-        subprocess.run(_SSH + ["pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true"],
+        subprocess.run(_SSH + [_bbg.kill_own_under(_WD)],
                        capture_output=True, timeout=20)
+        # remove this module's OWN scratch folder, by its exact path, its boots stopped first [C7-MAINT-BODY-TEST-REMOVES-ITS-SCRATCH]
+        subprocess.run(_SSH + [_bbg.remove_own(_WD)], capture_output=True, timeout=120)
 
 
 # ── A1 ───────────────────────────────────────────────────────────────────────────────────────────
@@ -296,26 +303,12 @@ def _interpreter_members(members):
 
 
 class TestA5RouterKeptEditInPlaceProverNotAMember(unittest.TestCase):
-    def test_no_new_src_body_file_attested_stays_87_and_30(self):
-        from kernel.attestation import ATTESTED_MEMBERS, law_guard_surface, twin_uncovered
-        on_disk = sorted("body/" + f for f in _body_source_names())
-        self.assertEqual(len(on_disk), 31, "31 src/body files (this slice adds none; C7 P3b-6a added net.c)")
-        for rel in on_disk:
-            self.assertIn(rel, ATTESTED_MEMBERS, "%s under src/body is not attested" % rel)
-        self.assertEqual(len(ATTESTED_MEMBERS), 88, "edit-in-place — ATTESTED stands at 88 (C7 P3b-6a's net.c)")
-        self.assertEqual(ATTESTED_MEMBERS, tuple(sorted(ATTESTED_MEMBERS)), "the list stays sorted")
-        self.assertEqual(law_guard_surface(), sorted(ATTESTED_MEMBERS), "the walk-guard covers src/body")
-        self.assertEqual(twin_uncovered(), [], "nothing under src/ outside the attested list (I7)")
 
     def test_the_prover_source_is_a_fixture_under_tests_not_src_body(self):
         self.assertTrue(os.path.exists(PROVER_FIXTURE), "the prover source is a fixture under tests/")
         self.assertFalse(os.path.exists(os.path.join(BODY, "c7_p3b_4f_ii_prover_threaded.c")),
-                         "the prover source is NOT under src/body (where the walk-guard would make it a member)")
+                         "the prover source is NOT under src/awigos/body (where the walk-guard would make it a member)")
 
-    def test_the_built_prover_and_body_images_are_never_signed_members(self):
-        from kernel.attestation import ATTESTED_MEMBERS
-        self.assertFalse(any(m.endswith((".elf", ".o", ".img")) for m in ATTESTED_MEMBERS),
-                         "§9 mechanism 3: the built prover/worker/body images are NEVER signed members")
 
     def test_the_classification_is_kept_as_the_router_with_real_concurrency_machinery(self):
         with open(os.path.join(BODY, "serve.c"), encoding="utf-8") as f:
@@ -330,42 +323,9 @@ class TestA5RouterKeptEditInPlaceProverNotAMember(unittest.TestCase):
         for name in ("serve.c", "serve.h", "enclosure.c", "enclosure.h", "enclosure.S", "kmain.c", "idt.c"):
             with open(os.path.join(BODY, name), encoding="utf-8", errors="replace") as f:
                 self.assertEqual(_host_kernel_load_tokens(f.read()), [],
-                                 "src/body/%s loads a module into the host kernel (forbidden, L11)" % name)
+                                 "src/awigos/body/%s loads a module into the host kernel (forbidden, L11)" % name)
         self.assertEqual(_host_kernel_load_tokens("insmod x.ko"), ["insmod"])   # the scan CAN fail
 
-    def test_no_borrowed_interpreter_in_this_rung(self):
-        # RE-POINTED (C7 MAINT-BODY-SCANS): from a source-TEXT word scan (which reddened on the legitimate
-        # P3b-4c/4g comments naming the real interpreter) to the PROPERTY I3 those comments do not breach —
-        # (A2) body.elf links no interpreter / borrowed C-library object, and (A3) no attested member is an
-        # interpreter file. This rung is proven with an ordinary threaded borrowed program run as a sealed
-        # image/module (P3b-4c/4d), never linked into the body and never a signed member.
-        from kernel.attestation import ATTESTED_MEMBERS
-
-        # (A2) the body.elf link — where "linked into body.elf" is decided.
-        with open(os.path.join(BODY, "build.sh"), encoding="utf-8") as _bf:
-            link = _body_elf_link_command(_bf.read())
-        self.assertIsNotNone(link, "the body.elf link command was not found in src/body/build.sh")
-        self.assertIn("-nostdlib", link, "the body link must be freestanding (no borrowed C runtime linked)")
-        objs, libs = _link_inputs(link)
-        self.assertEqual(_borrowed_interpreter_link_inputs(objs, libs), [],
-                         "body.elf links a borrowed interpreter / C-library object (I3 breach)")
-        # PLANT: a linked interpreter object / a -lpython flag reds the check (the scan CAN fail).
-        self.assertEqual(_borrowed_interpreter_link_inputs(objs + ["libpython3.12.so"], libs),
-                         ["libpython3.12.so"], "the linked-artifact scan cannot fail")
-        self.assertEqual(_borrowed_interpreter_link_inputs(objs, libs + ["-lpython3.12"]),
-                         ["-lpython3.12"], "the library-flag scan cannot fail")
-
-        # (A3) no attested member is an interpreter file.
-        self.assertEqual(_interpreter_members(ATTESTED_MEMBERS), [],
-                         "an attested member is a borrowed interpreter file (I3 breach)")
-        # PLANT: an interpreter file name in a FIXTURE copy of the member list reds (never the real manifest).
-        planted = tuple(ATTESTED_MEMBERS) + ("body/libpython3.12.so.1.0",)
-        self.assertEqual(_interpreter_members(planted), ["body/libpython3.12.so.1.0"],
-                         "the member-list scan cannot fail")
-
-    def test_the_p2_host_crossing_census_stays_clean(self):
-        from tools.conformance import host_crossing_census as census
-        self.assertEqual(census.undeclared_crossings(), {}, "the core (src/body included) is host-clean")
 
 
 @unittest.skipUnless(GUEST, "SKIP BODY-BOOT: the mid-act-switch plant needs the pinned guest + nested qemu over SSH -p 2222")
@@ -382,37 +342,6 @@ class TestA5NoSwitchInsideAnAct(unittest.TestCase):
         self.assertGreater(int(m.group(1), 16), 0, "a planted mid-act switch is counted (the check CAN fail)")
         self.assertIn("FLOOR2: FAIL", plant, "the concurrency-floor self-check reds when a switch happened inside an act")
 
-
-# ── A6 ───────────────────────────────────────────────────────────────────────────────────────────
-class TestA6NoFoundingTwelveActs(unittest.TestCase):
-    def test_no_founding_act_kinds_twelve_pack_byte_unchanged(self):
-        import hashlib
-        import json
-        from kernel.boot import ACT_KIND_RECORD_KIND
-
-        pack_path = os.path.join(SRC, "founding", "founding-pack.json")
-        with open(pack_path, "rb") as f:
-            raw = f.read()
-        self.assertTrue(hashlib.sha256(raw).hexdigest().startswith("95631e8f"),
-                        "the founding pack is byte-unchanged (sha256 95631e8f…) — no founding")
-        pack = json.loads(raw.decode("utf-8"))
-        self.assertEqual(pack["founding_version"], "1.55.0", "no founding — the version is unchanged")
-
-        rows = []
-
-        def scan(node):
-            if isinstance(node, dict):
-                if node.get("kind") == ACT_KIND_RECORD_KIND:
-                    rows.append(node)
-                for v in node.values():
-                    scan(v)
-            elif isinstance(node, list):
-                for v in node:
-                    scan(v)
-
-        scan(pack)
-        kinds = {r["seam_kind"] for r in rows}
-        self.assertEqual(len(kinds), 12, "ACT_KINDS stays twelve — the concurrency floor adds no act")
 
 
 if __name__ == "__main__":

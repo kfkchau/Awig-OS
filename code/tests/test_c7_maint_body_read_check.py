@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: build-tooling · machine register.
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: build-tooling · machine register.
 # The freestanding kernel body's boot self-check of what its OWN record disk holds (check_body_read),
 # re-pointed to the CURRENT on-disk layout AS DATA after the tree archive entry (govtree) was staged.
 # NON-GOAL: no offensive capability; it fixes a boot self-check that reads its own disk and re-points it
@@ -8,7 +8,7 @@
 """C7-MAINT-BODY-READ-CHECK acceptance — THE BODY'S BOOT SELF-CHECK OF ITS OWN RECORD DISK, RE-POINTED
 TO THE CURRENT LAYOUT AS DATA (design/54 §5 L14; archi :4338; GREEN, no countersign as :4254 / :4268).
 
-src/body/diskcheck.c check_body_read pinned the record disk to EXACTLY THREE entries (the P3b-2 layout:
+src/awigos/body/diskcheck.c check_body_read pinned the record disk to EXACTLY THREE entries (the P3b-2 layout:
 record / founding-pack / self-a). Since P3b-5a-iii staged the whole-tree archive blob `govtree` (and
 P3b-5b-i the `runmod` blob, P3b-4g the gate blobs), a clean boot's disk carries MORE than three entries,
 so `c == 3` was false and `govtree` tripped `unexpected` — the boot printed `CHECK BODY-READ: FAIL` on
@@ -17,7 +17,7 @@ defect. This unit re-points the check to the CURRENT layout as data (L14 — the
 property held), keeping the unexpected-entry refusal and adding a clean-boot-no-FAIL standing assertion.
 
   A1  the re-pointed check PASSES on a clean boot against the CURRENT expected set taken as DATA — the
-      names src/body/mkdisk.py stages (record, founding-pack, the gate blobs, runmod, govtree) plus the
+      names src/awigos/body/mkdisk.py stages (record, founding-pack, the gate blobs, runmod, govtree) plus the
       self-check's own self-a, self-b removed; a clean boot prints CHECK BODY-READ: PASS. PLANT: a GHOST
       entry (a name in no expected set) → check_body_read reds (the unexpected-entry refusal, L14).
   A2  the unexpected-entry refusal AND the missing-entry failure are PRESERVED — an entry OUTSIDE the
@@ -43,14 +43,14 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, os.pardir))
 SRC = os.path.join(ROOT, "src")
-BODY = os.path.join(SRC, "body")
+BODY = os.path.join(SRC, "awigos", "body")
 MKDISK = os.path.join(BODY, "mkdisk.py")
 DISKCHECK = os.path.join(BODY, "diskcheck.c")
 
 
 # ══ THE AS-DATA MIRROR (host only — the expected set is DERIVED from mkdisk.py, never hand-counted) ══
 def _mkdisk_staged_optional_names():
-    """The OPTIONAL content names src/body/mkdisk.py can stage on the record disk, parsed from its
+    """The OPTIONAL content names src/awigos/body/mkdisk.py can stage on the record disk, parsed from its
     source: the C7 P3b-4g gate blob entry names (GATE_MODULES first elements) + the "syskey" test key,
     the C7 P3b-5b-i "runmod" blob, and the C7 P3b-5a-iii "govtree" tree archive. `record` and
     `founding-pack` are the always-present core (staged unconditionally) and are checked separately."""
@@ -77,7 +77,7 @@ def _mkdisk_staged_optional_names():
 
 def _diskcheck_accepted_optional_names():
     """The optional-content names check_body_read accepts (body_read_is_staged_content), parsed from
-    src/body/diskcheck.c — the fs_name_eq(nm, "...") literals in that helper."""
+    src/awigos/body/diskcheck.c — the fs_name_eq(nm, "...") literals in that helper."""
     with open(DISKCHECK, encoding="utf-8") as f:
         text = f.read()
     fn = re.search(r"body_read_is_staged_content\(const char \*nm\)\s*\{(.*?)\n\}", text, re.S)
@@ -119,6 +119,11 @@ _SSH = ["<SSH-INVOCATION>", "-i", _KEY, "-o", "StrictHostKeyChecking=no",
         "-o", "UserKnownHostsFile=/dev/null", "-o", "ConnectTimeout=8", "-o", "BatchMode=yes",
         "<GUEST>"]
 _WD = "/tmp/c7maint-bodyread-accept"
+import sys  # noqa: E402
+_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))   # tests/: the shared body-boot guard
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+import body_boot_guard as _bbg  # noqa: E402  one body boot at a time; cleanup stops only its own
 _RUNMOD = "test_gate"   # any small module — its NAME is data on the disk; the plain body does not run it
 
 
@@ -138,7 +143,7 @@ _BUILT = {}
 
 
 def _seed():
-    """Seed the WHOLE src+tests tree once (GOVOS_TREE walks src/ + tests/, so both are needed)."""
+    """Seed the WHOLE src+tests tree once (AWIGOS_TREE walks src/ + tests/, so both are needed)."""
     if _SEEDED["done"]:
         return
     tar = subprocess.run(["tar", "-czf", "-", "-C", ROOT, "src", "tests"], capture_output=True, timeout=180)
@@ -153,7 +158,7 @@ def _build(tag, fault=""):
         return _BUILT[tag]
     _seed()
     out = "%s/out-%s" % (_WD, tag)
-    b = subprocess.run(_SSH + ["cd %s/src && bash body/build.sh body %s %s" % (_WD, out, fault)],
+    b = subprocess.run(_SSH + ["cd %s/src/awigos && bash body/build.sh body %s %s" % (_WD, out, fault)],
                        capture_output=True, timeout=300)
     if b.returncode != 0:
         raise AssertionError("guest build (%s) failed: %s" % (tag, b.stderr.decode(errors="replace")))
@@ -163,11 +168,11 @@ def _build(tag, fault=""):
 
 def _mkdisk_fresh(tag, tree=False):
     """A FRESH disk image (empty record) — a booted image would take the reboot path, so every
-    self-check boot needs its own fresh image. `tree` stages GOVOS_TREE + GOVOS_RUNMOD (govtree+runmod)."""
+    self-check boot needs its own fresh image. `tree` stages AWIGOS_TREE + AWIGOS_RUNMOD (govtree+runmod)."""
     img = "%s/disk-%s.img" % (_WD, tag)
-    env = ("GOVOS_TREE=1 GOVOS_RUNMOD=%s " % _RUNMOD) if tree else ""
+    env = ("AWIGOS_TREE=1 AWIGOS_RUNMOD=%s " % _RUNMOD) if tree else ""
     m = subprocess.run(
-        _SSH + ["cd %s && %sPYTHONPATH=%s/src python3 src/body/mkdisk.py %s" % (_WD, env, _WD, img)],
+        _SSH + ["cd %s && %sPYTHONPATH=%s/src python3 src/awigos/body/mkdisk.py %s" % (_WD, env, _WD, img)],
         capture_output=True, timeout=120)
     if m.returncode != 0:
         raise AssertionError("guest mkdisk (%s) failed: %s" % (tag, m.stderr.decode(errors="replace")))
@@ -175,14 +180,15 @@ def _mkdisk_fresh(tag, tree=False):
 
 
 def _boot(out, img, timeout_s=90):
-    """Boot the body in a NESTED qemu (foreground, synchronous), return the serial. Kill any stray
-    body qemu afterwards (single lane)."""
+    """Boot the body in a NESTED qemu (foreground, synchronous), return the serial. The boot runs under
+    the guest's one-body-boot lock and stops only its OWN qemu afterwards (by its pidfile)."""
+    pf = "%s/qemu.pid" % out   # this boot's OWN pidfile: cleanup stops this pid only
     boot = subprocess.run(
-        _SSH + ["timeout --signal=KILL %d qemu-system-x86_64 -kernel %s/body.img "
+        _SSH + [_bbg.LOCKED + "timeout --signal=KILL %d qemu-system-x86_64 -kernel %s/body.img "
                 "-drive file=%s,format=raw,if=ide,index=0 -serial stdio -display none -no-reboot "
-                "-m 256 -cpu qemu64 </dev/null 2>/dev/null; "
-                "pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true" % (timeout_s, out, img)],
-        capture_output=True, timeout=timeout_s + 40)
+                "-m 256 -cpu qemu64 -pidfile %s </dev/null 2>/dev/null; "
+                "%s" % (timeout_s, out, img, pf, _bbg.kill_own(pf))],
+        capture_output=True, timeout=timeout_s + 40 + _bbg.LOCK_WAIT_S)
     return boot.stdout.decode(errors="replace")
 
 
@@ -244,6 +250,12 @@ class TestBodyReadCheckOnBody(unittest.TestCase):
         self.assertIn("CHECK BODY-READ: FAIL", serial,
                       "a dropped (missing) expected entry reds the check (the missing-entry failure kept)")
         self.assertIn("ACTS: FAIL", serial, "the aggregate ACTS line reds with it")
+
+
+def tearDownModule():
+    if GUEST:
+        # remove this module's OWN scratch folder, by its exact path, its boots stopped first [C7-MAINT-BODY-TEST-REMOVES-ITS-SCRATCH]
+        subprocess.run(_SSH + [_bbg.remove_own(_WD)], capture_output=True, timeout=120)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-/* gov-os — THE RESERVATION-IS-NOT-COMMITMENT PROVER (C7-MAINT-5B; design/54 §5 L18/L19).
+/* Awig OS — THE RESERVATION-IS-NOT-COMMITMENT PROVER (C7-MAINT-5B; design/54 §5 L18/L19).
  *
  * WHY THIS PROVER EXISTS. The 5b fix distinguishes a RESERVATION (an anonymous PROT_NONE map — address
  * space consumed, NO frame allocated, nothing mapped) from a COMMITMENT (the protection act that makes a
@@ -6,7 +6,7 @@
  * ordinary dynamically-linked glibc program (the P3b-4d DYNAMIC build path: gcc -O2 -pthread -no-pie against
  * the real C library). Every line is ordinary glibc C exercising mmap/mprotect/munmap through the real
  * kernel-crossing; the body serves the acts and the program reads its OWN data back (L19), never a
- * body-side flag. Its source lives under tests/ (never src/body), so it is never a signed member; only the
+ * body-side flag. Its source lives under tests/ (never src/awigos/body), so it is never a signed member; only the
  * built binary is staged, sealed by its sha256 and carried in the -initrd sealed image, exactly like the 4d
  * and churn provers.
  *

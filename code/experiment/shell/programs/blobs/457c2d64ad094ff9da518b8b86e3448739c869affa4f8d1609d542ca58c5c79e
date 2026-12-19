@@ -1,0 +1,1 @@
+c_pb_goal=@the-exit c_space=[@x,@y] c_ends=[m_cx,m_cy] c_reach_kind=@seen c_reach_dim=@dist c_reach_names=['up,'right,'down,'left] c_reach_steps=m_bound c_pb_kind=@item c_pb_holder=@the-maze c_pb_mark_dim=@mark c_pb_mark='*

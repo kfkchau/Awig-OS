@@ -395,7 +395,7 @@ _LOUD = [
     ('planning/build/OTHER-NOTES.md',
      'near-miss: under planning/build/ but NOT one of the three excluded NAMES — a '
      'pattern exclusion would swallow this row silently'),
-    ('src/kernel/engine.py',
+    ('src/awigos/kernel/engine.py',
      'clean positive: plainly outside'),
 ]
 

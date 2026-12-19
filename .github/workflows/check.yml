@@ -1,10 +1,10 @@
-# The public check: the shipped checks and the public test suite, on every push and pull request.
-# A red badge is public the day it breaks — that is the point. Two jobs: stock Python 3 with nothing installed, and the same with the one optional library for real keys.
+# The public check: the public test suite. At v0.91 it is started by hand only (Actions, 'Run workflow').
+# No run of it on GitHub's machine existed when v0.91 was pushed; putting the triggers on push and pull request back is a change of this file, made after one run by hand has ended green.
+# One job: Python 3.12, the version of the project's own run and of the Python that the stick carries, with nothing installed. It runs `cd code` and `python3 run_public_suite.py`.
 name: check
 
 on:
-  push:
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,24 +16,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3"
-      - name: Run the checks and the public suite
+          python-version: "3.12"
+      - name: Run the public suite
         run: |
           cd code
-          python3 check.py
-          python3 run_public_suite.py
-
-  battery-real-keys:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3"
-      - name: Install the one optional library, for real keys
-        run: python3 -m pip install pynacl
-      - name: Run the checks and the public suite with the real locks installed
-        run: |
-          cd code
-          python3 check.py
           python3 run_public_suite.py

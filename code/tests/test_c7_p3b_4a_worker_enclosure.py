@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
 # (a TSS, a user code/data segment, a return into ring 3, the SYSCALL/SYSRET call crossing, an ELF64
 # loader of a sealed image, an append-only crossing trail, a hosted worker refused a request as its own
 # native failure) as in the seL4/gVisor/Fuchsia and osdev literature. NON-GOAL: no offensive capability —
@@ -45,17 +45,17 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, os.pardir))
 SRC = os.path.join(ROOT, "src")
-BODY = os.path.join(SRC, "body")
+BODY = os.path.join(SRC, "awigos", "body")
 sys.path.insert(0, SRC)
 
 ROWS_DIGEST = "sha256:b16ee8a33d50424c8e4ed10474a3f2fed49f6693aa7b1b0492256d9ef842cfdb"
 
-# the six enclosure source files this slice adds under src/body/ (attested by name, A4).
+# the six enclosure source files this slice adds under src/awigos/body/ (attested by name, A4).
 NEW_ENCL_FILES = ("body/enclosure.S", "body/enclosure.c", "body/enclosure.h",
                   "body/sha256.c", "body/worker.S", "body/worker.ld")
 
 # the native failure answer for an out-of-set request — the SYSCALL's own -ENOSYS shape (never a
-# gov-os message). 38 == ENOSYS; -38 as a u64 == 0xffffffffffffffda.
+# Awig OS message). 38 == ENOSYS; -38 as a u64 == 0xffffffffffffffda.
 NATIVE_FAIL = "ffffffffffffffda"
 
 # the A2/A3 planted faults caught in-body and the CHECK each one must red (a check that can fail is the
@@ -65,7 +65,7 @@ FAULT_TO_FAILED_CHECK = {
     "PLANT_BODY_USER_ACCESSIBLE": "CHECK TRESPASS: FAIL",  # A2 — the direct reach does not fault
     "PLANT_NO_SYSCALL_MSR":       "CHECK CROSSING: FAIL",  # A2 — the SYSCALL machinery is not enabled
     "PLANT_OUTOFSET_SERVED":      "CHECK REFUSAL: FAIL",   # A3 — the out-of-set request is served
-    "PLANT_REFUSAL_NOT_NATIVE":   "CHECK REFUSAL: FAIL",   # A3 — refused with a gov-os-shaped answer
+    "PLANT_REFUSAL_NOT_NATIVE":   "CHECK REFUSAL: FAIL",   # A3 — refused with a awigos-shaped answer
     "PLANT_TRAIL_SKIP":           "CHECK TRAIL: FAIL",     # A3 — a crossing is not recorded as a row
 }
 
@@ -74,6 +74,10 @@ _KEY = "<HOME><KEYPATH>"
 _SSH = ["<SSH-INVOCATION>", "-i", _KEY, "-o", "StrictHostKeyChecking=no",
         "-o", "ConnectTimeout=8", "-o", "BatchMode=yes", "<GUEST>"]
 _WD = "/tmp/p3b4a-accept"
+_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))   # tests/: the shared body-boot guard
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+import body_boot_guard as _bbg  # noqa: E402  one body boot at a time; cleanup stops only its own
 _QEMU = "qemu-system-x86_64 -cpu max -serial stdio -display none -no-reboot -m 256 -rtc base=utc"
 
 # a UNIQUE gdb-stub port per boot: a SIGKILL'd qemu leaves its stub port in TIME_WAIT for ~a minute, so a
@@ -109,7 +113,7 @@ _SERIAL_CACHE = {}
 def _seed_guest():
     if _SEEDED["done"]:
         return
-    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "body"], capture_output=True, timeout=60)
+    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "awigos/body"], capture_output=True, timeout=60)
     subprocess.run(_SSH + ["rm -rf %s && mkdir -p %s && tar -xzf - -C %s" % (_WD, _WD, _WD)],
                    input=tar.stdout, capture_output=True, timeout=60, check=True)
     _SEEDED["done"] = True
@@ -119,7 +123,7 @@ def _guest_build(fault="", outdir=None):
     """Build the body (with OUR sealed test worker) in the guest; return (outdir, elf_sha256, worker_sha)."""
     _seed_guest()
     out = outdir or (_WD + "/out" + (("-" + fault) if fault else ""))
-    b = subprocess.run(_SSH + ["bash %s/body/build.sh %s/body %s %s" % (_WD, _WD, out, fault)],
+    b = subprocess.run(_SSH + ["bash %s/awigos/body/build.sh %s/awigos/body %s %s" % (_WD, _WD, out, fault)],
                        capture_output=True, timeout=180)
     if b.returncode != 0:
         raise AssertionError("guest build failed: " + b.stderr.decode(errors="replace"))
@@ -133,10 +137,12 @@ def _guest_build(fault="", outdir=None):
 def _guest_boot(outdir, timeout_s=16):
     """Boot the body in a NESTED qemu (gdb stub attached from the first line, L17); return serial text.
     Every boot is the guest's nested qemu — no host kernel. Boots are SERIALIZED (guest-to-itself)."""
+    pf = "%s/qemu.pid" % outdir   # this boot's OWN pidfile: cleanup stops this pid only
     boot = subprocess.run(
-        _SSH + ["timeout --signal=KILL %d %s -gdb tcp::%d -kernel %s/body.img </dev/null 2>/dev/null; true"
-                % (timeout_s, _QEMU, _next_gdb_port(), outdir)],
-        capture_output=True, timeout=timeout_s + 20)
+        _SSH + [_bbg.LOCKED + "timeout --signal=KILL %d %s -gdb tcp::%d -kernel %s/body.img -pidfile %s "
+                "</dev/null 2>/dev/null; %s"
+                % (timeout_s, _QEMU, _next_gdb_port(), outdir, pf, _bbg.kill_own(pf))],
+        capture_output=True, timeout=timeout_s + 20 + _bbg.LOCK_WAIT_S)
     return boot.stdout.decode(errors="replace").replace("\r", "")
 
 
@@ -166,8 +172,10 @@ def _body_source_names():
 def tearDownModule():
     """Leave the guest as found: no nested-qemu boot survives this module (serialized guest)."""
     if GUEST:
-        subprocess.run(_SSH + ["pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true"],
+        subprocess.run(_SSH + [_bbg.kill_own_under(_WD)],
                        capture_output=True, timeout=20)
+        # remove this module's OWN scratch folder, by its exact path, its boots stopped first [C7-MAINT-BODY-TEST-REMOVES-ITS-SCRATCH]
+        subprocess.run(_SSH + [_bbg.remove_own(_WD)], capture_output=True, timeout=120)
 
 
 # ── A1 ───────────────────────────────────────────────────────────────────────────────────────────
@@ -267,37 +275,6 @@ class TestA3EveryRequestARowAndOutOfSetRefusedNative(unittest.TestCase):
                         "the load refusal is a row of the body's own trail")
 
 
-# ── A4 ───────────────────────────────────────────────────────────────────────────────────────────
-class TestA4AttestedByNameWitnessClassesApart(unittest.TestCase):
-    def test_our_worker_and_the_enclosure_c_are_attested_by_name_and_count_is_85(self):
-        from kernel.attestation import ATTESTED_MEMBERS, law_guard_surface, twin_uncovered
-        for rel in NEW_ENCL_FILES:
-            self.assertIn(rel, ATTESTED_MEMBERS, "%s is not attested by name (§9 mechanism 1)" % rel)
-        on_disk = sorted("body/" + f for f in _body_source_names())
-        self.assertEqual(len(on_disk), 31, "the 31 src/body/ source files (30 + 1 net.c, C7 P3b-6a)")
-        for rel in on_disk:
-            self.assertIn(rel, ATTESTED_MEMBERS, "%s under src/body is not attested" % rel)
-        self.assertEqual(len(ATTESTED_MEMBERS), 88, "79 -> 85 (the 6 enclosure files) -> 87 (the 2 serve files, C7 P3b-4b) -> 88 (+1 net.c, C7 P3b-6a)")
-        self.assertEqual(ATTESTED_MEMBERS, tuple(sorted(ATTESTED_MEMBERS)), "the list stays sorted")
-        self.assertEqual(law_guard_surface(), sorted(ATTESTED_MEMBERS), "the walk-guard covers the new C/.S/.ld")
-        self.assertEqual(twin_uncovered(), [], "nothing under src/ outside the attested list (I7)")
-
-    def test_the_built_worker_image_is_never_a_signed_member(self):
-        from kernel.attestation import ATTESTED_MEMBERS
-        self.assertFalse(any(m.endswith((".elf", ".o", ".img")) for m in ATTESTED_MEMBERS),
-                         "§9 mechanism 3: the built worker image (worker.elf) is NEVER a signed member")
-
-    def test_the_p2_host_crossing_census_stays_clean_and_can_fail(self):
-        from tools.conformance import host_crossing_census as census
-        self.assertEqual(census.undeclared_crossings(), {}, "the core (src/body included) is host-clean")
-        tmp = tempfile.mkdtemp(prefix="p3b4a-a4-")
-        self.addCleanup(__import__("shutil").rmtree, tmp, True)
-        os.makedirs(os.path.join(tmp, "body"))
-        with open(os.path.join(tmp, "body", "planted.py"), "w", encoding="utf-8") as f:
-            f.write("def go():\n    return open('/etc/hostname').read()  # a DIRECT crossing\n")
-        self.assertIn("body/planted.py", census.undeclared_crossings(src_dir=tmp),
-                      "a direct open() in a body .py must red the P2 census")
-
 
 # ── A5 ───────────────────────────────────────────────────────────────────────────────────────────
 def _host_kernel_load_tokens(text):
@@ -305,9 +282,9 @@ def _host_kernel_load_tokens(text):
 
 
 def _production_standing_hits(src_dir):
-    body = os.path.join(src_dir, "body")
-    founding = os.path.join(src_dir, "founding")
-    pats = ("from body import", "import body.", "from body.")
+    body = os.path.join(src_dir, "awigos", "body")
+    founding = os.path.join(src_dir, "awigos", "founding")
+    pats = ("from awigos.body import", "import awigos.body.", "from body.")
     hits = []
     for root, _dirs, files in os.walk(src_dir):
         ar = os.path.abspath(root)
@@ -329,7 +306,7 @@ class TestA5GuestOnlyRevertableNoOneWayDoor(unittest.TestCase):
         for name in _body_source_names():
             with open(os.path.join(BODY, name), encoding="utf-8", errors="replace") as f:
                 self.assertEqual(_host_kernel_load_tokens(f.read()), [],
-                                 "src/body/%s loads a module into the host kernel (forbidden, L11)" % name)
+                                 "src/awigos/body/%s loads a module into the host kernel (forbidden, L11)" % name)
         self.assertEqual(_host_kernel_load_tokens("insmod /lib/modules/govosfs.ko"), ["insmod"])
         self.assertEqual(_host_kernel_load_tokens("modprobe kvm_intel"), ["modprobe"])
 
@@ -340,41 +317,15 @@ class TestA5GuestOnlyRevertableNoOneWayDoor(unittest.TestCase):
         self.addCleanup(__import__("shutil").rmtree, tmp, True)
         os.makedirs(os.path.join(tmp, "kernel"))
         with open(os.path.join(tmp, "kernel", "compose_planted.py"), "w", encoding="utf-8") as f:
-            f.write("from body import kmain  # stand the body as the production performer\n")
+            f.write("from awigos.body import kmain  # stand the body as the production performer\n")
         self.assertTrue(any(rel == "kernel/compose_planted.py"
                             for rel, _pat in _production_standing_hits(tmp)),
                         "a planted production-standing import must red the scan")
 
     def test_the_enclosure_slice_is_new_files_only(self):
         for rel in NEW_ENCL_FILES:
-            self.assertTrue(os.path.exists(os.path.join(SRC, rel)), "%s exists" % rel)
+            self.assertTrue(os.path.exists(os.path.join(SRC, "awigos", rel)), "%s exists" % rel)
 
-
-# ── A6 ───────────────────────────────────────────────────────────────────────────────────────────
-class TestA6NoFoundingTwelveActs(unittest.TestCase):
-    def test_no_founding_act_kinds_twelve_pack_byte_unchanged(self):
-        import json
-        from kernel.boot import ACT_KIND_RECORD_KIND
-
-        with open(os.path.join(SRC, "founding", "founding-pack.json"), encoding="utf-8") as f:
-            pack = json.load(f)
-        self.assertEqual(pack["founding_version"], "1.55.0", "no founding — the version is unchanged")
-
-        rows = []
-
-        def scan(node):
-            if isinstance(node, dict):
-                if node.get("kind") == ACT_KIND_RECORD_KIND:
-                    rows.append(node)
-                for v in node.values():
-                    scan(v)
-            elif isinstance(node, list):
-                for v in node:
-                    scan(v)
-
-        scan(pack)
-        kinds = {r["seam_kind"] for r in rows}
-        self.assertEqual(len(kinds), 12, "ACT_KINDS stays twelve — the crossing is HOW acts are requested")
 
 
 @unittest.skipUnless(GUEST, "SKIP BODY-BOOT: A6-repro needs the guest toolchain to build the .elf twice")

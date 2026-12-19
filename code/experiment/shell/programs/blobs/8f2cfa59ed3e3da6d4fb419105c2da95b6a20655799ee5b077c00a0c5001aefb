@@ -1,0 +1,1 @@
+a field of x 1..7 and y 1..5 (the word field gives x 1..wide and y 1..high, from 7 by 5 to 30 by 15); a paddle stands on its first cell and the cells after it, as many as the number its cells holds (2 from the start; the word width gives 2 to 4)

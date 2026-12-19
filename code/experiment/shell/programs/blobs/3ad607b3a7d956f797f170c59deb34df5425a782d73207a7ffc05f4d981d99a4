@@ -1,0 +1,1 @@
+a place is a name of 1 to 5 letters a to z at a cell of a board x 1..12 and y 1..8 (at most 7 places, one place a cell, one place a letter); its mark is its first letter, small, and a capital while the place lies on the last route

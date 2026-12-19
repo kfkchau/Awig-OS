@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: build-tooling · machine register.
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: build-tooling · machine register.
 # Assemble the C7 P8 side-by-side table from both performers' figures — each WITH ITS BASIS, identical acts
 # where both run (design/54 B9). Measurement only (A6). Full declaration: SCOPE-STATEMENT.md.
 """Read planning/evidence/.../linux/ and .../body/, build the side-by-side table (JSON + Markdown).
@@ -70,13 +70,13 @@ def _write_md(table, linux, body, caps, sweep):
     B = _by_name(body)
     out = []
     out.append("# C7 P8 — THE FOUR NUMBERS, side by side under two performers\n")
-    out.append("design/50 §4, read under the Linux carrier AND under gov-os's own core (design/54 B9). "
+    out.append("design/50 §4, read under the Linux carrier AND under Awig OS's own core (design/54 B9). "
                "Each figure carries ITS BASIS; #1/#2 run on both with IDENTICAL act sets; #3's full "
                "one-million-row verify runs under Linux only (the body's 8 MiB record cannot hold 1M — a "
                "named limit), the body runs a scoped N with the identical acts, and the localisation-proof "
                "SIZE (size- and engine-independent) is the cross-performer figure of record; #4's memory "
                "floor is bracketed by a bounded sweep on the body.\n")
-    out.append("| figure | Linux carrier | gov-os core (body) | identical act set? |")
+    out.append("| figure | Linux carrier | Awig OS core (body) | identical act set? |")
     out.append("|---|---|---|---|")
     for name in FIG_ORDER:
         row = next((r for r in table["rows"] if r["figure"] == name), None)
@@ -90,7 +90,7 @@ def _write_md(table, linux, body, caps, sweep):
     # per-figure basis
     for name in FIG_ORDER:
         out.append("## %s\n" % FIG_TITLE.get(name, name))
-        for perf, D in (("Linux carrier", L), ("gov-os core (body)", B)):
+        for perf, D in (("Linux carrier", L), ("Awig OS core (body)", B)):
             f = D.get(name)
             if f is None:
                 out.append("- **%s:** not run.\n" % perf)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# gov-os countersign instrument: prints the §3 slice length and sha256-16
+# Awig OS countersign instrument: prints the §3 slice length and sha256-16
 # of a plan file, heading-EXCLUDED through the separator plus one newline,
 # per EP-SHAPE's published slice rule. Usage: python3 tools/slice3.py <plan.md>
 import hashlib, sys

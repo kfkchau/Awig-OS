@@ -1,0 +1,1 @@
+a month is a space of two segments the program names here (weekday 1 to 7, week 1 to 6); a day is placed in it by comp:divide, a cursor moves in it by comp:step and comp:inside, comp:grid-view draws it

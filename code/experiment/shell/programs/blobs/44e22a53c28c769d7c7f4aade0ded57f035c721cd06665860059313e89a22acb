@@ -1,0 +1,1 @@
+c_make_kind=@acct c_make_holder=@ledger c_make_geom='EM c_make_fields=[@nm,@kd] c_make_values=[s_nm,s_kd]

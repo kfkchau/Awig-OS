@@ -62,7 +62,7 @@ sys.path.insert(0, os.path.join(REPO, "src"))
 sys.path.insert(0, TESTS)
 import era_pin  # noqa: E402 — §A57 era-pin reads (EP-31-BUILD, board :2662)
 
-PACK_PATH = os.path.join(REPO, "src", "founding", "founding-pack.json")
+PACK_PATH = os.path.join(REPO, "src", "awigos", "founding", "founding-pack.json")
 #: §A57 era-pin (EP-31-BUILD, board :2662). C6's OWN era — the pack as C6 settled it, with
 #: MEM-LAW-BUDGET still a SCHEDULED dangler. The dangle/schedule rows below read THIS era, not the
 #: live pack, so they are robust to EP-31 creating MEM-LAW-BUDGET (exactly what C6 scheduled it for).

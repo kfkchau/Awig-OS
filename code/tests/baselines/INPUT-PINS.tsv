@@ -1,0 +1,8 @@
+name	value	pins
+PACK_SHA	312a351f98c2177935b7d5a97282a0e925d8da5db147d00c47f1eafe5fa7e8a3	sha256 of the real founding pack src/awigos/founding/founding-pack.json (an input every scratch copy is checked against)
+HELD_MD5	f8917b008ee1db77226397d4fb5a8081	md5 of the held world record (the lab folder rec.jsonl; an input, read only)
+LX1_FIRST_ID	3474	the first id of the names-audit part (the id after the last id of the part before it)
+LX1_AFTER_IW1	3473	the last id before LX1 (the constant TG.LX1_AFTER_IW1 must equal it)
+IW1_AFTER_KY1	3435	the last id before IW1 (TG.IW1_AFTER_KY1)
+KY1_AFTER_V1	3155	the last id before KY1 (TG.KY1_AFTER_V1)
+V1_AFTER_H1	3103	the last id before V1 (TG.V1_AFTER_H1)

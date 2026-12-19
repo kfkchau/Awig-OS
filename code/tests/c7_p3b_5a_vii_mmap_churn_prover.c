@@ -1,4 +1,4 @@
-/* gov-os — THE MMAP/MUNMAP CHURN PROVER (C7 P3b-5a-vii; design/54 §5 L19).
+/* Awig OS — THE MMAP/MUNMAP CHURN PROVER (C7 P3b-5a-vii; design/54 §5 L19).
  *
  * WHY THIS PROVER EXISTS. The munmap-reclaim plant (serve.c PLANT_FRAME_LEAK — unmap without freeing
  * the owned frame) needs a prover whose map-and-unmap churn genuinely EXCEEDS the 256 MiB frame pool
@@ -21,7 +21,7 @@
  * return to the pool and the next round reuses them; without it, every round leaks and the pool drains
  * and malloc returns NULL — the program reports its own OOM by a real mechanism, never a body-side flag.
  *
- * Its source lives under tests/ (never src/body), so it is never a signed member; only the built binary
+ * Its source lives under tests/ (never src/awigos/body), so it is never a signed member; only the built binary
  * is staged (sealed by its sha256, carried by the -initrd sealed image), exactly like the 4d prover.
  *
  * IT ALSO HOMES A2's PAGE-TABLE-GUARD PLANT (C7 P3b-5a-vii, board :4399). The A2 plant

@@ -36,7 +36,7 @@ import re
 import unittest
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-PACK_PATH = os.path.join(_HERE, "..", "src", "founding", "founding-pack.json")
+PACK_PATH = os.path.join(_HERE, "..", "src", "awigos", "founding", "founding-pack.json")
 LOG_PATH = os.path.join(_HERE, "..", "planning", "build", "BUILD-PROGRESS_v3.md")
 
 
@@ -89,7 +89,7 @@ def audit(pack_path=PACK_PATH, log_path=LOG_PATH):
 # one way — so a guard that cannot notice is caught here rather than in production.
 _VERSION = "9.9.9"
 _SHA = "f" * 64
-_GOOD_LOG = f"""# GOV-OS — build progress
+_GOOD_LOG = f"""# AWIG OS — build progress
 
 ## EP-01 BUILD — something earlier — 2026-01-01
 

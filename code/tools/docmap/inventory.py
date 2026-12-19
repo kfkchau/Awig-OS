@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mechanical document inventory for gov-os.
+"""Mechanical document inventory for Awig OS.
 
 Reads every markdown file's own `<!-- doc: class=X status=Y ... -->` header and
 reports the estate's true state. Nothing here is maintained by hand: the headers
@@ -16,14 +16,10 @@ import os, re, sys, subprocess, tempfile, shutil
 # sibling script, and putting its directory on the import path of whatever process imports
 # this one is an instrument reaching outside itself.
 import importlib.util as _ilu
-_spec = _ilu.spec_from_file_location(
-    'govos_docmap_checkvocab',
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), 'checkvocab.py'))
-checkvocab = _ilu.module_from_spec(_spec)
-_spec.loader.exec_module(checkvocab)
+# (PART 6 sitting 2: the check-vocabulary comparator, tools/docmap/checkvocab.py, read the old part's OP_CHECKS and left with it; DEFECT 4 below is retired, its number kept.)
 
 _board_spec = _ilu.spec_from_file_location(
-    'govos_docmap_boardtool',
+    'awigos_docmap_boardtool',
     os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                  'board', 'board.py'))
 boardtool = _ilu.module_from_spec(_board_spec)
@@ -99,7 +95,7 @@ BOARD_EVENTS = os.path.join(ROOT, 'planning', 'build', 'BOARD-EVENTS.log')
 #: `git pull --rebase`, so an untracked file in the tree is conscripted into a commit and
 #: the rebase then replaces its inode under a live writer. Uniqueness was never the
 #: protection; location is.
-SCRATCH_PARENT = '/tmp/govos-board'
+SCRATCH_PARENT = '/tmp/awigos-board'
 
 _CONTROL_WELL_FORMED = """\
 # synthetic — planted by DEFECT 6's control. Never the live record.
@@ -475,12 +471,11 @@ def main():
     print(f"DEFECT 3 — header carries no verified= date: {len(unverified)}")
     for p in unverified[:12]: print("   ", p)
     if len(unverified) > 12: print(f"    … and {len(unverified)-12} more")
-    # DEFECT 4 (EP-28V) — the check vocabulary the ENGINE declares against the check
-    # vocabulary design/28 §5 AUTHORS. Set-diffed both directions; §5 is never generated
-    # from the code. Its finding is an ABSENCE, so it carries a positive control on every
-    # run and reports UNINTERPRETABLE rather than a zero when that control fails.
-    for line in checkvocab.report()[0]:
-        print(line)
+    # DEFECT 4 (EP-28V) — RETIRED by AWIG-SW6E PART 6 sitting 2 (mtr :13754 (b) (2)). Its comparator, tools/docmap/checkvocab.py, set-diffed the check vocabulary that the
+    # old part declared (src/awigos/kernel/opdefs.py OP_CHECKS, 19 kinds) against design/28 section 5; the old part left the tree, and the founding pack declares 17 kinds (the two
+    # others, sight and every_member, are named in no operation of the pack), so the names are not equal and the comparator left with the old part. The number stays reserved,
+    # as DEFECT 5 does: coordinates cited in law are not reassigned.
+    print("DEFECT 4 — check vocabulary vs design/28 §5    : RETIRED — its comparator read the old part's OP_CHECKS, which left the tree (PART 6); the number stays reserved")
     # DEFECT 5 is RESERVED, not missing. It is commissioned by PROCESS-FREEZE.md rule 4
     # (CANON diff with no matching EVT line) and the owner signed that text naming the
     # number, which makes the number an IDENTITY rather than a role — coordinates cited in

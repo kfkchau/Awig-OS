@@ -1,0 +1,28 @@
+# MEANINGS of the stones puzzle: each is built from atoms of tools/constitution/words.py in ONE hop (built_from names atoms W.. and C.. only, never another meaning).
+# columns, with a tab between: term, built_from (atom ids, space between), reading (the function of stones/readings.py), in_the_program
+[MEANINGS]
+NUMBER	W07	number	the whole number a mark stands for at the measure 1, read by the unit; a mark that names no dot is refused
+IN-RANGE	W01 W08	in_range	a number is in a range when the number is not below the low end and not above the high end: each end read by the atom's op difference, then its op direction, whose first member is read by W01 against 1
+AT-LEAST	W01 W08	at_least	a number is not below a low end: the same difference and direction
+PLACES	W01 W08	places	the places of a field: its width laid as many times as its height, by the atom's op sum, the times counted by the same op
+LESS-ONE	W08	less_one	a number less one: the atom's op difference of 1 and the number
+NEXT-NUMBER	W08	next_number	the number and one step: the number of the next typed line, the next counter
+NEXT-PLACE	W01 W08	next_place	one step of the walk: across by one, and at the end of a row down by one, and after the last place the first: the end of a row and of the field read by W01 against the width and the height
+SAME-PLACE	W01	at_place	the things whose across and whose down are the same as a given across and down (distinction 0 on each)
+ON-THE-LINE	W01	on_line	the things that hold one value on one line (their across, or their down): the value is the same as the given one
+TALLY	W08	tally	the count of a list of things that are each named once (stones, probes, marks, refused lines)
+ALL-PROBED	W01 W08	all_probed	the count of the probes is the count of the places less the count of the stones: two counts, read by W01
+SAME	W01	same	two things are the same when their distinction is 0
+SAME-WORD	W01	same_word	which line a typed word names: the row of the table whose word has distinction 0 from the typed one
+KIND-IS	W01	is_kind	a thing is of a kind when its kind is the same as that kind
+LAST	W08	last	the thing in the last filled slot of a list
+REFUSALS	W01	refusals	the line reports that hold a cell on the reason field
+
+# The words a person types: word, term (a meaning above, or a command), what (the handler)
+[WORDS]
+field	PLACES	field
+scatter	NEXT-PLACE	scatter
+probe	ON-THE-LINE	probe
+mark	SAME-PLACE	mark
+show	-	show
+q	-	q

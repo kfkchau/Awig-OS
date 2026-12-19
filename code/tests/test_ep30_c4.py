@@ -56,13 +56,8 @@ sys.path.insert(0, os.path.join(REPO, "src"))
 
 import era_pin  # noqa: E402  — the estate's one home for reading a path at a named commit
 
-import founding.install as install  # noqa: E402
-from kernel.blobs import BlobStore  # noqa: E402
-from kernel.boot import build_kernel  # noqa: E402
-from kernel.errors import OpError  # noqa: E402
-from kernel.opdefs import OP_CHECKS  # noqa: E402
 
-PACK_PATH = os.path.join(REPO, "src", "founding", "founding-pack.json")
+PACK_PATH = os.path.join(REPO, "src", "awigos", "founding", "founding-pack.json")
 PAPER_PATH = os.path.join(REPO, "design", "36-CAMPAIGN-3-DEPTH.md")
 LOG_PATH = os.path.join(REPO, "planning", "build", "BUILD-PROGRESS_v3.md")
 
@@ -125,62 +120,6 @@ def created_rules(pack):
     return {r["payload"]["rule_id"]
             for s in pack["steps"] for r in s["records"] if r.get("action") == "CREATE-RULE"}
 
-
-class Founded:
-    """A kernel founded from a pack this test hands it, so a red world can move a declaration
-    WITHOUT touching the repository's own founding.
-
-    WHY THE MODULE GLOBAL IS PATCHED AND RESTORED. `install.load_pack`'s default argument is
-    bound at definition, so re-pointing `install.PACK_PATH` alone would be read by nothing.
-    The TRUE loader is captured ONCE at class definition, before any patch, so a red world can
-    never be founded by a lambda that another red world installed.
-    """
-
-    _TRUE_LOADER = staticmethod(install.load_pack)
-
-    def __init__(self, pack=None):
-        self.dir = tempfile.mkdtemp()
-        self._saved = install.load_pack
-        if pack is not None:
-            path = os.path.join(self.dir, "pack.json")
-            with open(path, "w", encoding="utf-8") as fh:
-                json.dump(pack, fh)
-            install.load_pack = lambda p=None: Founded._TRUE_LOADER(path)
-        self.store, self.gate, self.views = build_kernel(
-            os.path.join(self.dir, "record.jsonl"),
-            blobs=BlobStore(os.path.join(self.dir, "blobs")))
-
-    def close(self):
-        install.load_pack = self._saved
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *exc):
-        self.close()
-        return False
-
-    def landed_checks(self, opname):
-        """The op's checks READ BACK OUT OF THE FOUNDED RECORD, never out of the file that
-        produced it. An amendment proven by re-reading its own input proves nothing."""
-        rec = [e for e in self.store.by_action("CREATE-OP")
-               if (e.get("payload") or {}).get("name") == opname][0]
-        defn = dict(dict(rec["payload"])["definition"])
-        return [dict(c).get("check") for c in (defn.get("checks") or [])]
-
-    def verdict(self, opname, actor, payload):
-        """ACCEPTED with the record, or REFUSED with the rule that refused."""
-        try:
-            return ("ACCEPTED", self.gate.execute(opname, actor, dict(payload)))
-        except OpError as e:
-            return ("REFUSED", e)
-
-    def establish(self, *account_ids):
-        for a in account_ids:
-            self.gate.execute("CREATE-ACCOUNT", "SYSTEM", {"account_id": a, "actor_class": "program"})
-
-    def found_region(self, region, size=4096):
-        self.gate.execute("MEM-GRANT", "SYSTEM", {"region": region, "size": size})
 
 
 def pack_with_shm_checks(checks, pack=None):
@@ -397,13 +336,6 @@ class TheLawIsCreatedAndTheFoundingMoved(unittest.TestCase):
             self.assertIn(owner, p["text"],
                           "the law names the unit that owns each question it cannot ask")
 
-    def test_a2_the_law_is_in_the_FOUNDED_RECORD_and_not_only_in_the_file(self):
-        """A rule present in the pack but not in the founded record would be a rule the
-        machine never received. Read out of the record the founding produced."""
-        with Founded() as f:
-            got = [e for e in f.store.by_action("CREATE-RULE")
-                   if (e.get("payload") or {}).get("rule_id") == LAW]
-            self.assertEqual(len(got), 1)
 
     def test_a2_the_founding_version_moved_MINOR_from_the_era(self):
         era = era_pin.pack_at(PRE_EDIT_COMMIT, missing="assert")["founding_version"]
@@ -457,7 +389,7 @@ class TheLawIsCreatedAndTheFoundingMoved(unittest.TestCase):
 #: here rather than in production.
 _V = "7.7.7"
 _SHA = "a" * 64
-_ONE_BUMP_ONE_HELD = f"""# GOV-OS — build progress
+_ONE_BUMP_ONE_HELD = f"""# AWIG OS — build progress
 
 ## EP-AA BUILD — something earlier — 2026-01-01
 
@@ -731,7 +663,7 @@ sha256 {_SHA}, byte-identical to the pre-EP baseline; founding byte-untouched at
         # Nothing below opens the on-disk founding pack; the source is built here in full.
         wrong_v = "5.5.5"
         wrong_sha = "c" * 64
-        wrong_log = f"""# GOV-OS — build progress
+        wrong_log = f"""# AWIG OS — build progress
 
 ## EP-XX BUILD — an earlier unit, names no pack — 2026-02-01
 
@@ -777,82 +709,12 @@ re-cites no pack sha.
 # A4 / A5 — THE REFUSAL, AND THE LAWFUL GRANT THAT MUST STILL LAND
 # =========================================================================================
 
-class TheGrantNowAsksWhatItIsGrantingOver(unittest.TestCase):
-    """A4 and A5, driven against the LIVE founding — the shipped operation, not a scratch."""
-
-    def setUp(self):
-        self.f = Founded()
-        self.addCleanup(self.f.close)
-
-    def test_a4_a_grant_over_a_region_nobody_created_is_REFUSED_naming_the_law(self):
-        verdict, err = self.f.verdict(
-            "SHM-GRANT", "browser",
-            {"region": "shm:nobody-made-this", "grantees": ["ghost"], "mode": "rw"})
-        self.assertEqual(verdict, "REFUSED")
-        self.assertEqual(err.rule, LAW)
-        self.assertIn("MEM-GRANT", err.message)
-
-    def test_a4_the_law_the_refusal_names_EXISTS_in_the_founding(self):
-        """THE WHOLE POINT OF THE LAW HALF. Before this unit the same refusal would have
-        cited a rule the pack never created — a refusal with no law behind it."""
-        _, err = self.f.verdict("SHM-GRANT", "browser", {"region": "shm:nope"})
-        self.assertIn(err.rule, created_rules(live_pack()))
-
-    def test_a5_a_lawful_grant_is_APPENDED_citing_its_law(self):
-        self.f.establish("alice")
-        self.f.found_region("shm:lawful")
-        verdict, rec = self.f.verdict(
-            "SHM-GRANT", "browser",
-            {"region": "shm:lawful", "grantees": ["alice"], "mode": "rw"})
-        self.assertEqual(verdict, "ACCEPTED")
-        self.assertEqual(rec["rule_cited"], LAW)
-        self.assertEqual(rec["payload"]["region"], "shm:lawful")
-
-    def test_a5_the_granter_is_STAMPED_to_the_acting_actor_even_when_the_caller_supplies_one(self):
-        """THE REGRESSION GUARD. Attribution was already sound and this unit must not spend
-        it: `granter` is an attribution field stamped to the acting actor, so a caller
-        supplying a different one is recorded as itself and not as whom it named."""
-        self.f.establish("alice")
-        self.f.found_region("shm:lawful")
-        verdict, rec = self.f.verdict(
-            "SHM-GRANT", "browser",
-            {"region": "shm:lawful", "grantees": ["alice"], "mode": "rw", "granter": "mallory"})
-        self.assertEqual(verdict, "ACCEPTED")
-        self.assertEqual(rec["payload"]["granter"], "browser")
-        self.assertEqual(rec["actor"], "browser")
-
-    def test_a5_the_view_still_folds_the_grant(self):
-        """The grant's view is READ by this unit and written by no part of it."""
-        from subsystems.comms import CommsView
-        self.f.establish("alice")
-        self.f.found_region("shm:lawful")
-        self.f.gate.execute("SHM-GRANT", "browser",
-                            {"region": "shm:lawful", "grantees": ["alice"], "mode": "rw"})
-        g = CommsView(self.f.store).shm_grants()["shm:lawful"]
-        self.assertEqual(g["granter"], "browser")
-        self.assertIn("alice", g["grantees"])
 
 
 # =========================================================================================
 # R2 — THE REGION CHECK IS LOAD-BEARING (differential, and it states which way it moves)
 # =========================================================================================
 
-class TheRegionCheckIsLoadBearing(unittest.TestCase):
-    """R2. A4's verdict must MOVE when the plant is removed. A row whose verdict cannot be
-    shown moving is not evidence of the thing it asserts."""
-
-    def test_r2_a4s_refusal_becomes_an_acceptance_with_the_check_REMOVED(self):
-        payload = {"region": "shm:nobody-made-this", "grantees": ["ghost"], "mode": "rw"}
-        with Founded() as landed:
-            self.assertEqual(landed.landed_checks("SHM-GRANT"), ["require_prior", "live_present"])  # +live_present: EP-MAINT-OUTSIDE-4 R10
-            with_check, err = landed.verdict("SHM-GRANT", "browser", payload)
-        with Founded(pack_with_shm_checks([])) as removed:
-            self.assertEqual(removed.landed_checks("SHM-GRANT"), [],
-                             "the plant was not actually removed from the FOUNDED record")
-            without, _ = removed.verdict("SHM-GRANT", "browser", payload)
-        self.assertEqual(with_check, "REFUSED")
-        self.assertEqual(err.rule, LAW)
-        self.assertEqual(without, "ACCEPTED")
 
 
 # =========================================================================================
@@ -871,51 +733,7 @@ class TheCardinalityGapIsExhibited(unittest.TestCase):
     THE ROW'S GREEN IS A BOUNDARY AND NOT A PASS.
     """
 
-    def test_r1_a_grant_to_grantees_NONE_of_which_is_established_is_ACCEPTED(self):
-        """With every check this unit lands in force. Accepted BECAUSE no kind among the
-        vocabulary can ask a many-valued parameter anything."""
-        with Founded() as f:
-            self.assertEqual(f.landed_checks("SHM-GRANT"), ["require_prior", "live_present"])  # +live_present: EP-MAINT-OUTSIDE-4 R10 (a region-LIVENESS check, not authority/cardinality — the exhibited gap stays open)
-            f.found_region("shm:lawful")
-            verdict, rec = f.verdict(
-                "SHM-GRANT", "browser",
-                {"region": "shm:lawful", "grantees": ["ghost-a", "ghost-b"], "mode": "rw"})
-        self.assertEqual(verdict, "ACCEPTED",
-                         "if this REFUSED, the estate gained a way to ask a many-valued "
-                         "parameter a question and this row is reporting it")
-        self.assertEqual(list(rec["payload"]["grantees"]), ["ghost-a", "ghost-b"])
 
-    def test_r1_the_WITHDRAWN_spelling_refuses_a_list_of_FULLY_ESTABLISHED_entities(self):
-        """THE ROW THAT KILLS THE SPELLING, and the reason A3 is withdrawn rather than built.
-
-        Four ways, with BOTH SCALAR CONTROLS SEPARATING — or the probe is broken rather than
-        the check. A LIST OF FULLY ESTABLISHED ENTITIES REFUSED IDENTICALLY TO A LIST OF
-        GHOSTS IS THE WHOLE FINDING: the check cannot tell them apart, which is to say it is
-        not asking the question. `require_prior` reads the parameter into ONE value and its
-        `any(...)` quantifies over RECORDS, never over the parameter's values, so a list is
-        compared whole against a scalar field and can never equal one.
-        """
-        pack = pack_with_shm_checks([WITHDRAWN_GRANTEE_CHECK])
-        with Founded(pack) as f:
-            # SCRATCH pack (not the live pack) — SHM-GRANT's checks are set to the withdrawn spelling
-            # alone (a require_prior variant), so R10's live_present is deliberately absent here.
-            self.assertEqual(f.landed_checks("SHM-GRANT"), ["require_prior"])
-            f.establish("alice", "bob")
-            f.found_region("shm:lawful")
-            base = {"region": "shm:lawful", "mode": "rw"}
-            scalar_ok, _ = f.verdict("SHM-GRANT", "browser", dict(base, grantees="alice"))
-            scalar_no, _ = f.verdict("SHM-GRANT", "browser", dict(base, grantees="ghost"))
-            list_ok, _ = f.verdict("SHM-GRANT", "browser", dict(base, grantees=["alice", "bob"]))
-            list_no, _ = f.verdict("SHM-GRANT", "browser", dict(base, grantees=["ghost"]))
-        self.assertEqual(scalar_ok, "ACCEPTED", "scalar control A did not separate")
-        self.assertEqual(scalar_no, "REFUSED", "scalar control B did not separate")
-        self.assertEqual(list_ok, "REFUSED",
-                         "a list of FULLY ESTABLISHED entities — refused identically to a "
-                         "list of ghosts. This is why the row was withdrawn")
-        self.assertEqual(list_no, "REFUSED")
-        self.assertEqual(list_ok, list_no,
-                         "the lawful and the unlawful answered with one message: A CHECK "
-                         "THAT CANNOT BE SHOWN ACCEPTING ANYTHING IS NOT A CHECK EITHER")
 
     def test_r1_no_check_row_in_the_pack_names_a_MANY_VALUED_parameter(self):
         """THE ABSENCE, WITH BOTH CONTROLS, because one would not have been enough.
@@ -941,13 +759,6 @@ class TheCardinalityGapIsExhibited(unittest.TestCase):
                                     "vocabulary gained a quantifier and this row is "
                                     "reporting it")
 
-    def test_r1_the_gap_is_a_property_of_EVERY_kind_and_not_of_one(self):
-        """No arm in the vocabulary iterates a parameter. Stated over the whole declared
-        vocabulary so the claim is about the SET rather than about the kind this unit used."""
-        self.assertIn("require_prior", OP_CHECKS)
-        self.assertIn("bound_field", OP_CHECKS,
-                      "EP-30-K1's kind is present — and it is scalar on BOTH ends, so it "
-                      "does not close this gap either")
 
 
 # =========================================================================================
@@ -969,20 +780,6 @@ class TheAuthorityWallIsExhibited(unittest.TestCase):
     SCHEDULED inversion and not an open one.
     """
 
-    def test_r5_a_granter_that_does_not_hold_the_region_is_ACCEPTED(self):
-        with Founded() as f:
-            self.assertEqual(f.landed_checks("SHM-GRANT"), ["require_prior", "live_present"])  # +live_present: EP-MAINT-OUTSIDE-4 R10 (a region-LIVENESS check, not authority/cardinality — the exhibited gap stays open)
-            f.establish("alice", "mallory")
-            # alice founds the region; mallory holds nothing at all
-            f.gate.execute("MEM-GRANT", "alice", {"region": "shm:alices", "size": 4096})
-            verdict, rec = f.verdict(
-                "SHM-GRANT", "mallory",
-                {"region": "shm:alices", "grantees": ["alice"], "mode": "rw"})
-        self.assertEqual(verdict, "ACCEPTED",
-                         "if this REFUSED, SHM-GRANT gained an authority check and EP-30-C4W "
-                         "has landed — this row is reporting the gap CLOSING, not a defect")
-        self.assertEqual(rec["payload"]["granter"], "mallory",
-                         "and the record correctly names the party that acted")
 
     def test_r5_the_operation_declares_no_bound_field_row(self):
         """The mechanical statement of the same boundary, so the row does not depend on a

@@ -1,4 +1,4 @@
-/* gov-os C7 P3b-6b — lwipopts.h for the BORROWED TCP worker (design/54 §7 P3b-6b; A6).
+/* Awig OS C7 P3b-6b — lwipopts.h for the BORROWED TCP worker (design/54 §7 P3b-6b; A6).
  *
  * CONFIGURATION ONLY (A6 / L5 / L19): this file and the glue are OURS and named; the lwIP 2.2.0 SOURCE is
  * UNMODIFIED. Pinned to mgr's dispatch pre-flight (planning/evidence/C7-P3b-6b-PREFLIGHT/

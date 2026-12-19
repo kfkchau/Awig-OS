@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: conformance-harness ·
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: conformance-harness ·
 # Vocabulary is OS-architecture per OS textbooks and the seL4/gVisor literature.
 # NON-GOAL: no offensive capability of any kind. Full declaration: SCOPE-STATEMENT.md.
 """The row compiler: design/10's rows, as data, compiled into assertions.

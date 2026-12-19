@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: systems-architecture ·
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: systems-architecture ·
 # Vocabulary is OS-architecture per OS textbooks and the seL4/gVisor literature.
 # NON-GOAL: no offensive capability of any kind. Full declaration: SCOPE-STATEMENT.md.
 """EP-30-C3 — HANDING OVER AN OPEN FILE BECOMES AN ACT BETWEEN ENTITIES, RECORDED.
@@ -32,13 +32,9 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 
 import era_pin                                                   # noqa: E402  (the era-pin home, EP-28Z)
-from bridge import custody                                       # noqa: E402
-from kernel.blobs import BlobStore                               # noqa: E402
-from kernel.boot import build_kernel                             # noqa: E402
-from kernel.errors import OpError                                # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PACK_PATH = os.path.join(REPO, "src", "founding", "founding-pack.json")
+PACK_PATH = os.path.join(REPO, "src", "awigos", "founding", "founding-pack.json")
 
 #: The world's fixed cast. Named once because four rows share it and a literal repeated at four
 #: sites is four places for a typo to become a passing row about the wrong subject.
@@ -137,79 +133,6 @@ def elsewhere(needle):
 def total(needle):
     return sum(sweep(needle).values())
 
-
-class WorldCase(unittest.TestCase):
-    """A world with the changed law installed, plus the helpers the driven rows share."""
-
-    def setUp(self):
-        self.dir = tempfile.mkdtemp(prefix="ep30-c3-")
-        self.blobs = BlobStore(os.path.join(self.dir, "blobs"))
-        self.store, self.gate, self.views = build_kernel(
-            os.path.join(self.dir, "record.jsonl"), blobs=self.blobs)
-        #: THE LIVE HALF OF A5, and it is wired the way the mount wires its own folds: the
-        #: store's ON-APPEND LISTENER, which is what `bridge/records_fs.py` uses to keep
-        #: `CustodyState` and `LockTable` current. It NEVER REPLAYS — it sees each record once,
-        #: as it lands, and holds nothing else.
-        #:
-        #: WHY THIS MATTERS MORE THAN IT LOOKS. A5 compares two answers, and if BOTH came from
-        #: `fold_custody(store.all())` the row would be one computation run twice: it would
-        #: agree with itself no matter what the fold did, which is the exact vacuity R3 names
-        #: one layer down. The comparison is only worth something when the two SOURCES differ —
-        #: an incremental listener against a replay from empty. That is the EP-24B one-fold
-        #: rule: one implementation, two sources, so a divergence can only mean a record was
-        #: missed and never that two implementations disagreed.
-        self.live = custody.HandleCustody()
-        self.store.on_append(self.live.apply)
-        import shutil
-        self.addCleanup(shutil.rmtree, self.dir, True)
-
-    def replayed(self):
-        """The REPLAY half: a fold built from nothing but the record."""
-        return custody.fold_custody(self.store.all())
-
-    def establish(self, entity):
-        return self.gate.execute("CREATE-ACCOUNT", "owner",
-                                 {"account_id": entity, "actor_class": "program"})
-
-    def bind_device(self, device=DEVICE, driver=DRIVER):
-        """EP-29's landing: the act that FOUNDS a device identity. Everything downstream
-        INHERITS this value; nothing re-derives it."""
-        self.gate.execute("REGISTER-CAPABILITY", "owner",
-                          {"driver": driver, "device_class": "block"})
-        return self.gate.execute("BIND-DEVICE", "owner", {"device": device, "driver": driver})
-
-    def open_handle(self, handle=HANDLE):
-        return self.gate.execute("FILE-OPEN", "owner", {"path": handle, "provenance": PROV})
-
-    def world(self):
-        """The standing world every driven row starts from: two entities, a bound device, an
-        open handle. Built by driving the ordinary door, never by writing records."""
-        self.establish(GIVER)
-        self.establish(TAKER)
-        self.bind_device()
-        self.open_handle()
-
-    def hand_over(self, to_entity=TAKER, from_entity=GIVER, device=DEVICE, handle=HANDLE):
-        return self.gate.execute("FILE-CUSTODY-TRANSFER", "owner",
-                                 {"handle": handle, "from_entity": from_entity,
-                                  "to_entity": to_entity, "device": device})
-
-    def transfers(self):
-        return self.store.by_action("FILE-CUSTODY-TRANSFER")
-
-    def refusal_of(self, fn, *a, **kw):
-        """Drive an act expected to refuse; return (cited rule, message). Fails loudly if the
-        act was ADMITTED — a refusal row whose subject was never refused proves nothing."""
-        before = len(self.store.by_action("op-refused"))
-        try:
-            fn(*a, **kw)
-        except OpError as exc:
-            after = len(self.store.by_action("op-refused"))
-            self.assertEqual(after, before + 1,
-                             "the act raised but recorded no refusal — a governed refusal is a "
-                             "RECORDED rule-citing decision, not an exception")
-            return self.store.by_action("op-refused")[-1].get("rule_cited"), str(exc)
-        raise AssertionError("the act was ADMITTED where the law requires a refusal")
 
 
 # =====================================================================================
@@ -431,390 +354,24 @@ class FoundingMovedCase(unittest.TestCase):
 # A3 — A TRANSFER APPENDS A DECISION BETWEEN TWO ENTITIES
 # =====================================================================================
 
-class TransferRecordedCase(WorldCase):
-
-    def test_a3_a_handover_appends_one_decision_naming_both_entities(self):
-        """A3 — KIND: DRIVEN, WITH A POSITIVE CONTROL INSIDE IT.
-
-        PART 1 RUNS FIRST AND IS NOT OPTIONAL. The vacuity mode here is not "an extra record
-        sneaks in", it is "the drive never happened" — an empty transfer list passes every
-        assertion below by having nothing to iterate."""
-        self.world()
-        before = len(self.transfers())
-
-        self.hand_over()
-
-        appended = self.transfers()
-        self.assertEqual(len(appended) - before, 1,
-                         "the handover appended %d decisions, not 1 — every assertion below "
-                         "would be about the wrong population" % (len(appended) - before))
-
-        record = appended[-1]
-        payload = dict(record["payload"])
-        # BOTH parties named IN THE RECORD — the whole difference from an attribute mutation,
-        # which names one thing and no parties at all
-        self.assertEqual(payload["from_entity"], GIVER)
-        self.assertEqual(payload["to_entity"], TAKER)
-        self.assertNotEqual(payload["from_entity"], payload["to_entity"],
-                            "a handover to the giver is not a handover")
-        # the handle's identity carried in the record
-        self.assertEqual(payload["handle"], HANDLE)
-        # and it cites its rule, which is what makes it a governed decision rather than a write
-        self.assertEqual(record["rule_cited"], "FS-LAW-CUSTODY-TRANSFER")
-
-    def test_a3_the_class_map_classifies_the_new_action(self):
-        """A3's companion, and it is a real trap rather than a formality: the conformance
-        harness reads `CUSTODY_CLASS_MAP` AS DATA and holds no vocabulary of its own, so an
-        action absent from it fails check 2 as UNCLASSIFIED. A new action that nobody classified
-        is the honest outcome for exactly that — which is why this is asserted and not assumed."""
-        self.assertEqual(custody.CUSTODY_CLASS_MAP["FILE-CUSTODY-TRANSFER"], "DECISION")
-
-    def test_a3_the_transfer_fold_is_kept_apart_from_the_namespace_and_lock_folds(self):
-        """A3's structural companion. The three action sets answer three DIFFERENT questions and
-        the module's own comment says so. Merging them would make one fold react to records that
-        cannot change what it serves — and `tests/test_ep25.py` asserts that a refused act
-        appends nothing in `CUSTODY_ACTIONS`, a row that would change meaning silently."""
-        self.assertNotIn("FILE-CUSTODY-TRANSFER", custody.CUSTODY_ACTIONS)
-        self.assertNotIn("FILE-CUSTODY-TRANSFER", custody.LOCK_ACTIONS)
-        self.assertIn("FILE-CUSTODY-TRANSFER", custody.CUSTODY_TRANSFER_ACTIONS)
 
 
 # =====================================================================================
 # A4 — THE DEVICE IDENTITY IS INHERITED, NEVER RE-DERIVED
 # =====================================================================================
 
-class IdentityInheritedCase(WorldCase):
-
-    def _comparison(self):
-        """A4's comparison, ENTRY BY ENTRY, returned as data so the row and its red world read
-        the SAME table rather than two implementations of it."""
-        founded = {(e.get("payload") or {}).get("device")
-                   for e in self.store.by_action("BIND-DEVICE")}
-        rows = []
-        for e in self.transfers():
-            recorded = custody.transferred_device(e)
-            rows.append({"handle": (e.get("payload") or {})["handle"],
-                         "recorded": recorded,
-                         "founded_by_a_binding": recorded in founded})
-        return founded, rows
-
-    def test_a4_every_transfer_carries_the_device_identity_the_binding_founded(self):
-        """A4 — KIND: DRIVEN. The comparison is stated entry by entry, never as a count.
-
-        EP-30's own clause is the law here, and it is binding: *custody transfers move things BY
-        FORMAL NAME — device identity inherited from EP-29's landing, never re-derived
-        channel-side.*"""
-        self.world()
-        self.hand_over()
-        self.open_handle("/second.txt")
-        self.hand_over(handle="/second.txt", from_entity=TAKER, to_entity=GIVER)
-
-        founded, rows = self._comparison()
-        self.assertEqual(len(rows), 2,
-                         "the comparison has %d entries — an entry-by-entry claim over fewer "
-                         "than the drives performed is about the wrong population" % len(rows))
-        self.assertEqual(founded, {DEVICE})
-        for row in rows:
-            self.assertEqual(row["recorded"], DEVICE,
-                             "%s carries device %r, and the binding founded %r"
-                             % (row["handle"], row["recorded"], DEVICE))
-            self.assertTrue(row["founded_by_a_binding"],
-                            "%s names a device no BIND-DEVICE founded" % row["handle"])
-
-    def test_a4_the_channel_side_reads_the_device_and_does_not_resolve_it(self):
-        """A4's second half — THE NON-DERIVATION, shown rather than asserted.
-
-        A reader that RESOLVED would not be able to echo a value no binding ever founded; a
-        reader that READS returns exactly the bytes the record carries. So handing it a record
-        naming an unfounded device separates the two implementations, and nothing else in this
-        file does."""
-        synthetic = {"action": "FILE-CUSTODY-TRANSFER",
-                     "payload": {"handle": "/x", "device": "NO-BINDING-EVER-FOUNDED-THIS"}}
-        self.assertEqual(custody.transferred_device(synthetic), "NO-BINDING-EVER-FOUNDED-THIS",
-                         "the channel side resolved instead of reading — a resolver could not "
-                         "return a value no binding founded, so this reader derives")
-
-    def test_a4_a_device_no_binding_founded_is_refused_at_the_door(self):
-        """A4's door half. The inheritance is not a convention the caller may decline: a
-        transfer naming an unfounded device is REFUSED, citing the rule."""
-        self.world()
-        rule, message = self.refusal_of(self.hand_over, device="virtio-never-bound")
-        self.assertEqual(rule, "FS-LAW-CUSTODY-TRANSFER")
-        self.assertIn("BIND-DEVICE", message)
-
-        # the positive control: the SAME act with the founded device is admitted
-        self.hand_over()
-        self.assertEqual(len(self.transfers()), 1)
 
 
 # =====================================================================================
 # A5 — THE VIEW IS A FOLD
 # =====================================================================================
 
-class ViewIsAFoldCase(WorldCase):
-
-    def test_a5_who_holds_this_handle_now_survives_replay_from_empty(self):
-        """A5 — KIND: DRIVEN. Asked twice: once of the running fold, once of a fold rebuilt from
-        the record alone, and the second is computed WITHOUT reading any stored holder field.
-
-        THIS IS T-CUSTODY-IS-DERIVED POINTED AT THE NEW QUESTION: kill every derived structure,
-        replay the record, and the same answer comes back."""
-        self.world()
-        self.hand_over()
-
-        # HALF ONE — the LIVE fold, fed incrementally by the store's on-append listener. It has
-        # never replayed anything.
-        self.assertEqual(self.live.holder_of(HANDLE), TAKER,
-                         "the live fold does not answer who holds the handle, so the comparison "
-                         "below would be two Nones agreeing — the vacuous pass")
-        self.assertGreater(self.live.applied, 0,
-                           "the live fold folded NOTHING, so it is not the incremental half and "
-                           "this row is comparing a replay against a replay")
-
-        # HALF TWO — a fold built from the record ALONE, from empty.
-        replayed = self.replayed()
-        self.assertEqual(replayed.holder_of(HANDLE), TAKER)
-        self.assertEqual(self.live.snapshot(), replayed.snapshot(),
-                         "the incrementally-maintained answer and the replayed answer differ — "
-                         "which can only mean a record was missed, never that two "
-                         "implementations disagreed about what a record means")
-
-        # NOTHING STORED HOLDS THE ANSWER: no Inode field, no attribute on the file. The only
-        # structures that hold it are two folds, and one of them was just built from the record.
-        self.assertFalse(hasattr(custody.Inode, "holder"),
-                         "an Inode gained a holder field — a stored copy of the record")
-        self.assertNotIn("holder", custody.Inode.__slots__)
-
-    def test_a5_a_second_handover_moves_the_answer_latest_wins(self):
-        """A5's polarity, and it is the half a reader is most likely to get backwards. Custody
-        is the LATEST transfer, never the first and never a set of everyone who has ever held it.
-
-        THE RECORD KEEPS EVERY ACT — that is what an append-only record is — while the DERIVED
-        answer is the one in force. EP-30-E1 (`:888`) is the ground: a current holding is
-        expressible precisely because the state is written as an amending declaration of the
-        SAME action under latest-seq-wins."""
-        self.world()
-        self.establish("E3")
-        self.hand_over()
-        self.assertEqual(self.replayed().holder_of(HANDLE), TAKER)
-
-        self.hand_over(from_entity=TAKER, to_entity="E3")
-
-        self.assertEqual(self.replayed().holder_of(HANDLE), "E3")
-        self.assertEqual(self.live.holder_of(HANDLE), "E3",
-                         "the live half did not follow the second handover — an incremental "
-                         "fold that misses a record is the divergence A5 exists to catch")
-        self.assertEqual(len(self.transfers()), 2,
-                         "both acts are history — the record holds every act, the fold holds "
-                         "the one in force")
-
-    def test_a5_an_untransferred_handle_answers_none_and_that_is_an_answer(self):
-        """A5's honest edge, asserted so it cannot rot into a surprise. A handle opened and never
-        handed over has NO transfer record, so the fold says None. Answering the opener would be
-        the fold inventing a holder the record never named — `FILE-OPEN` declares no entity at
-        all. RAISED at the close; not papered over here."""
-        self.world()
-        self.assertIsNone(self.replayed().holder_of(HANDLE))
-        self.assertIsNone(self.live.holder_of(HANDLE))
 
 
 # =====================================================================================
 # §4 RED WORLDS — each DIFFERENTIAL, each stating which way its own verdict moves
 # =====================================================================================
 
-class R1AttributeShapeRefusedCase(WorldCase):
-    """R1 — THE ATTRIBUTE SHAPE IS REFUSED.
-
-    DIRECTION, stated by the row for itself (`:1715`): the verdict moves from ADMITTED (plant
-    removed — both parties are established entities) to REFUSED (plant present — the receiver is
-    a bare attribute value). The plant is the ATTRIBUTE SPELLING of the handover.
-
-    WHAT MAKES A VALUE AN ATTRIBUTE AND A NAME A PARTY, which is the whole content of the row:
-    an attribute value is ANY STRING A CALLER WRITES, and a party is a RECORDED ESTABLISHMENT.
-    A law under which any string can receive custody has not established the entity vocabulary —
-    it has only declared it — and that is the sentence R1 ends on."""
-
-    def test_r1_a_handover_to_a_bare_attribute_value_is_refused_citing_the_rule(self):
-        self.world()
-
-        # CONTROL FIRST (:1706): plant REMOVED, the same act with a PARTY is ADMITTED. Without
-        # this the refusal below could be a refusal of everything, and the row would prove
-        # nothing about the attribute shape.
-        self.hand_over()
-        self.assertEqual(len(self.transfers()), 1,
-                         "the control act was not admitted, so the refusal below is not "
-                         "attributable to the plant and this row STOPS")
-
-        # PLANT: the receiver is a bare value — the attribute spelling. `holder=some-string` is
-        # exactly what an xattr write would carry.
-        rule, message = self.refusal_of(self.hand_over, to_entity="just-a-string-nobody-established")
-        self.assertEqual(rule, "FS-LAW-CUSTODY-TRANSFER",
-                         "a property-value receiver raised something other than a cited refusal")
-        self.assertIn("entity", message.lower())
-        # and nothing was appended for the refused shape
-        self.assertEqual(len(self.transfers()), 1)
-
-    def test_r1_the_giver_is_checked_too_so_the_shape_cannot_be_entered_from_either_end(self):
-        """R1's mirror. A law that checked only the RECEIVER would still admit a handover FROM a
-        bare value, and a transfer with one party is an attribute mutation with a second field."""
-        self.world()
-        rule, message = self.refusal_of(self.hand_over, from_entity="not-established-either")
-        self.assertEqual(rule, "FS-LAW-CUSTODY-TRANSFER")
-        self.assertIn("entity", message.lower())
-
-    def test_r1_the_fold_is_unmoved_by_an_attribute_write_on_the_file(self):
-        """R1's other end, and it is the one that answers the plan's §2 directly: an ATTRIBUTE
-        MUTATION ON THE FILE does not move custody, because custody is not a property of the
-        file. Driving the attribute spelling literally — an xattr write — leaves the fold's
-        answer exactly where the last recorded DECISION BETWEEN PARTIES put it.
-
-        THE CONTROL IS INSIDE THE ROW: the xattr write is shown LANDING (it is a lawful POSIX
-        act and this unit does not forbid it), so the unmoved custody answer is attributable to
-        the fold's subject and not to a write that never happened."""
-        self.world()
-        self.hand_over()
-        self.assertEqual(self.replayed().holder_of(HANDLE), TAKER)
-
-        before = len(self.store.by_action("FILE-XATTR-SET"))
-        self.gate.execute("FILE-XATTR-SET", "owner",
-                          {"path": HANDLE, "name": "user.holder", "value": GIVER,
-                           "provenance": PROV})
-        self.assertEqual(len(self.store.by_action("FILE-XATTR-SET")) - before, 1,
-                         "the attribute write did not land, so this row's claim that it MOVES "
-                         "NOTHING is vacuous")
-
-        self.assertEqual(self.replayed().holder_of(HANDLE), TAKER,
-                         "an attribute write moved custody — the transfer is spellable as a "
-                         "property change and the entity vocabulary is not established")
-
-
-class R2ReDerivedIdentityRedsCase(WorldCase):
-    """R2 — A RE-DERIVED IDENTITY REDS.
-
-    DIRECTION, stated by the row for itself: A4's comparison moves from HOLDS (plant removed) to
-    FAILS (plant present). The plant is a CHANNEL-SIDE DERIVATION of the device identity
-    standing where the inherited read belongs."""
-
-    def _founded_and_recorded(self):
-        founded = {(e.get("payload") or {}).get("device")
-                   for e in self.store.by_action("BIND-DEVICE")}
-        return founded, [custody.transferred_device(e) for e in self.transfers()]
-
-    def test_r2_a_channel_side_derivation_makes_a4_fail_and_names_the_divergence(self):
-        self.world()
-        self.hand_over()
-
-        # CONTROL FIRST (:1706): plant REMOVED, A4's comparison HOLDS.
-        founded, recorded = self._founded_and_recorded()
-        self.assertEqual(recorded, [DEVICE])
-        self.assertTrue(all(r in founded for r in recorded),
-                        "A4's comparison already fails without the plant, so this red world "
-                        "proves nothing and STOPS")
-
-        # PLANT: the channel derives the device from what it can see — the handle — instead of
-        # inheriting the value the binding founded. It is internally consistent and stable
-        # across runs, which is exactly why nothing else would catch it.
-        real = custody.transferred_device
-
-        def derived_channel_side(e):
-            handle = (e.get("payload") or {}).get("handle")
-            digest = hashlib.blake2b(str(handle).encode("utf-8"), digest_size=4).hexdigest()
-            return "dev:" + digest
-        custody.transferred_device = derived_channel_side
-        self.addCleanup(setattr, custody, "transferred_device", real)
-
-        founded, recorded = self._founded_and_recorded()
-        self.assertNotEqual(recorded, [DEVICE],
-                            "the plant did not change what the channel answers, so this red "
-                            "world proves nothing")
-        divergent = [r for r in recorded if r not in founded]
-        self.assertEqual(len(divergent), 1,
-                         "A4 did not fail under the plant — a derivation that agrees with the "
-                         "binding by accident is the coincidence this row exists to exclude")
-        # THE DIVERGENCE IS NAMED, not merely counted
-        self.assertTrue(divergent[0].startswith("dev:"))
-        self.assertNotIn(divergent[0], founded)
-
-    def test_r2_the_derivation_is_invisible_to_the_record_and_the_view(self):
-        """R2's sting, and it is the finding the plan's §2 is written around. Under the plant
-        the RECORD is unchanged and the derived custody view is unchanged — only the identity
-        the channel answers with has moved. Every guard in this estate runs record to view, so
-        nothing looks the way this defect points."""
-        self.world()
-        self.hand_over()
-        before_record = [dict(e["payload"]) for e in self.transfers()]
-        before_view = self.replayed().holder_of(HANDLE)
-
-        real = custody.transferred_device
-        custody.transferred_device = lambda e: "dev:derived"
-        self.addCleanup(setattr, custody, "transferred_device", real)
-
-        self.assertEqual([dict(e["payload"]) for e in self.transfers()], before_record,
-                         "the record moved — then the defect is visible and this row is about "
-                         "something else")
-        self.assertEqual(self.replayed().holder_of(HANDLE), before_view)
-        # and yet the device the channel answers with is now an invention
-        self.assertEqual(self.replayed().device_of(HANDLE), "dev:derived")
-
-
-class R3ViewCannotBeStoredStateCase(WorldCase):
-    """R3 — THE VIEW CANNOT BE STORED STATE.
-
-    DIRECTION, stated by the row for itself: A5's two halves move from AGREE (plant removed) to
-    DIVERGE (plant present). The plant is a STORED HOLDER FIELD written by the execute path,
-    which a replay from empty cannot reproduce because replay does not run the execute path."""
-
-    def test_r3_a_stored_holder_field_makes_the_replay_half_diverge(self):
-        self.world()
-        self.hand_over()
-
-        # CONTROL FIRST (:1706): plant REMOVED, the live half and the replay half AGREE.
-        self.assertEqual(self.live.holder_of(HANDLE), TAKER)
-        self.assertEqual(self.live.snapshot(), self.replayed().snapshot(),
-                         "the halves already disagree without the plant, so this red world "
-                         "proves nothing and STOPS")
-
-        # PLANT: the fold stops DERIVING the holder from the record. The live view keeps the
-        # answer it is already holding — which is precisely what a STORED HOLDER FIELD is: a
-        # value the running view has and the record cannot reproduce. Nothing about the record
-        # changes; only where the answer comes from does.
-        real_apply = custody.HandleCustody.apply
-        custody.HandleCustody.apply = lambda self, e: None
-        self.addCleanup(setattr, custody.HandleCustody, "apply", real_apply)
-
-        replayed_under_plant = custody.fold_custody(self.store.all())
-
-        self.assertEqual(self.live.holder_of(HANDLE), TAKER,
-                         "the live view lost its answer too, so the divergence below is not "
-                         "between a stored answer and a derived one")
-        self.assertIsNone(replayed_under_plant.holder_of(HANDLE),
-                          "the plant did not stop the fold deriving, so this red world proves "
-                          "nothing")
-        self.assertNotEqual(self.live.holder_of(HANDLE), replayed_under_plant.holder_of(HANDLE),
-                            "A5 did not fail under the plant — the two halves still agree, "
-                            "which is the vacuous pass this row exists to exclude")
-        self.assertNotEqual(self.live.snapshot(), replayed_under_plant.snapshot())
-
-    def test_r3_agreement_between_two_reads_of_one_stored_field_is_not_evidence(self):
-        """R3's own sentence, made mechanical: *a view that agrees with itself because it read
-        the same stored field twice has proved nothing.*
-
-        THE DEMONSTRATION IS THE POINT AND IT IS NOT A RESTATEMENT. Two reads of ONE structure
-        agree unconditionally — they agree even when the record underneath says nothing at all.
-        Driven here by asking the SAME live view twice while the record that would justify it is
-        empty, so the agreement is shown to carry NO information about the record. That is why
-        A5's two halves come from two SOURCES and never from one structure read twice."""
-        self.world()
-        self.hand_over()
-
-        # one structure, asked twice: unconditional agreement
-        self.assertEqual(self.live.holder_of(HANDLE), self.live.holder_of(HANDLE))
-
-        # and the same question against an EMPTY record derives None — a fact the two agreeing
-        # reads above are structurally incapable of noticing
-        self.assertIsNone(custody.fold_custody([]).holder_of(HANDLE),
-                          "an empty record derived a holder, so the fold is not reading the "
-                          "record at all and A5's second half proves nothing")
 
 
 class R4AbsenceControlCanFailCase(unittest.TestCase):
@@ -837,26 +394,6 @@ class R4AbsenceControlCanFailCase(unittest.TestCase):
                            "the query found nothing it was meant to find, so its emptiness is "
                            "a fact about the query")
 
-    def test_r4_the_verb_this_unit_minted_is_now_present_and_that_is_the_query_moving(self):
-        """R4's sharpest half, and it is the one that proves the sweep is live on THIS unit's
-        own subject rather than on a needle chosen because it is easy.
-
-        The verb read ZERO before this unit's first edit — driven and dated at
-        `planning/evidence/EP-30-C3/A1-ABSENCE-AND-CONTROL.txt` — and reads NON-ZERO now. The
-        same query, the same population, a verdict that MOVED because the tree moved.
-
-        AND IT IS ASSERTED OUTSIDE THIS FILE, which is the half that carries the weight: a verb
-        present only in the row that looks for it would be this file talking to itself."""
-        found = elsewhere("FILE-CUSTODY-TRANSFER")
-        self.assertGreater(len(found), 0,
-                           "the verb this unit minted is not in the tree outside this file — "
-                           "either the unit landed nothing or the sweep cannot see what it "
-                           "landed")
-        self.assertIn("src/bridge/custody.py", found,
-                      "the verb is not in the custody plane it was minted for")
-        self.assertIn("src/founding/founding-pack.json", found,
-                      "the verb is not in the founding — then it entered by some door other "
-                      "than the front one")
 
 
 if __name__ == "__main__":

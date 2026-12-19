@@ -1,4 +1,4 @@
-/* gov-os — THE CONCURRENCY FLOOR PROVER (C7 P3b-4f-ii; design/54 §5 L19; the FROZEN P3b-4f A1, threaded).
+/* Awig OS — THE CONCURRENCY FLOOR PROVER (C7 P3b-4f-ii; design/54 §5 L19; the FROZEN P3b-4f A1, threaded).
  *
  * An ORDINARY statically-linked, MULTI-THREADED glibc C program. It is NOT written to fit the body
  * (L19): it is compiled by the guest's own `gcc -static -pthread` against the real C library and
@@ -21,7 +21,7 @@
  *     HANGS (bounded by the body's join watchdog).
  *
  * It writes its results with the raw write(2) to fd 1 (the body routes fd 1 to the serial line), so no
- * stdio buffering/fstat surface is needed. Its SOURCE lives under tests/ (:4107 b), never under src/body
+ * stdio buffering/fstat surface is needed. Its SOURCE lives under tests/ (:4107 b), never under src/awigos/body
  * (so it is never a signed member); only the built binary is staged for the body to load.
  */
 #include <stddef.h>

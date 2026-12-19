@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: conformance-harness ·
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: conformance-harness ·
 # Vocabulary is OS-architecture per OS textbooks and the seL4/gVisor literature.
 # NON-GOAL: no offensive capability of any kind. Full declaration: SCOPE-STATEMENT.md.
 """Targets: the two things the harness can be pointed at, and how it reaches them.
@@ -9,7 +9,7 @@ drive the rows, write the answers down, pin them. After that the stock target is
 finished with — a baseline that quietly re-reads reality is a live side in
 disguise (the EP-15 whole-class lesson, applied to baselines).
 
-A **governed** target is a gov-os custody surface: a filesystem root it serves,
+A **governed** target is a Awig OS custody surface: a filesystem root it serves,
 the record file it runs on, its own declaration of which action belongs to which
 recording class, and a way to kill its derived state and rebuild it from the
 record. Those four are what checks 2 and 3 consume.
@@ -204,7 +204,7 @@ class SshTransport(ProbeTransport):
             raise TargetError("scp failed: %s" % out.stderr[-2000:])
 
     def run(self, plan, as_root=False):
-        run_dir = "%s/govos-conf-%s" % (self.scratch.rstrip("/"), uuid.uuid4().hex[:8])
+        run_dir = "%s/awigos-conf-%s" % (self.scratch.rstrip("/"), uuid.uuid4().hex[:8])
         mk = subprocess.run(
             self._ssh_base() + ["mkdir -p %s" % shlex.quote(run_dir)],
             capture_output=True,

@@ -1,0 +1,1 @@
+c_space=[@x,@y] c_avoid_kind=@tile c_place_kind=@tile c_place_holder=@the-board c_place_geom='EM c_draw_dealt=@dealt c_chance_dev=@chance c_draw_cap='80 c_seed_cfg=@seed-cfg

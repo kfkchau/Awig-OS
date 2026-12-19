@@ -1,0 +1,1 @@
+a board of x 1..7 and y 1..6, y 1 the top row; a piece falls to the lowest free cell by the module repeat-until

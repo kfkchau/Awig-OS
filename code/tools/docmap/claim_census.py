@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test-tooling · OS-architecture
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test-tooling · OS-architecture
 # vocabulary (claim, proving test, designed-not-built). NON-GOAL: no offensive capability of any
 # kind — this MAPS the public README's own words to the tests that prove them; it edits no words
 # (the owner owns the words) and drives no code. Full declaration: SCOPE-STATEMENT.md.

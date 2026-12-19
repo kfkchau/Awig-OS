@@ -1,0 +1,1 @@
+c_make_kind=@template c_make_holder=@checklist c_make_geom='EM c_make_fields=[@name,@items] c_make_values=[k_name,rest]

@@ -1,0 +1,1 @@
+room {v_room} of {v_nr} | you {v_x} {v_y} facing {v_face} | steps {v_steps}

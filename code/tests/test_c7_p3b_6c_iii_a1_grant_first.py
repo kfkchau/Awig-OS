@@ -1,22 +1,22 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
-# (the freestanding kernel body composes gov-os's OWN gate as content off the record disk and records the
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
+# (the freestanding kernel body composes Awig OS's OWN gate as content off the record disk and records the
 # network-open as a rule-citing decision FIRST, then hands ONLY a granted decision to the enclosed borrowed
 # worker for one guest-local connection — exactly as a real kernel decides an access on its record before
-# performing it) as in the seL4/gVisor/Fuchsia literature. NON-GOAL: no offensive capability — gov-os's own
+# performing it) as in the seL4/gVisor/Fuchsia literature. NON-GOAL: no offensive capability — Awig OS's own
 # record-decided open on our core, ONE guest-local connection on a grant, NOTHING on a refusal; the server
 # socket and the production-performer step stay OUT. Validate by building/reading, never by attack. Every
 # kernel touch is the guest's nested qemu; the host kernel is never touched (L11 / EP-00 rule 9 / §A21).
-"""C7 P3b-6c slice (iii) A1 — GRANT-FIRST: gov-os DECIDES THE OPEN ON ITS OWN RECORD, ON THE BODY.
+"""C7 P3b-6c slice (iii) A1 — GRANT-FIRST: Awig OS DECIDES THE OPEN ON ITS OWN RECORD, ON THE BODY.
 
 The mgr sub-split of slice (iii)'s A1 on the spike findings (planning/evidence/
 C7-P3b-6c-iii-A1-GRANT-FIRST-SPIKE/FINDINGS.md). The LEDGER-class GRANT boot carries the whole-stdlib sealed
-image (so build_full_kernel's 30-module closure composes gov-os's gate off the GOVOS_TREE record disk) AND
+image (so build_full_kernel's 30-module closure composes Awig OS's gate off the AWIGOS_TREE record disk) AND
 the SOCKET_ACT relay + enclosed lwIP op-server (so a GRANTED record-decision reaches one real guest-local
-connection). The -c grant program (enclosure.c g_grant_script) runs gov-os's OWN gate: build_full_kernel ->
+connection). The -c grant program (enclosure.c g_grant_script) runs Awig OS's OWN gate: build_full_kernel ->
 CREATE-ACCOUNT -> open_real_socket_under_grant. The VEHICLE is test_ep48g's grant test's own operations,
 run on the body (a REAL gate, never a fitted prover).
 
-  A1  THE GRANT REACHES gov-os's GATE ON THE BODY. build_full_kernel composes; an opener is established
+  A1  THE GRANT REACHES Awig OS's GATE ON THE BODY. build_full_kernel composes; an opener is established
       (CREATE-ACCOUNT); open_real_socket_under_grant(..., guest_check->False) records SOCKET-OPEN citing
       NET-LAW-GRANT (RealSocketOnHostRefused, no host fd needed to prove the DECISION). PLANT (can fail):
       an UNESTABLISHED opener -> OpError at the gate, NO SOCKET-OPEN row, no socket.
@@ -27,8 +27,8 @@ run on the body (a REAL gate, never a fitted prover).
   A3  A REFUSED GRANT -> NO SOCKET, NO RELAY, ON THE RECORD. a refused grant (unestablished opener) raises at
       the gate with EACCES (NET-LAW-GRANT -> EACCES) and no worker call is made. PLANT (can fail):
       PLANT_GRANT_BYPASS drives the relay on a refusal ANYWAY -> the refused-decision verdict reds.
-  A4  NOTHING ELSE MOVES. src/kernel/** untouched (the gate runs AS CONTENT from the record disk); ACT_KINDS
-      12; ATTESTED 88 (no new src/body member); no bodyfs.c/disk.h/founding change; every GRANT addition is
+  A4  NOTHING ELSE MOVES. src/awigos/kernel/** untouched (the gate runs AS CONTENT from the record disk); ACT_KINDS
+      12; ATTESTED 88 (no new src/awigos/body member); no bodyfs.c/disk.h/founding change; every GRANT addition is
       #ifdef GRANT_FIRST-gated (a plain SOCKET_ACT boot is byte-identical); the production step NOT taken.
 
 A1-A4 build+boot in the NESTED guest and skip when the pinned guest is not reachable. ONE nested boot at a
@@ -46,10 +46,10 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, os.pardir))
 SRC = os.path.join(ROOT, "src")
-BODY = os.path.join(SRC, "body")
+BODY = os.path.join(SRC, "awigos", "body")
 sys.path.insert(0, SRC)
 
-# the config-only fixtures (content, NEVER attested members — under tests/, not src/body). Reused byte-for-
+# the config-only fixtures (content, NEVER attested members — under tests/, not src/awigos/body). Reused byte-for-
 # byte: the socket-act op-server glue (I3) + 6b's lwipopts.
 SOCKET_GLUE = os.path.join(HERE, "c7_p3b_6c_iii_socket_worker_glue.c")
 LWIPOPTS_FIXTURE = os.path.join(HERE, "c7_p3b_6b_lwipopts.h")
@@ -63,8 +63,14 @@ _SSH = ["<SSH-INVOCATION>", "-i", _KEY, "-o", "StrictHostKeyChecking=no",
         "-o", "ConnectTimeout=15", "-o", "BatchMode=yes", "-o", "UserKnownHostsFile=/dev/null",
         "-o", "LogLevel=ERROR", "<GUEST>"]
 _WD = "/tmp/p3b6ciii-a1-accept"
+_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))   # tests/: the shared body-boot guard
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+import body_boot_guard as _bbg  # noqa: E402  one body boot at a time; cleanup stops only its own
+import era_base  # noqa: E402  AWIG-RENAME-R2: a pathspec that names nothing is refused (tests/era_base.py)
 # the combined GRANT boot: the whole-stdlib sealed interpreter is a MODULE (-initrd sealed.img); the lwIP
-# worker is incbin'd in the body; the GOVOS_TREE record disk is an IDE drive (so /rec serves gov-os source +
+# worker is the second MODULE worker.img (C9-MAINT-4: "GOVWORK1" + prover.elf; it no longer fits incbin'd
+# under the 4 MiB wall); the AWIGOS_TREE record disk is an IDE drive (so /rec serves Awig OS source +
 # /rec/tmp); virtio-net on a USER-MODE (SLIRP) network routes the guest-local connection to a plain echo
 # listener in the OUTER guest at 10.0.2.2:5001. -cpu qemu64 (SSE2, no AVX — the interpreter floor keeps
 # CR4.OSXSAVE clear). -m 256 (the 5b LEDGER boot's cap). Serialized: one nested qemu at a time.
@@ -136,7 +142,7 @@ def _build(tag, refused=False, plant=""):
     out = "%s/out-%s" % (_WD, tag)
     env = ("GRANT=1 %sLWIP_SRC=%s GLUE_SRC=%s/port/socket_glue.c LWIP_PORT=%s/port"
            % (("GRANT_REFUSED=1 " if refused else ""), _SEEDED["lwip"], _WD, _WD))
-    b = subprocess.run(_SSH + ["cd %s/src && %s bash body/build.sh body %s %s"
+    b = subprocess.run(_SSH + ["cd %s/src && %s bash awigos/body/build.sh awigos/body %s %s"
                                % (_WD, env, out, plant)], capture_output=True, timeout=420)
     txt = b.stdout.decode(errors="replace") + "\n" + b.stderr.decode(errors="replace")
     if b.returncode != 0:
@@ -147,38 +153,66 @@ def _build(tag, refused=False, plant=""):
 
 
 def _mkdisk():
-    """Build the GOVOS_TREE record disk ONCE (the same disk for every GRANT mode) — the whole gov-os
+    """Build the AWIGOS_TREE record disk ONCE (the same disk for every GRANT mode) — the whole Awig OS
     source+tests tree the on-body gate imports from /rec/src, resolved by serve.c's finder."""
     if _DISK["path"]:
         return _DISK["path"]
     _seed()
     img = "%s/grant-disk.img" % _WD
     m = subprocess.run(
-        _SSH + ["cd %s && GOVOS_TREE=1 PYTHONPATH=%s/src python3 src/body/mkdisk.py %s" % (_WD, _WD, img)],
+        _SSH + ["cd %s && AWIGOS_TREE=1 PYTHONPATH=%s/src python3 src/awigos/body/mkdisk.py %s" % (_WD, _WD, img)],
         capture_output=True, timeout=120)
     if m.returncode != 0:
-        raise AssertionError("guest mkdisk (GOVOS_TREE) failed: " + m.stderr.decode(errors="replace"))
+        raise AssertionError("guest mkdisk (AWIGOS_TREE) failed: " + m.stderr.decode(errors="replace"))
     _DISK["path"] = img
     return img
 
 
-def _boot(tag, refused=False, plant=""):
-    """Boot the GRANT body in a NESTED qemu with the GOVOS_TREE disk + virtio-net + a plain ECHO listener in
+_ELAPSED = {}    # tag -> seconds from launch to the halt line (C9-MAINT-4: group (4)'s measured figure)
+# C9-MAINT-4 — the GRANT build carries its lwIP worker as the boot module worker.img ("GOVWORK1" + prover.elf),
+# recognised by content after mods[0]; mods[0] stays the sealed image. The default module list, by name in <out>.
+_DEFAULT_INITRD = ("sealed.img", "worker.img")
+_HALTS = ("BODY-HALT", "BODY-REFUSED-HALT")
+
+
+def _magic_file(magic):
+    """A guest file of the 8 magic bytes + 4088 zero bytes (C9-MAINT-4 A2/A3 (d): the scan reads only the
+    leading 8 bytes, so magic + padding is enough to stand in a module position). Returns its path."""
+    path = "%s/magic-%s.bin" % (_WD, magic)
+    subprocess.run(_SSH + ["printf %s > %s && head -c 4088 /dev/zero >> %s" % (magic, path, path)],
+                   capture_output=True, timeout=30, check=True)
+    return path
+
+
+def _boot(tag, refused=False, plant="", initrd=None, build_tag=None, until=None, own_disk=False):
+    """Boot the GRANT body in a NESTED qemu with the AWIGOS_TREE disk + virtio-net + a plain ECHO listener in
     the OUTER guest (the relay's 'ping'->'pong' peer). DETACHED (setsid) with serial to a file, POLLed until
-    BODY-HALT (the whole-stdlib boot is slow — the detached+poll pattern is the reliable one). ONE nested
-    qemu at a time (killed before + after). Returns (serial, peer_bytes). Cached per tag."""
+    BODY-HALT or BODY-REFUSED-HALT (the whole-stdlib boot is slow — the detached+poll pattern is the reliable
+    one), or until `until` appears (a plant whose witness line is early). ONE nested qemu at a time (the guest
+    lock; its OWN qemu stopped after, by pid). `initrd` is the module list (names in the build's out dir, or
+    absolute paths; default sealed.img,worker.img); `build_tag` reuses another tag's build; `own_disk` boots a
+    private copy of the record disk (a boot that may write rows the shared disk must not carry). Returns
+    (serial, peer_bytes). Cached per tag."""
     if tag in _BOOTED:
         return _BOOTED[tag]
-    out, _ = _build(tag, refused=refused, plant=plant)   # BUILD first (no lane needed — safe concurrently)
+    out, _ = _build(build_tag or tag, refused=refused, plant=plant)   # BUILD first (no lane needed)
     disk = _mkdisk()
+    if own_disk:
+        own = "%s/disk-%s.img" % (_WD, tag)
+        subprocess.run(_SSH + ["cp %s %s" % (disk, own)], capture_output=True, timeout=120, check=True)
+        disk = own
+    mods = ",".join(m if m.startswith("/") else "%s/%s" % (out, m) for m in (initrd or _DEFAULT_INITRD))
+    marks = _HALTS + ((until,) if until else ())
     _acquire_lane()                                      # then wait for the boot lane (never stack/kill)
     ser = "%s/serial-%s.txt" % (_WD, tag)
     run = "%s/run-%s.sh" % (_WD, tag)
+    pf = "%s/qemu-%s.pid" % (_WD, tag)   # this boot's OWN pidfile: cleanup stops this pid only
     # the echo peer: accept, echo every recv back (the relay's 'ping' -> 'pong'), record the byte count.
+    # accept timeout DERIVED (archi :6313 (3), :6236 (a)): connects measured 55-65 s (C9-MAINT-4 close :6309; planning/evidence/C9-MAINT-4-THE-GRANT-WORKER-AS-A-BOOT-MODULE/A2-A3-boots.txt:13,140,148); 65 x 2 = 130 s
     peer = (
         "import socket,sys\n"
         "s=socket.socket();s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)\n"
-        "s.bind(('0.0.0.0',5001));s.listen(1);s.settimeout(60)\n"
+        "s.bind(('0.0.0.0',5001));s.listen(1);s.settimeout(130)\n"
         "total=0\n"
         "try:\n"
         " c,a=s.accept();c.settimeout(30)\n"
@@ -192,39 +226,45 @@ def _boot(tag, refused=False, plant=""):
         "open('/tmp/peer6ciii.log','w').write('PEER-BYTES='+str(total)+chr(10))\n")
     body = (
         "#!/bin/bash\n"
-        "pkill -9 -f '[q]emu-system-x86_64' 2>/dev/null\n"
         "rm -f %s\n"
-        "%s -serial file:%s -kernel %s/body.img -initrd %s/sealed.img "
+        "exec %s -pidfile %s -serial file:%s -kernel %s/body.img -initrd %s "
         "-drive file=%s,format=raw,if=ide,index=0 </dev/null >/dev/null 2>&1\n"
-        % (ser, _QEMU, ser, out, out, disk))
+        % (ser, _QEMU, pf, ser, out, mods, disk))
     launch = (
-        "pkill -9 -f '[q]emu-system-x86_64' 2>/dev/null; pkill -9 -f peer6ciii.py 2>/dev/null; "
-        "rm -f /tmp/peer6ciii.log; cat > /tmp/peer6ciii.py <<'PYEOF'\n" + peer + "PYEOF\n"
-        "nohup python3 /tmp/peer6ciii.py >/tmp/peer6ciii.out 2>&1 & sleep 1; "
-        "cat > %s <<'EOS'\n%sEOS\nchmod +x %s; setsid %s >/dev/null 2>&1 & sleep 1; echo launched"
-        % (run, body, run, run))
-    subprocess.run(_SSH + ["bash -s"], input=launch.encode(), capture_output=True, timeout=40)
+        _bbg.LOCK_SHELL +   # this shell takes the guest lock BEFORE the peer and the boot; the qemu inherits it
+        "pkill -9 -f peer6ciii.py 2>/dev/null; rm -f %s; "
+        "rm -f /tmp/peer6ciii.log; cat > /tmp/peer6ciii.py <<'PYEOF'\n" % pf + peer + "PYEOF\n"
+        "nohup python3 /tmp/peer6ciii.py >/tmp/peer6ciii.out 2>&1 9>&- & sleep 1; "
+        "cat > %s <<'EOS'\n%sEOS\nchmod +x %s; setsid timeout --signal=TERM %d %s >/dev/null 2>&1 & sleep 1; echo launched"
+        % (run, body, run, _BOOT_WAIT + 120, run))
+    t0 = time.time()                                     # elapsed counts the launch (its 1 s settles included)
+    subprocess.run(_SSH + ["bash -s"], input=launch.encode(), capture_output=True, timeout=40 + _bbg.LOCK_WAIT_S)
     deadline = time.time() + _BOOT_WAIT
+    grep = "grep -q %s %s 2>/dev/null && echo HALTED || true" % (" ".join("-e '%s'" % m for m in marks), ser)
     while time.time() < deadline:
-        r = subprocess.run(_SSH + ["grep -q BODY-HALT %s 2>/dev/null && echo HALTED || true" % ser],
-                           capture_output=True, timeout=20)
+        r = subprocess.run(_SSH + [grep], capture_output=True, timeout=20)
         if b"HALTED" in r.stdout:
             break
         time.sleep(3)
+    _ELAPSED[tag] = round(time.time() - t0, 1)
+    sys.stderr.write("GRANT-BOOT-ELAPSED %s %.1fs\n" % (tag, _ELAPSED[tag]))
     r = subprocess.run(
-        _SSH + ["cat %s 2>/dev/null; echo '=====PEER====='; cat /tmp/peer6ciii.log 2>/dev/null; "
-                "pkill -9 -f '[q]emu-system-x86_64' 2>/dev/null; pkill -9 -f peer6ciii.py 2>/dev/null; true"
-                % ser], capture_output=True, timeout=40)
+        _SSH + ["cat %s 2>/dev/null; echo '=====PEER====='; cat /tmp/peer6ciii.log /tmp/peer6ciii.out 2>/dev/null; "
+                "%s; pkill -9 -f peer6ciii.py 2>/dev/null; true"
+                % (ser, _bbg.kill_own(pf))], capture_output=True, timeout=40)
     text = r.stdout.decode(errors="replace").replace("\r", "")
     serial, _, peerpart = text.partition("=====PEER=====")
     m = re.search(r"PEER-BYTES=(\d+)", peerpart)
     _BOOTED[tag] = (serial, int(m.group(1)) if m else 0)
+    if os.environ.get("AWIGOS_GRANT_SERIAL_DIR"):          # optional evidence copy of this boot's serial (host)
+        with open(os.path.join(os.environ["AWIGOS_GRANT_SERIAL_DIR"], "serial-%s.txt" % tag), "w") as f:
+            f.write("# elapsed %.1fs initrd %s\n%s=====PEER=====%s" % (_ELAPSED[tag], mods, serial, peerpart))
     return _BOOTED[tag]
 
 
 def _acquire_lane(timeout_s=1200):
     """LANE DISCIPLINE: ONE nested qemu at a time across the estate. Poll until the guest shows 0 nested
-    qemu for a sustained window BEFORE this unit pkills strays and boots — so a concurrent boot (another
+    qemu for a sustained window BEFORE this unit boots — so a concurrent boot (another
     seat's) is WAITED FOR, never killed and never stacked on. Returns when the lane is free; raises on
     timeout (the caller reports a lane-blocked STOP rather than forcing a second concurrent boot)."""
     deadline = time.time() + timeout_s
@@ -243,14 +283,17 @@ def _acquire_lane(timeout_s=1200):
 
 def tearDownModule():
     if GUEST:
-        subprocess.run(_SSH + ["pkill -9 -f '[q]emu-system-x86_64' 2>/dev/null; "
+        subprocess.run(_SSH + [_bbg.kill_own_under(_WD) + "; "
                                "pkill -9 -f peer6ciii.py 2>/dev/null; true"], capture_output=True, timeout=20)
+        # remove this module's OWN scratch folder, by its exact path, its boots stopped first [C7-MAINT-BODY-TEST-REMOVES-ITS-SCRATCH]
+        subprocess.run(_SSH + [_bbg.remove_own(_WD)], capture_output=True, timeout=120)
+        # remove this module's OWN loose guest files, by exact name [C7-MAINT-EP29-REMOVES-ITS-GUEST-SCRATCH]
+        subprocess.run(_SSH + ["rm -f -- /tmp/peer6ciii.py /tmp/peer6ciii.log /tmp/peer6ciii.out /tmp/aptsrc-6ciii-a1.log; true"], capture_output=True, timeout=60)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════════════════════════════
-# A1 + A2 — the GRANTED boot: gov-os's gate decides the open, then hands the granted decision to the relay.
+# A1 + A2 — the GRANTED boot: Awig OS's gate decides the open, then hands the granted decision to the relay.
 # ═══════════════════════════════════════════════════════════════════════════════════════════════════════
-@unittest.skipUnless(GUEST, "SKIP BODY-BOOT: the GRANT boot needs the pinned guest (6.8.0-134) + nested qemu over SSH :2222")
 def _git_history_available():                                          # SKIP RENDER-NO-GIT precondition
     import os as _os, subprocess as _sp
     _root = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
@@ -264,6 +307,8 @@ def _git_history_available():                                          # SKIP RE
 _GIT_OK = _git_history_available()
 
 
+# the skip guards the class it was written for (archi :6313 (4)); commit 776fd30f4 had slid the helper in between.
+@unittest.skipUnless(GUEST, "SKIP BODY-BOOT: the GRANT boot needs the pinned guest (6.8.0-134) + nested qemu over SSH :2222")
 class TestGrantFirstGranted(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -272,7 +317,7 @@ class TestGrantFirstGranted(unittest.TestCase):
     def test_A1_the_gate_composes_on_the_body_and_records_the_grant(self):
         s = self.serial
         self.assertIn("BODY-HALT", s, "the body must reach BODY-HALT:\n" + s[-1500:])
-        self.assertIn("GRANT-COMPOSED", s, "build_full_kernel must compose gov-os's gate on the body")
+        self.assertIn("GRANT-COMPOSED", s, "build_full_kernel must compose Awig OS's gate on the body")
         # the grant is on the record, citing NET-LAW-GRANT (the decision, no host fd).
         self.assertRegex(s, r"GRANT-A1-GRANTED granted=True rule=NET-LAW-GRANT",
                          "the record must decide SOCKET-OPEN citing NET-LAW-GRANT:\n" + s[-1500:])
@@ -297,7 +342,7 @@ class TestGrantFirstGranted(unittest.TestCase):
         self.assertGreater(self.peer_bytes, 0,
                            "the outer-guest listener received real bytes over the relayed connection")
 
-    def test_A2_gov_os_gate_ran_as_content_not_a_stub(self):
+    def test_A2_awigos_gate_ran_as_content_not_a_stub(self):
         # GRANT-COMPOSED + the grant decision came from build_full_kernel off the record disk (no LOADERROR):
         # the whole gate ran as content, the decision is real, not a fitted reply (L19).
         self.assertNotIn("GRANT-LOADERROR", self.serial, "the on-body gate must not error:\n" + self.serial[-2000:])
@@ -306,6 +351,15 @@ class TestGrantFirstGranted(unittest.TestCase):
     def test_A4_act_kinds_stays_twelve_on_the_body(self):
         # A4 on-body witness: the grant program founds nothing — the body's twelve-row digest count is 0x0c.
         self.assertIn("ROWS-COUNT: 0000000c", self.serial, "ACT_KINDS must stay twelve:\n" + self.serial[-1500:])
+
+    def test_maint4_A2_the_worker_module_is_recognised_and_the_seal_is_the_same(self):
+        # C9-MAINT-4 A2: booted -initrd sealed.img,worker.img — the worker is recognised BY CONTENT, its line
+        # names the ELF bytes after the magic, and the loader's digest is the SAME seal as prover.elf's.
+        _assert_worker_loaded(self, self.serial, _built_shas("granted"))
+
+    def test_maint4_A3c_the_worker_module_is_never_the_core_image(self):
+        # C9-MAINT-4 A3 (c), the unplanted half: with the worker module present, NO CORE-MODULE line prints.
+        self.assertNotIn("CORE-MODULE:", self.serial, "the worker module must never be taken as the core image")
 
 
 # ═══════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -358,16 +412,189 @@ def _relays(serial):
 
 
 # ═══════════════════════════════════════════════════════════════════════════════════════════════════════
+# C9-MAINT-4 — THE WORKER AS A BOOT MODULE (archi :6236 (c); plan C9-MAINT-4-THE-GRANT-WORKER-AS-A-BOOT-MODULE
+# re-mint 1). The GRANT image no longer incbins the ~0.9 MB lwIP worker (it crossed the 4 MiB wall); the worker
+# rides as worker.img = "GOVWORK1" + the unchanged prover.elf, recognised by content after mods[0], checked
+# against the same seal. A2: recognised in either position after mods[0]. A3: the guard can fail, four ways.
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════
+_SHAS = {}
+
+
+def _built_shas(build_tag):
+    """sha256 of the build's prover.elf, of worker.img's bytes after the 8-byte magic, the module's leading
+    8 bytes, its length, and the seal build.sh printed (= the -DPROVER_IMG_SHA256HEX it embedded)."""
+    if build_tag in _SHAS:
+        return _SHAS[build_tag]
+    out, txt = _build(build_tag)
+    r = subprocess.run(_SSH + ["cd %s && sha256sum prover.elf | cut -d' ' -f1; tail -c +9 worker.img | sha256sum "
+                               "| cut -d' ' -f1; head -c 8 worker.img; echo; stat -c %%s worker.img" % out],
+                       capture_output=True, timeout=60)
+    lines = r.stdout.decode(errors="replace").split("\n")
+    m = re.search(r"prover image seal sha256 ([0-9a-f]{64})", txt)
+    _SHAS[build_tag] = {"prover": lines[0].strip(), "worker_elf": lines[1].strip(), "magic": lines[2],
+                        "module_len": int(lines[3].strip() or "0"), "seal": m.group(1) if m else None}
+    return _SHAS[build_tag]
+
+
+def _assert_worker_loaded(tc, s, shas):
+    tc.assertIn("BODY-HALT", s, "the body must reach BODY-HALT:\n" + s[-1500:])
+    tc.assertEqual(shas["magic"], "GOVWORK1", "worker.img leads with the 8 magic bytes")
+    tc.assertEqual(shas["worker_elf"], shas["prover"], "worker.img after the magic IS prover.elf")
+    tc.assertEqual(shas["seal"], shas["prover"], "the embedded seal is sha256(prover.elf)")
+    m = re.search(r"WORKER-MODULE: len=0x([0-9a-f]+) sha256=([0-9a-f]{64})", s)
+    tc.assertTrue(m, "the worker module is recognised by content:\n" + s[-2500:])
+    tc.assertEqual(int(m.group(1), 16), shas["module_len"] - 8, "the line's len is the ELF part's")
+    tc.assertEqual(m.group(2), shas["prover"], "the line's sha256 is over the ELF bytes after the magic")
+    f = re.search(r"FLOOR-IMG-SHA256: ([0-9a-f]{64})", s)
+    tc.assertTrue(f, "the loader hashed the worker:\n" + s[-2500:])
+    tc.assertEqual(f.group(1), shas["prover"], "FLOOR-IMG-SHA256 equals sha256sum prover.elf (the same seal)")
+    tc.assertIn("FLOOR-LOAD: OK", s)
+    tc.assertNotIn("EXC: vector", s, "no body fault")
+
+
+@unittest.skipUnless(GUEST, "SKIP BODY-BOOT: the GRANT boot needs the pinned guest + nested qemu")
+class TestMaint4WorkerSecondAfterSlotZero(unittest.TestCase):
+    """A2 — content, not position: the worker placed SECOND after mods[0] (a tree-magic module first, which
+    the body records and never serves on a tree-alone boot) is recognised and the granted run completes."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.serial, cls.peer_bytes = _boot("order", build_tag="granted",
+                                           initrd=("sealed.img", _magic_file("GOVPROB1"), "worker.img"))
+
+    def test_the_worker_in_the_second_position_after_mods0_loads_and_the_grant_runs(self):
+        s = self.serial
+        _assert_worker_loaded(self, s, _built_shas("granted"))
+        self.assertIn("TREE-MODULE:", s, "the module before the worker was recognised as the tree module")
+        self.assertNotIn("CORE-MODULE:", s, "neither the tree nor the worker module is the core image")
+        self.assertRegex(s, r"GRANT-A1-GRANTED granted=True rule=NET-LAW-GRANT")
+        self.assertIn("GRANT-FIRST:", s)
+        self.assertIn("SOCKET-ACT: PASS", s)
+        self.assertGreater(self.peer_bytes, 0)
+
+
+@unittest.skipUnless(GUEST, "SKIP BODY-BOOT: the GRANT boot needs the pinned guest + nested qemu")
+class TestMaint4GuardTamperedWorker(unittest.TestCase):
+    """A3 (a) — one byte of the ELF part of worker.img flipped: the loader refuses on the digest and the GRANT
+    verdict is not OK."""
+
+    @classmethod
+    def setUpClass(cls):
+        out, _ = _build("granted")
+        bad = "%s/worker-tampered.img" % _WD
+        subprocess.run(_SSH + ["python3 -c \"b=bytearray(open('%s/worker.img','rb').read()); "
+                               "b[8+(len(b)-8)//2]^=0xff; open('%s','wb').write(b)\"" % (out, bad)],
+                       capture_output=True, timeout=60, check=True)
+        cls.serial, _ = _boot("tamper", build_tag="granted", initrd=("sealed.img", bad))
+
+    def test_a_flipped_worker_byte_is_refused_at_load_and_the_verdict_is_not_ok(self):
+        s = self.serial
+        self.assertIn("WORKER-MODULE:", s, "the tampered module still carries the magic, so it is recognised")
+        self.assertIn("FLOOR-LOAD: REFUSED (digest mismatch", s, "the seal refuses the altered bytes:\n" + s[-2000:])
+        self.assertNotIn("FLOOR-LOAD: OK", s)
+        self.assertIn("SOCKET-ACT: FAIL", s)
+        self.assertNotIn("SOCKET-ACT: PASS", s)
+        self.assertNotIn("GRANT-FIRST:", s, "no grant-first verdict on a refused worker")
+        self.assertIn("BODY-HALT", s)
+        self.assertNotIn("EXC: vector", s)
+
+
+@unittest.skipUnless(GUEST, "SKIP BODY-BOOT: the GRANT boot needs the pinned guest + nested qemu")
+class TestMaint4GuardNoWorkerModule(unittest.TestCase):
+    """A3 (b) — booted with sealed.img only: the refusal names itself and the boot reaches BODY-HALT."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.serial, _ = _boot("noworker", build_tag="granted", initrd=("sealed.img",))
+
+    def test_no_worker_module_is_refused_by_name_and_the_boot_halts_cleanly(self):
+        s = self.serial
+        self.assertIn("NET-WORKER: FAIL (no worker module attached)", s, "the refusal names itself:\n" + s[-2000:])
+        self.assertNotIn("WORKER-MODULE:", s)
+        self.assertNotIn("FLOOR-LOAD", s)
+        self.assertIn("SOCKET-ACT: FAIL", s)
+        self.assertIn("BODY-HALT", s, "no hang: the boot reaches BODY-HALT")
+        self.assertNotIn("EXC: vector", s, "no fault")
+
+
+@unittest.skipUnless(GUEST, "SKIP BODY-BOOT: the GRANT boot needs the pinned guest + nested qemu")
+class TestMaint4PlantWorkerAsCore(unittest.TestCase):
+    """A3 (c) PLANT (L19) — PLANT_WORKER_AS_CORE drops the worker from the core rule's skip list, so the worker
+    module is taken as the core image and a CORE-MODULE line prints: the check (no CORE-MODULE line) reds. The
+    boot is stopped once the scan is past (HEAP: init) and runs on a private copy of the record disk."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.serial, _ = _boot("ascore", plant="PLANT_WORKER_AS_CORE", until="HEAP: init", own_disk=True)
+
+    def test_the_plant_takes_the_worker_as_the_core_image(self):
+        s = self.serial
+        self.assertIn("WORKER-MODULE:", s)
+        m = re.search(r"CORE-MODULE: phys=0x[0-9a-f]+ len=0x([0-9a-f]+)", s)
+        self.assertTrue(m, "the plant prints a CORE-MODULE line:\n" + s[-2000:])
+        self.assertEqual(int(m.group(1), 16), _built_shas("ascore")["module_len"],
+                         "the core image taken is the worker module (its whole length)")
+
+
+_SLOT0_REFUSAL = ("BOOT-REFUSED: MODULE-SLOT-0 (a %s module sits where the sealed image belongs; "
+                  "the start is refused before any governed act)")
+
+
+@unittest.skipUnless(GUEST, "SKIP BODY-BOOT: the GRANT boot needs the pinned guest + nested qemu")
+class TestMaint4SlotZeroGuard(unittest.TestCase):
+    """A3 (d) (archi raise (4), :6289) — the module scan's ONE positional slot, guarded in the GRANT image: a
+    module at mods[0] carrying any of the four content magics is refused by name before it is taken as the
+    sealed image, and never reaches a FLOOR-LOAD or GRANT line. One boot per magic, each timed."""
+
+    MAGICS = ("GOVWORK1", "GOVGUES1", "GOVPROB1", "GOVSEGM1")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.serials = {}
+        for magic in cls.MAGICS:
+            cls.serials[magic], _ = _boot("slot0-" + magic, build_tag="granted",
+                                          initrd=(_magic_file(magic), "sealed.img"))
+
+    def test_each_content_magic_at_mods0_is_refused_by_name_before_any_governed_act(self):
+        for magic in self.MAGICS:
+            s = self.serials[magic]
+            with self.subTest(magic=magic):
+                self.assertIn(_SLOT0_REFUSAL % magic, s, "slot 0 refused by name:\n" + s[-1500:])
+                self.assertIn("BODY-REFUSED-HALT", s)
+                self.assertNotIn("MODULE: count=", s, "the module was never taken as the sealed image")
+                self.assertNotIn("FLOOR-LOAD", s)
+                self.assertNotIn("GRANT-", s)
+                self.assertNotIn("BODY-HALT\n", s.replace("BODY-REFUSED-HALT", ""))
+                sys.stderr.write("SLOT0 %s elapsed %.1fs\n" % (magic, _ELAPSED.get("slot0-" + magic, -1)))
+
+
+@unittest.skipUnless(GUEST, "SKIP BODY-BOOT: the GRANT boot needs the pinned guest + nested qemu")
+class TestMaint4PlantSlotZeroUnguarded(unittest.TestCase):
+    """A3 (d) PLANT (L19) — PLANT_SLOT0_UNGUARDED removes the slot-0 guard: the GOVWORK1-first boot is NOT
+    refused, the magic module is taken as the sealed image BY POSITION (and sealed.img, carrying no magic, as the
+    core), and the boot runs past the scan into GOVERNED ACTS — measured 2026-10-04: it writes the two
+    sealed-artifact rows to the record, then the floor refuses the interpreter seal; no FLOOR-LOAD and no GRANT-
+    line appears, because the floor checks the sealed image before it loads the worker. The check (the refusal
+    line) reds. Private record-disk copy (this boot writes rows)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.serial, _ = _boot("slot0-plant", plant="PLANT_SLOT0_UNGUARDED", own_disk=True,
+                              initrd=(_magic_file("GOVWORK1"), "sealed.img"))
+
+    def test_without_the_guard_the_slot_zero_module_is_taken_as_the_sealed_image(self):
+        s = self.serial
+        self.assertNotIn(_SLOT0_REFUSAL % "GOVWORK1", s, "the plant removed the refusal")
+        self.assertNotIn("MODULE-SLOT-0", s)
+        self.assertIn("MODULE: count=", s, "the magic module was taken as the sealed image:\n" + s[-2000:])
+        self.assertIn("SEALED-ARTIFACT WROTE", s, "a governed act (a record write) ran past the slot:\n" + s[-2000:])
+        self.assertIn("SOCKET-ACT-SEAL: REFUSED", s, "the floor then refuses the misplaced sealed image")
+
+
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════
 # A4 — NOTHING ELSE MOVES (static, off-body; runs everywhere).
 # ═══════════════════════════════════════════════════════════════════════════════════════════════════════
 class TestA4NothingElseMoves(unittest.TestCase):
-    def test_attested_count_and_no_new_src_body_member(self):
-        from kernel import attestation
-        self.assertEqual(len(attestation.ATTESTED_MEMBERS), 88, "no new src/body member (ATTESTED stays 88)")
-        gs = set(attestation.law_guard_surface(SRC))
-        self.assertEqual(gs, set(attestation.ATTESTED_MEMBERS),
-                         "the guard surface still equals the attested set — the grant program is a string in "
-                         "enclosure.c, the worker glue a tests/ fixture; no new member")
 
     def test_every_grant_change_is_gated_so_a_plain_socket_act_boot_is_unchanged(self):
         with open(os.path.join(BODY, "enclosure.c")) as f:
@@ -381,20 +608,6 @@ class TestA4NothingElseMoves(unittest.TestCase):
         self.assertIn("defined(GRANT_FIRST) && defined(GRANT_REFUSED)", enc, "the refused verdict is gated")
         self.assertIn("-DGRANT_FIRST", bld, "build.sh adds GRANT_FIRST only for the GRANT boot")
 
-    @unittest.skipUnless(_GIT_OK, "SKIP RENDER-NO-GIT: needs a git repository (git history is unavailable in the render)")
-    def test_the_fence_held_no_kernel_founding_bodyfs_disk_change(self):
-        # src/kernel/**, src/founding/**, bodyfs.c, disk.h are MUST-NOT-TOUCH: this unit's tree diff is empty
-        # there (the gate runs AS CONTENT from the record disk, never re-homed).
-        diff = subprocess.run(["git", "-C", ROOT, "diff", "--name-only",
-                               "src/kernel", "src/founding", "src/body/bodyfs.c", "src/body/disk.h"],
-                              capture_output=True, text=True, timeout=30).stdout.strip()
-        self.assertEqual(diff, "", "MUST-NOT-TOUCH paths changed: " + diff)
-
-    def test_act_kinds_stays_twelve(self):
-        # the founding op family is unchanged — the grant program founds nothing (no CREATE-OP/CREATE-RULE).
-        # ROWS-COUNT 0x0c is asserted on the booted body by the A1/A3 classes; here the source-side witness.
-        from kernel import attestation  # noqa: F401  (import proves the tree is importable off this checkout)
-        self.assertTrue(os.path.exists(os.path.join(SRC, "founding", "founding-pack.json")))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,1 @@
+c_world=@snake c_actor=@the-snake c_dir_dim=@direction c_reason_dim=@end-reason c_space=[@x,@y] c_link_kind=@part c_avoid_kind=@part c_reach_kind=@apple c_refill_kind=@apple c_chance_dev=@chance c_edge_reason='wall c_cross_reason='bite c_draw_cap='80

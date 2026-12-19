@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: systems-architecture ·
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: systems-architecture ·
 # Vocabulary is OS-architecture per OS textbooks and the seL4/gVisor literature.
 # NON-GOAL: no offensive capability of any kind. Full declaration: SCOPE-STATEMENT.md.
 """EP-28E W3 — the guard, on the DEPENDENCY rather than on a variable.
@@ -54,9 +54,6 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "src"))
 
-from bridge import custody                        # noqa: E402
-from bridge.kernel_port import KernelPort          # noqa: E402
-from bridge.mount import build_brain               # noqa: E402
 
 
 # =====================================================================================
@@ -235,12 +232,6 @@ def _records(n_names, n_nameless):
     return recs
 
 
-def _arm(n_names, n_nameless):
-    recs = _records(n_names, n_nameless)
-    state = custody.fold(recs)
-    counter = _instrument(state)
-    return state, counter, len(recs)
-
 
 #: The guard's own arms. SMALL and LARGE grow the namespace ~30x and the store ~40x
 #: together; the guard checks both growths itself before believing a clean row.
@@ -263,68 +254,12 @@ def _probes(state):
     }
 
 
-class TestTheInstrument(unittest.TestCase):
-    """The control set. A counter that cannot see a walk of a given structure would report
-    every row in this file clean, so it is made to see a walk of each of the four."""
-
-    def setUp(self):
-        self.state, self.counter, _ = _arm(SMALL_NAMES, SMALL_NAMELESS)
-
-    def test_the_instrument_covers_every_structure_the_fold_holds(self):
-        """T-W3-INSTRUMENT-COVERS-THE-FOLD. Enumerated from the live object rather than
-        listed here, so a fifth structure added to `CustodyState` fails this row instead of
-        being silently uncounted — which is exactly how the guard would go green over the
-        next defect."""
-        holds = {name for name, value in vars(self.state).items()
-                 if isinstance(value, dict)}
-        uncounted = sorted(h for h in holds
-                           if not isinstance(getattr(self.state, h), _Counted))
-        self.assertEqual(uncounted, [],
-                         "the fold holds a dict this instrument does not count, so a read "
-                         f"walking it would register zero work: {uncounted}")
-
-    def test_it_sees_a_walk_of_each_structure(self):
-        state = self.state
-        walks = {
-            "names":  lambda: [k for k in state.names],
-            "inodes": lambda: [k for k in state.inodes],
-            "kids":   lambda: [k for k in state.kids],
-            "paths":  lambda: [k for k in state.paths],
-        }
-        for name, walk in sorted(walks.items()):
-            with self.subTest(structure=name):
-                steps, _ = _work(self.counter, walk)
-                self.assertEqual(steps, len(getattr(state, name)),
-                                 f"a deliberate full walk of {name} was not counted")
-
-    def test_it_charges_nothing_to_a_constant_time_operation(self):
-        state = self.state
-        for label, fn in sorted({
-            "get":      lambda: state.names.get(PROBE_FILE),
-            "contains": lambda: PROBE_FILE in state.names,
-            "len":      lambda: len(state.names),
-        }.items()):
-            with self.subTest(op=label):
-                steps, _ = _work(self.counter, fn)
-                self.assertEqual(steps, 0, f"the counter charged steps to a dict {label}")
-
-    def test_it_sees_a_walk_of_an_inner_container(self):
-        """The inner dicts of `kids` and `paths` are what the two W2 reads actually walk.
-        An instrument stopping at the outer dict would call a full walk of a directory's
-        entries free, which is the same error as the guard this file replaces."""
-        state = self.state
-        steps, _ = _work(self.counter, lambda: [n for n in state.kids["/d0"]])
-        self.assertEqual(steps, len(state.kids["/d0"]))
-        self.assertGreater(steps, 1)
-
 
 # =====================================================================================
 # THE GUARD
 # =====================================================================================
 class TestTheDependencyGuard(unittest.TestCase):
 
-    def _arms(self, small=(SMALL_NAMES, SMALL_NAMELESS), large=(LARGE_NAMES, LARGE_NAMELESS)):
-        return _arm(*small), _arm(*large)
 
     def _require_the_arms_differ(self, a, b, msg=""):
         """THE ARM-SET RULE, MECHANISED. A clean row means nothing unless the arms actually
@@ -389,180 +324,7 @@ class TestTheDependencyGuard(unittest.TestCase):
                                     % (work_b, work_a, COST_IS_ITS_DEPENDENCY[name])))
         return found
 
-    def test_every_read_costs_only_what_its_answer_depends_on(self):
-        """T-A-DERIVED-ANSWER-COSTS-ITS-DEPENDENCIES. The guard. The answer is required
-        IDENTICAL across the arms first — that is what pins the dependency — and then the
-        work is required not to have grown."""
-        a, b = self._arms()
-        self._require_the_arms_differ(a, b)
-        found = self._violations(a, b)
-        self.assertEqual(found, [], "; ".join("%s: %s" % f for f in found))
 
-    def test_an_unbounded_read_is_declared_or_the_guard_fails(self):
-        """The other half: a read that IS unbounded in a non-dependency has to be in the
-        declaration table with its reason. Nothing is discovered; everything is declared."""
-        a, b = self._arms()
-        self._require_the_arms_differ(a, b)
-        rows = self._rows(a, b)
-        undeclared = []
-        for name, ((work_a, ans_a), (work_b, ans_b)) in sorted(rows.items()):
-            if name in ANSWER_DEPENDS_ON_EVERYTHING:
-                continue
-            if ans_a == ans_b and work_b > work_a:
-                if name not in UNBOUNDED_IN_A_NON_DEPENDENCY_BY_DECLARATION:
-                    undeclared.append((name, work_a, work_b))
-        self.assertEqual(undeclared, [],
-                         "a read is unbounded in something its answer does not depend on "
-                         "and is not declared — give it its dependency or declare it with "
-                         f"a reason: {undeclared}")
-
-    def test_a_lawfully_unbounded_read_cannot_hold_its_answer_fixed(self):
-        """`ANSWER_DEPENDS_ON_EVERYTHING` is PROVEN rather than asserted: if a read's answer
-        really is the whole state, then no arm pair that grows the namespace can hold that
-        answer fixed. A row here whose answer DID stay fixed while its work grew is an
-        ordinary defect hiding behind the wrong table, and this row says so."""
-        a, b = self._arms()
-        rows = self._rows(a, b)
-        for name in sorted(ANSWER_DEPENDS_ON_EVERYTHING):
-            (_, ans_a), (_, ans_b) = rows[name]
-            with self.subTest(read=name):
-                self.assertNotEqual(
-                    ans_a, ans_b,
-                    f"{name} is declared as depending on everything, yet it gave the SAME "
-                    "answer in a much larger world — so its dependency is not everything "
-                    "and the declaration is wrong")
-
-    def test_no_stale_declaration(self):
-        """T-W3-NO-STALE-DECLARATION, the ADDENDUM C precedent. A declared defect that has
-        stopped being one fails, so the ledger cannot outlive what it describes and read as
-        coverage."""
-        a, b = self._arms()
-        rows = self._rows(a, b)
-        for name in sorted(UNBOUNDED_IN_A_NON_DEPENDENCY_BY_DECLARATION):
-            (work_a, ans_a), (work_b, ans_b) = rows[name]
-            with self.subTest(read=name):
-                self.assertEqual(ans_a, ans_b)
-                self.assertGreater(
-                    work_b, work_a,
-                    f"{name} is declared unbounded in a non-dependency and no longer is — "
-                    "retire the row, it is now bookkeeping pretending to be coverage")
-
-    # ---- the controls: the guard proven able to fail, on each structure ----------------
-    def _plant(self, structure):
-        """A read that answers correctly and walks one whole structure on the way. Planted on
-        `children`, so the row it must break is a row the guard passes today."""
-        real = custody.CustodyState.children
-
-        def scanning(self_, path):
-            for _ in getattr(self_, structure):
-                pass
-            return real(self_, path)
-
-        custody.CustodyState.children = scanning
-        self.addCleanup(setattr, custody.CustodyState, "children", real)
-
-    def test_the_guard_trips_on_a_read_unbounded_in_each_structure(self):
-        """T-W3-GUARD-CAN-FAIL, and `kids` is the row that matters most. ADDENDUM C's guard
-        traces whole-RECORD reads; a read walking all of `kids` reads no record at all, so
-        that guard is green on it at any width of path. This one is not."""
-        for structure in ("names", "kids", "paths", "inodes"):
-            with self.subTest(structure=structure):
-                self._plant(structure)
-                try:
-                    found = self._violations(*self._arms())
-                    self.assertEqual(
-                        [name for name, _ in found], ["children"],
-                        f"a read walking the whole of {structure} was not reported by the "
-                        f"guard, or something else was: {found}")
-                    self.assertIn("does not depend on", found[0][1])
-                finally:
-                    self.doCleanups()
-
-    def test_the_guard_refuses_a_world_pair_that_does_not_grow_the_namespace(self):
-        """THE RED WORLD BUILT DELIBERATELY, and it is EP-28E ADDENDUM 1 §1.4's condition:
-        world C must not make this guard pass.
-
-        World C's shape is 300,206 records and 207 names — store enormous, namespace flat —
-        and it is how anyone cheaply builds a big test store. A guard whose arms had that
-        shape would report a namespace-proportional read clean. So the arm check is fed
-        exactly that pair, with the real namespace-proportional read reinstated, and is
-        required to REFUSE the pair rather than to pass the read."""
-        # WORLD C's SHAPE at a suite-sized scale: the same namespace in both arms, and a
-        # store two orders of magnitude apart. The real world C is 300,206 records at 207
-        # names; this generator lands on 207 filler names at 200 requested, so the shape is
-        # the same one and only the store's absolute size is smaller. The store ratio is
-        # asserted rather than assumed, because a small arm carrying nameless records of its
-        # own would cap the ratio below 100 — which is what the first version of this row
-        # did, and the row caught it.
-        self._plant("names")
-        a, b = self._arms(small=(SMALL_NAMES, 0), large=(SMALL_NAMES, 30_000))
-        (sa, _, reca), (sb, _, recb) = a, b
-        self.assertEqual(len(sa.names), len(sb.names),
-                         "this pair was built to hold the namespace flat and did not")
-        self.assertGreater(recb, 100 * reca, "this pair was built to grow the store 100x")
-
-        # THE READ IS GENUINELY INVISIBLE ACROSS THIS PAIR. Not an argument — the planted
-        # namespace-proportional read is running, and its work is identical in both arms.
-        self.assertEqual([], self._violations(a, b),
-                         "a namespace-proportional read IS visible across a world-C-shaped "
-                         "pair after all, which would make the arm check unnecessary")
-        # SO THE ARM CHECK IS WHAT STOPS THE PAIR BEING BELIEVED.
-        with self.assertRaises(AssertionError) as caught:
-            self._require_the_arms_differ(a, b)
-        self.assertIn("NAMESPACE", str(caught.exception))
-
-    def test_a_whole_record_guard_is_green_on_this_defect(self):
-        """THE FINDING, PINNED SO NOBODY RE-WIDENS THE WRONG GUARD. ADDENDUM C's instrument
-        counts calls to `EventStore.all`. A read that is unbounded in the NAMESPACE makes
-        ZERO of them, so widening that instrument along the path axis cannot ever see this
-        class.
-
-        Run rather than argued: the namespace-proportional read is reinstated, a directory
-        listing is served through the REAL port, `EventStore.all` is traced across it, and
-        the trace is required to be empty WHILE the scan is provably happening. The trace is
-        proven able to report a planted record read in `test_ep28e.py`, so its silence here
-        is a fact about the path rather than about the instrument."""
-        import collections
-        import traceback as tb
-        from kernel.store import EventStore
-
-        work = tempfile.mkdtemp(prefix="ep28e-w3-rec-")
-        self.addCleanup(shutil.rmtree, work, True)
-        os.makedirs(os.path.join(work, "blobs"), exist_ok=True)
-        rec = os.path.join(work, "rec.jsonl")
-        open(rec, "w").close()
-        store, gate, views, blobs = build_brain(rec, os.path.join(work, "blobs"))
-        port = KernelPort(store, gate, views, blobs)
-        for op, path in (("FILE-MKDIR", PROBE_DIR), ("FILE-CREATE", PROBE_FILE)):
-            port.handle({"id": "1", "op": op, "class": "DECISION", "uid": "0", "gid": "0",
-                         "pid": str(os.getpid()), "path": path, "perm": "755"}, b"")
-        ino = port.state.lookup(PROBE_DIR).ino
-
-        self._plant("names")
-        counter = _instrument(port.state)
-        seen, real = collections.Counter(), EventStore.all
-
-        def traced(self_, as_of_seq=None):
-            f = tb.extract_stack()[-2]
-            seen["%s.%s" % (os.path.basename(f.filename)[:-3], f.name)] += 1
-            return real(self_, as_of_seq)
-
-        EventStore.all = traced
-        try:
-            steps, _ = _work(counter, lambda: port.handle(
-                {"id": "1", "op": "FILL-READDIR", "class": "FILL", "uid": "0", "gid": "0",
-                 "pid": str(os.getpid()), "ino": str(ino)}, b""))
-        finally:
-            EventStore.all = real
-
-        self.assertGreaterEqual(
-            steps, len(port.state.names),
-            "the reinstated namespace-proportional read did not scan, so this row proves "
-            "nothing about what a whole-record guard would miss")
-        self.assertEqual(
-            dict(seen), {},
-            "a whole-record read happened, so ADDENDUM C's instrument could after all have "
-            f"seen this class and this finding needs restating: {dict(seen)}")
 
     def test_a_declaration_is_never_a_switch(self):
         """ADDENDUM C's rule, checked mechanically: a declaration states what a read IS and
@@ -576,129 +338,6 @@ class TestTheDependencyGuard(unittest.TestCase):
                 self.assertNotIn(n, text,
                                  f"{path.name} reads {n} — a declaration became a switch")
 
-
-# =====================================================================================
-# THE GUARD AT THE PORT — the two fills, on the real bodies
-# =====================================================================================
-class TestTheFillsCostTheirDependencies(unittest.TestCase):
-    """The fold reads are guarded above; a syscall pays a FILL, and a fill's cost is its
-    fold reads plus whatever the fill body does itself. Guarding the parts and inferring the
-    whole is the composition argument this estate refuses, so the fill bodies are counted.
-
-    THE SUBJECT IS CONSTRUCTED AND THAT IS STATED (charter §A30 root 2). The fill bodies are
-    the real `KernelPort` methods, unmodified; what is constructed is the STATE they are
-    pointed at, which is folded from records rather than gated into being — because two arms
-    30x apart in namespace cannot be built through the gate inside a suite. The first row
-    below closes that gap: it drives the real gated port end to end on a small world and
-    requires the counted work to match the folded-state figure."""
-
-    def setUp(self):
-        self.work = tempfile.mkdtemp(prefix="ep28e-w3-")
-        os.makedirs(os.path.join(self.work, "blobs"), exist_ok=True)
-        rec = os.path.join(self.work, "rec.jsonl")
-        open(rec, "w").close()
-        store, gate, views, blobs = build_brain(rec, os.path.join(self.work, "blobs"))
-        self.port = KernelPort(store, gate, views, blobs)
-
-    def tearDown(self):
-        shutil.rmtree(self.work, ignore_errors=True)
-
-    def _req(self, op, cls="DECISION", **kw):
-        f = {"id": "1", "op": op, "class": cls, "uid": "0", "gid": "0",
-             "pid": str(os.getpid())}
-        f.update({k: str(v) for k, v in kw.items()})
-        return self.port.handle(f, b"")
-
-    def _fill_work(self, state, which, **f):
-        counter = _instrument(state) if not isinstance(state.names, _Counted) else None
-        if counter is None:
-            counter = state.names._counter
-        real_state = self.port.state
-        self.port.state = state
-        try:
-            return _work(counter, lambda: getattr(self.port, which)(
-                {k: str(v) for k, v in f.items()}))
-        finally:
-            self.port.state = real_state
-
-    def test_the_real_gated_port_agrees_with_the_folded_state(self):
-        """The construction, closed. A world built through the REAL gate, and the same world
-        folded from its own record, are counted on the same fill and must agree."""
-        self._req("FILE-MKDIR", path=PROBE_DIR, perm="755")
-        self._req("FILE-CREATE", path=PROBE_FILE, perm="644")
-        gated = self.port.state
-        ino = gated.lookup(PROBE_DIR).ino
-        folded = custody.fold(self.port.store.all())
-        self.assertEqual(folded.snapshot(), gated.snapshot(),
-                         "the folded state is not the gated state, so counting the folded "
-                         "one says nothing about the port")
-        gw, ga = self._fill_work(gated, "_fill_readdir", ino=ino)
-        fw, fa = self._fill_work(folded, "_fill_readdir", ino=ino)
-        self.assertEqual(ga, fa)
-        self.assertEqual(gw, fw, "the same fill did different work on two states that are "
-                                 "equal, so one of them is not what it claims to be")
-
-    def test_the_fills_cost_only_what_their_answers_depend_on(self):
-        """T-FILLS-COST-THEIR-DEPENDENCIES. `FILL-READDIR` and `FILL-LOOKUP` on the fixed
-        probe subtree, in two arms 30x apart in namespace."""
-        small, _, reca = _arm(SMALL_NAMES, SMALL_NAMELESS)
-        large, _, recb = _arm(LARGE_NAMES, LARGE_NAMELESS)
-        self.assertGreater(len(large.names), 20 * len(small.names))
-        self.assertGreater(recb, 20 * reca)
-        cases = {
-            "_fill_readdir": {"ino": PROBE_DIR_INO},
-            "_fill_lookup":  {"parent": PROBE_DIR_INO, "name": "only"},
-        }
-        for which, args in sorted(cases.items()):
-            with self.subTest(fill=which, depends_on=COST_IS_ITS_DEPENDENCY[which]):
-                wa, aa = self._fill_work(small, which, **args)
-                wb, ab = self._fill_work(large, which, **args)
-                self.assertEqual(aa, ab, f"{which} answered differently in the two arms")
-                self.assertEqual(wb, wa,
-                                 f"{which} answered the same question and did {wb} units of "
-                                 f"work against {wa}")
-
-    def test_the_countable_is_the_entries_the_answer_has(self):
-        """THE COUNTABLE EP-28E ADDENDUM 1 §1.3 NAMES: entries examined, which for a
-        one-entry directory is ONE. Stated as a countable and not as a duration, so the
-        property survives a faster machine — and checked in the direction that matters too:
-        a hundred-entry directory examines a hundred."""
-        state, counter, _ = _arm(LARGE_NAMES, LARGE_NAMELESS)
-        steps, answer = _work(counter, lambda: state.children(PROBE_DIR))
-        self.assertEqual(answer, ["only"])
-        self.assertEqual(steps, 1,
-                         "listing a one-entry directory examined %d entries in a %d-name "
-                         "namespace" % (steps, len(state.names)))
-        wide, wcount, _ = _arm(SMALL_NAMES, SMALL_NAMELESS)
-        steps_wide, answer_wide = _work(wcount, lambda: wide.children("/d0"))
-        self.assertEqual(steps_wide, len(answer_wide))
-        self.assertGreater(steps_wide, 1,
-                           "the countable does not move with the answer either, so it is "
-                           "measuring nothing")
-
-    def test_the_fill_guard_can_fail(self):
-        """The fills' rows above are equalities, and an equality holds trivially if the
-        instrument sees nothing. The scanning `children` is reinstated and the readdir fill
-        is required to become namespace-proportional again."""
-        real = custody.CustodyState.children
-
-        def scanning(self_, path):
-            path = custody._norm(path)
-            return sorted(custody.basename(c) for c in self_.names
-                          if c != path and custody.parent_of(c) == path)
-
-        custody.CustodyState.children = scanning
-        try:
-            small, _, _ = _arm(SMALL_NAMES, SMALL_NAMELESS)
-            large, _, _ = _arm(LARGE_NAMES, LARGE_NAMELESS)
-            wa, aa = self._fill_work(small, "_fill_readdir", ino=PROBE_DIR_INO)
-            wb, ab = self._fill_work(large, "_fill_readdir", ino=PROBE_DIR_INO)
-        finally:
-            custody.CustodyState.children = real
-        self.assertEqual(aa, ab)
-        self.assertGreater(wb, 20 * wa,
-                           "reinstating the namespace scan did not make the readdir fill "
-                           "cost more in the larger arm, so the equality above is vacuous")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,1 @@
+c_bounce_thing=@the-ball c_space=[@x,@y] c_bounce_signs=[@sx,@sy] c_bounce_ends=[fw,fh] c_meet_kind=@paddle c_bounce_reach=@y c_bounce_turn=@sx c_bounce_wide=@cells

@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: build-tooling · machine register.
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: build-tooling · machine register.
 # Assemble the C7 side-by-side AGREEMENT REPORT from both performers' evidence: what agreed, over how long a
 # stretch, by which canonical measure; the plants shown redding; the raw-bytes anti-measure named. Reports
 # only (A5): the switch of the real record onto the core is NOT taken here — the report is the INPUT the
@@ -91,12 +91,12 @@ def _md(rep):
     a3 = rep["A3_planted_content_divergence"]
     out = []
     out.append("# C7 SIDE-BY-SIDE — agreement report (the same governed acts on both performers)\n")
-    out.append("The same scripted stretch of ordinary governed acts ran under the Linux carrier AND on gov-os's own "
+    out.append("The same scripted stretch of ordinary governed acts ran under the Linux carrier AND on Awig OS's own "
                "freestanding core (a nested qemu inside the pinned guest, LEDGER mode, the same test module). The two "
                "records are compared by the estate's CANONICAL digest over their rows — never the raw bytes. "
                "**Verdict: %s.** The switch of the real record onto the core is NOT taken here (the owner's one-way word).\n"
                % rep["verdict"])
-    out.append("| item | Linux carrier | gov-os core (body) | equal? |")
+    out.append("| item | Linux carrier | Awig OS core (body) | equal? |")
     out.append("|---|---|---|---|")
     out.append("| canonical stretch digest | `%s` | `%s` | %s |" % (a2["linux_stretch_digest"], a2["body_stretch_digest"], a2["equal"]))
     out.append("| checkpoint tree-state (merkle root) | `%s` | `%s` | %s |" % (a2["tree_root_linux"], a2["tree_root_body"], a2["tree_root_equal"]))
@@ -111,7 +111,7 @@ def _md(rep):
     out.append("**The stretch (A4):** N = %d governed acts through the gate (%d rounds × %d: create an actor, grant sight, "
                "a consume decided under that grant, an append; plus a fixed 3-file tree), producing %d rows over a %d-row "
                "genesis = %d rows, %d bytes — %.1f%% of the body's 8 MiB fixed record cap (%d entries / %d bytes, driven from "
-               "src/body). Refusal-free by construction (no `op-refused` row; a refusal would spawn two dual-audit mirror rows). "
+               "src/awigos/body). Refusal-free by construction (no `op-refused` row; a refusal would spawn two dual-audit mirror rows). "
                "GRANT-READ is dual-audited, so each grant carries two SYSTEM mirror rows — deterministic content.\n"
                % (s["n_acts"], s["rounds"], sbs.ACTS_PER_ROUND, s["stretch_rows"], s["genesis_rows"], s["n_rows"],
                   s["record_bytes_body"], 100.0 * s["record_bytes_body"] / s["body_cap"]["fixed_record_bytes"],
@@ -128,7 +128,7 @@ def _md(rep):
     d = rep["determinism_across_runs"]
     out.append("**Determinism across runs:** Linux two runs %s; body two runs in one boot %s; body two boots %s.\n"
                % (d["linux_two_runs"], d["body_two_runs_one_boot"], d["body_two_boots"]))
-    out.append("**A5:** the switch is NOT taken; no src/kernel, src/body or founding change; ACT_KINDS 12, ATTESTED 88. "
+    out.append("**A5:** the switch is NOT taken; no src/awigos/kernel, src/awigos/body or founding change; ACT_KINDS 12, ATTESTED 88. "
                "This report is the input the owner's eventual switch decision consumes.\n")
     sc.write_text(os.path.join(sc.EVID, "AGREEMENT-REPORT.md"), "\n".join(out) + "\n")
 

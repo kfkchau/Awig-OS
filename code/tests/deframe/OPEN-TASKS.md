@@ -1,6 +1,6 @@
-<!-- gov-os provenance · systems-architecture documentation · the open-items list for the documentation-register work. -->
+<!-- Awig OS provenance · systems-architecture documentation · the open-items list for the documentation-register work. -->
 <!-- doc: class=CANON status=LIVE supersedes=- superseded-by=- verified=2026-07-25 -->
-# GOV-OS — De-framing: what is not finished
+# AWIG OS — De-framing: what is not finished
 
 The state at 2026-07-25, after the four-layer scan and the `_v3` de-frame pass. What is done,
 and what is still open. Ordered by what blocks the most.

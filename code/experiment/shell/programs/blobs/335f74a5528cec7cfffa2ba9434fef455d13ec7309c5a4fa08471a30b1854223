@@ -1,0 +1,1 @@
+c_make_kind=@booking c_make_holder=@the-day c_make_geom='EM c_make_fields=[@name,@start,@stop] c_make_values=[b_name,start,stop]

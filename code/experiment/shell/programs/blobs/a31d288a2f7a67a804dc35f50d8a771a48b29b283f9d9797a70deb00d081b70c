@@ -1,0 +1,1 @@
+c_make_kind=@person c_make_holder=@village c_make_geom='EM c_make_fields=[@who,@x,@y,@room,@mark,@wander] c_make_values=[i_pn,i_px,i_py,i_pr,i_pl,i_pw]

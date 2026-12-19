@@ -1,0 +1,26 @@
+# MEANINGS of the task list: each is built from atoms of tools/constitution/words.py in ONE hop (built_from names atoms W.. and C.. only, never another meaning).
+# columns, with a tab between: term, built_from (atom ids, space between), reading (the function of tasks/readings.py), in_the_program
+[MEANINGS]
+NUMBER	W07	number	the whole number a mark (digits, with a minus mark before them or none) stands for at the measure 1, read by the unit; a mark that names no dot is refused
+PERIOD	W06	period	the segment of days from a first day to a last day that run forward; the atom refuses a period that runs backward; one day is lawful
+BEFORE	W01 W08	before	a day is before another when the atom's op difference of the two, then its op direction, gives a first member the same as 1 (W01)
+IN-PERIOD	W01 W08	in_period	a day is in a period when it is not before the first day and the last day is not before it
+ABOVE-ZERO	W01 W08	above_zero	a number is above zero when the atom's op direction gives its first member the same as 1 (it gives none at zero and the other way below)
+SAME	W01	same	two things are the same when their distinction is 0
+SAME-WORD	W01	same_word	which line a typed word names: the row of the table whose word has distinction 0 from the typed one
+KIND-IS	W01	is_kind	a thing is of a kind when its kind is the same as that kind
+HOLDING	W01	holding	the things that hold a cell on a field: the line reports of refusals and the tasks that were done
+TALLY	W08	tally	the count of a list of things that are each named once
+NEXT-NUMBER	W08	next_number	the number and one step: the number of the next typed line
+
+# The words a person types: word, term (a meaning above, or a command), what (the handler)
+[WORDS]
+task	PERIOD	task
+done	BEFORE	done
+day	BEFORE	day
+open	IN-PERIOD	open
+late	BEFORE	late
+ahead	BEFORE	ahead
+list	-	list
+end	-	end
+q	-	q

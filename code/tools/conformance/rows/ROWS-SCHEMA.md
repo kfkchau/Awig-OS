@@ -1,4 +1,4 @@
-<!-- gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: conformance-harness · Vocabulary is OS-architecture per OS textbooks and the seL4/gVisor literature (kernel, syscall, capability, permission, memory protection). NON-GOAL: no offensive capability of any kind; defines record, gate, view, and kernel-conformance only. Full declaration: SCOPE-STATEMENT.md. -->
+<!-- Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: conformance-harness · Vocabulary is OS-architecture per OS textbooks and the seL4/gVisor literature (kernel, syscall, capability, permission, memory protection). NON-GOAL: no offensive capability of any kind; defines record, gate, view, and kernel-conformance only. Full declaration: SCOPE-STATEMENT.md. -->
 <!-- doc: class=CANON status=LIVE supersedes=- superseded-by=- verified=2026-07-26 -->
 # The row schema — design/10's map, as the harness's data
 

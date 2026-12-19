@@ -1,0 +1,1 @@
+c_look_from=@you c_space=[@x,@y,@room] c_look_wall=@solid c_look_door=@door c_ahead=c_ahead c_leftward=c_leftward c_rightward=c_rightward

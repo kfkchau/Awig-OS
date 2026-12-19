@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: systems-architecture ·
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: systems-architecture ·
 # Vocabulary is OS-architecture (a board append-gate that decides a cited line's void
 # state from the fold's structured field, not from a substring of its clause prose).
 # NON-GOAL: no offensive capability. Full declaration: SCOPE-STATEMENT.md.

@@ -1,0 +1,1 @@
+c_cursor=c_from c_dir_ent=found c_cursor_do='move c_cursor_ends=- c_cursor_noun='month c_cursor_on=@monthday c_cursor_item='day c_cursor_want=- c_space=c_space head=head

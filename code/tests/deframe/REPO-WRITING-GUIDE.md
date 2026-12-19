@@ -1,6 +1,6 @@
-<!-- gov-os provenance · systems-architecture documentation · the writing standard for every session that writes in this repo. -->
+<!-- Awig OS provenance · systems-architecture documentation · the writing standard for every session that writes in this repo. -->
 <!-- doc: class=CANON status=LIVE supersedes=- superseded-by=- verified=2026-07-25 -->
-# GOV-OS — How to write in this repo
+# AWIG OS — How to write in this repo
 
 For every session — builder or reviewer, human-directed or automated — that writes anything
 here: a log entry, a review note, a design doc, an execution plan, an open-item list, or a

@@ -1,0 +1,12 @@
+# tools/test/gate-always.txt  -  the modules a selection may NEVER skip (C9-MAINT-56; the keep list, archi :7631, :7644, :7647, :7682).
+# Awig OS provenance: FRAME systems-architecture; a data file read AT USE by tools/test/gate.py (--always-list names another), not code. NON-GOAL: none.
+#
+# ONE LINE PER MODULE:   module<TAB>reason        `#` lines and blank lines are ignored; every other line must parse, or the gate refuses naming this file and the line.
+# A SKIP of any module named here is refused before any lock is taken. The list FAILS CLOSED: an unreadable, empty or malformed file refuses every selection.
+# A test (tests/test_c9_maint56_the_gate_prints_its_selection.py) pins these five names to the keep list
+# (planning/method/GUEST-GATE-KEEP-LIST-AND-CANDIDATES-2026-10-18.md section 2). To change the list the architect rules and the line changes.
+test_c9_p3m1_the_box_presents_the_controller_and_the_disk	the box chain's working tip: its guest class compares the 0x1B row and the PCI summary line (C9-MAINT-53; archi :7647, :7682)
+test_c9_p8b_linux_entry	the image-and-entry chain's tip: it walks that chain whole and carries no box screen (archi :7644)
+test_c9_p3k_the_box_presents_the_controller	a guest-only-red catcher: a host sweep cannot see its red (C9-P3m4c round 2; keep list section 2)
+test_c9_p3m4b_the_box_takes_a_message_with_no_wired_line	a guest-only-red catcher: the comparator (C9-P3m4c round 2; keep list section 2)
+test_c9_maint8_the_first_module_slot_refuses_on_every_image	a guest-only-red catcher (C9-P3g0d; keep list section 2)

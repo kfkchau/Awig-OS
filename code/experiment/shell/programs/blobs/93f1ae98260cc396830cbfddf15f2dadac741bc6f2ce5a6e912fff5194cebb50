@@ -1,0 +1,1 @@
+a balance is the sum of the lines of an account in the order of the entries, computed at every read and never stored; the trial puts each balance in its column and the two totals are equal while every entry adds to zero

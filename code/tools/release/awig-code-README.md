@@ -5,7 +5,7 @@ This folder is the working code of AWIG OS, produced from the private source at 
 ## What is here
 
     src/                the operating-system code
-    src/founding/       founding-pack.json, the rulebook every world starts from
+    src/awigos/founding/       founding-pack.json, the rulebook every world starts from
     seed_demo.py        one rule, one action allowed, one refused, one rebuild from the record
     check.py            eight checks of the machinery, each in a fresh temporary world
     RENDER-STAMP.json   the source commit, the generator's fingerprint, and a fingerprint of every file
@@ -25,7 +25,7 @@ Needs Linux and Python 3. Nothing to install. On Windows, run it under WSL. The 
     AWIGOS_COMMIT_WIDTH        how many records are written to disk in one batch (1 = no batching)
     AWIGOS_COMMIT_WINDOW_MS    how long to wait for a batch to fill
 
-The code also accepts the older `GOVOS_` names for the same settings. New writing uses `AWIGOS_`.
+The code also accepts the older `AWIGOS_` names for the same settings. New writing uses `AWIGOS_`.
 
 ## What this code does, and what it does not
 
@@ -36,9 +36,27 @@ The code also accepts the older `GOVOS_` names for the same settings. New writin
 
 ## Kernel
 
-**The build method and the active kernel route.** gov-os is built record-first. The kernel's definition lives as rows in the record; the running code is derived from those rows at build, and at every waking the built code is checked against the rows by hash — if they disagree, the first act is refused. Two kernels can carry one definition. The active route today is the Python kernel under a Linux carrier, which runs the full estate; beside it stands the freestanding C body, which boots with no Linux beneath it and closed campaign 7: the same acts run under both performers, the numbers read side by side. Nothing above the seam knows which performer is beneath it.
+The kernel is in this folder: src/awigos/body, public since release 4. It is a
+freestanding core, hand-written C, no Linux beneath it, and a stranger has
+already built it from these files and booted it in a virtual machine on an
+ordinary laptop: five boots, every one ending at the kernel's own halt. The
+stranger's boots ran with no disk and no network attached, and show the memory,
+clock, enclosure and serving checks, 34 of 34 passing; the wake proof with two
+witnesses needs the record disk and runs on the build machine. The same acts
+this folder's Python performs under Linux were performed on this core and the
+numbers read side by side: roughly four times slower per second of rows,
+roughly thirty-four times slower per decision, each published with the machine
+it ran on. One figure is equal on both: the 347-byte proof by which anyone
+verifies a single act without holding the record. Its record as built holds
+2048 entries in 8 MiB. It is the record's own body, narrow by design, never a
+desktop. The record that matters still runs on the Python layer under Linux;
+the two run side by side and the move is not taken.
 
-**Why a kernel of our own, and not seL4 or Linux.** Because the claim is about the record, not the scheduler. seL4 proves isolation; Linux provides everything; neither makes the record the only truth. gov-os needs a core whose only writable surface is the record's declared acts — append, write-once, one writer — and where every device effect and every device discovery is a row. Carving that out of Linux means carrying millions of lines that can act without becoming rows; proving it on seL4 means the record law living as a guest on someone else's object model. A small core of our own, read whole and signed, keeps the trusted base enumerable — source files a person can read in a sitting. Linux still serves, where it serves best: as an enclosed driver worker, its crossings declared, refused in its own language, and recorded.
+What comes next for it: one file written to a USB stick that boots a machine,
+probes it, and touches no disk. That is designed, not yet built. Until it
+ships, boot the kernel the way the stranger did: build from this folder and
+boot it in a virtual machine; the two commands are in STATUS.md at the top of
+this repository.
 
 ## How this folder was made
 
@@ -46,7 +64,7 @@ A program in the source repository reads the source at one commit and writes thi
 
 The program that writes this folder, `tools/release/render.py`, is itself shipped here at the same commit, as source you can read; the list of which tests run in this folder and which are skipped is not taken from that shipped copy but written fresh by the release tool whose fingerprint `RENDER-STAMP.json` records, so `run_public_suite.py` is the list a reader runs.
 
-A few names keep the internal codename on purpose, because they are addresses and constants that other software depends on, and renaming them would silently break it. The check counts each one to prove none moved: `govos_fill_super` and `govos_call_lock` (entry points of the guest kernel module), the departure marker `b"\x00gov-os:content-departed-by-handover\x00"` (the bytes a handover leaves in place of removed content), the setting names `GOVOS_COMMIT_WIDTH`, `GOVOS_COMMIT_WINDOW_MS` and `GOVOS_MSG_MAX`, and the guest paths `govosfs` and `/dev/govos-ctl`.
+A few names keep the internal codename on purpose, because they are addresses and constants that other software depends on, and renaming them would silently break it. The check counts each one to prove none moved: `govos_fill_super` and `govos_call_lock` (entry points of the guest kernel module), the departure marker `b"\x00gov-os:content-departed-by-handover\x00"` (the bytes a handover leaves in place of removed content), the setting names `AWIGOS_COMMIT_WIDTH`, `AWIGOS_COMMIT_WINDOW_MS` and `AWIGOS_MSG_MAX`, and the guest paths `govosfs` and `/dev/govos-ctl`.
 
 Every fingerprint in `RENDER-STAMP.json` is taken over the file's bytes with Unix line endings. The repository pins those line endings on download, so the fingerprints match on every platform.
 

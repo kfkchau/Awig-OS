@@ -1,0 +1,1 @@
+c_make_kind=@meter c_make_holder=@counter c_make_geom='EM c_make_fields=[@name,@limit,@unit] c_make_values=[c_name,c_val,u_word]

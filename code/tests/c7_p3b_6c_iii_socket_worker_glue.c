@@ -1,4 +1,4 @@
-/* gov-os C7 P3b-6c slice (iii) — the SOCKET-ACT worker's glue (design/54 §5 L18/L19/I3; §7 P3b-6c slice iii).
+/* Awig OS C7 P3b-6c slice (iii) — the SOCKET-ACT worker's glue (design/54 §5 L18/L19/I3; §7 P3b-6c slice iii).
  *
  * CONFIGURATION ONLY. Compiled with the UNMODIFIED lwIP 2.2.0 core (the same byte-for-byte source the 6b
  * worker links, I3) into a static NO_SYS worker. UNLIKE the 6b worker (which SELF-DRIVES lwiperf's own

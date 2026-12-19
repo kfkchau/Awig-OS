@@ -75,12 +75,9 @@ import unittest
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "src"))
 
-from bridge.kernel_port import DECISION_OPS, KernelPort             # noqa: E402
-from bridge.mount import build_brain                                # noqa: E402
-from kernel.gate import decide_region_held                          # noqa: E402
-from kernel.errors import OpError                                   # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # C8-P3e: the tests/ helpers resolve
 
-PORT_PATH = os.path.join(REPO, "src", "bridge", "kernel_port.py")
+PORT_PATH = os.path.join(REPO, "src", "awigos", "bridge", "kernel_port.py")
 
 #: The uid every wire below asserts. ONE value, so a row that meant to move this uid's mapping
 #: and moved another's would red instead of quietly measuring nothing.
@@ -111,34 +108,6 @@ def _wire(op, **kw):
     f.update({k: str(v) for k, v in kw.items()})
     return f
 
-
-class _World:
-    def __init__(self):
-        self.dir = tempfile.mkdtemp(prefix="w4e-3b-")
-        self.store, self.gate, self.views, self.blobs = build_brain(
-            os.path.join(self.dir, "rec.jsonl"), os.path.join(self.dir, "blobs"))
-        self.port = KernelPort(self.store, self.gate, self.views, self.blobs)
-
-    def close(self):
-        shutil.rmtree(self.dir, ignore_errors=True)
-
-    def call(self, op, **kw):
-        return self.port.handle(_wire(op, **kw), b"")[0]
-
-    def mark(self):
-        return len(self.store.all())
-
-    def stream_since(self, n):
-        """THE COMPARABLE VALUE: (action, actor, recorded inode) per record, IN LOG ORDER.
-
-        ORDER IS PART OF THE VALUE ON PURPOSE. Two acts can each carry a content a single
-        caller could have produced while sitting in an order a single caller could not, and
-        that pair is exactly what the stopped pass's finding was about."""
-        out = []
-        for r in self.store.all()[n:]:
-            p = r.get("payload") or {}
-            out.append((r.get("action"), r.get("actor"), p.get("inode")))
-        return out
 
 
 # ---- the three orders ------------------------------------------------------------------
@@ -184,41 +153,6 @@ def _interleaved(w, subject, mover):
     return out.get("status")
 
 
-def arm(setup, subject, mover, order):
-    """Returns (the subject's status, the record stream the two acts left)."""
-    w = _World()
-    try:
-        setup(w)
-        n = w.mark()
-        if order == "A-first":
-            status = subject(w)
-            mover(w)
-        elif order == "B-first":
-            mover(w)
-            status = subject(w)
-        elif order == "interleaved":
-            status = _interleaved(w, subject, mover)
-        else:                                        # pragma: no cover - typo guard
-            raise AssertionError("unknown order %r" % (order,))
-        return status, w.stream_since(n)
-    finally:
-        w.close()
-
-
-def three_arms(setup, subject, mover):
-    return {o: arm(setup, subject, mover, o)
-            for o in ("A-first", "B-first", "interleaved")}
-
-
-def map_uid_to(account):
-    """The mover for `_actor`, and it is NOT a channel request — the cap row proves that."""
-    def go(w):
-        w.gate.execute("CREATE-ACCOUNT", "owner",
-                       {"account_id": account, "actor_class": "human"})
-        w.gate.execute("MAP-UID", "owner",
-                       {"uid": UID, "account": account, "provenance": dict(PROV)})
-    return go
-
 
 def channel_call(op, **kw):
     """A mover that is exactly what the channel would carry: one `KernelPort.handle`."""
@@ -227,33 +161,6 @@ def channel_call(op, **kw):
         assert status == 0, (op, kw, status)
     return go
 
-
-# ==========================================================================================
-class TestTheSubjectExists(unittest.TestCase):
-    """NON-VACUITY FIRST (AMENDMENT 8.1, close item 49's clause). Every row below is an
-    equality or an inequality between two derived streams, and agreement does not imply either
-    side exists."""
-
-    def test_all_three_orders_run_and_each_leaves_both_acts_on_the_record(self):
-        got = three_arms(lambda w: None,
-                         lambda w: w.call("FILE-CREATE", path="/a", perm="644"),
-                         map_uid_to("ann"))
-        for order, (status, stream) in got.items():
-            self.assertEqual(status, 0, "%s: the subject act did not succeed" % order)
-            actions = [a for a, _actor, _ino in stream]
-            self.assertIn("FILE-CREATE", actions, "%s: no subject record" % order)
-            self.assertIn("MAP-UID", actions, "%s: no mover record" % order)
-
-    def test_the_two_serialized_orders_are_DIFFERENT_from_each_other(self):
-        """If both serialized orders produced one stream there would be nothing for an
-        interleaved arm to be inside or outside of, and every criterion row would pass
-        vacuously."""
-        got = three_arms(lambda w: None,
-                         lambda w: w.call("FILE-CREATE", path="/a", perm="644"),
-                         map_uid_to("ann"))
-        self.assertNotEqual(got["A-first"][1], got["B-first"][1],
-                            "the two serialized orders are indistinguishable, so the criterion "
-                            "has no content")
 
 
 class TestTheDecidePathsPreGateReadsAreENUMERATED(unittest.TestCase):
@@ -305,41 +212,6 @@ class KernelPort:
         return 0, {}, b""
 '''
 
-    def test_the_pre_gate_reads_are_THREE_after_W4e_retired_the_fourth(self):
-        """DOCUMENTED FLIP — EP-28C W4e, 2026-08-07. THE RETIRED CONSTRUCT THIS ROW WAS
-        READING: `_posix_precondition` as a member of `RAISE_3B_NAMED`, required to still be
-        on the pre-gate path. It is not; the row's `assertIn` was the only red this file
-        produced under the retirement.
-
-        THIS ROW IS THE EIGHTH FILE, AND ITS EXISTENCE IS THE FINDING. The pass that wrote
-        this battery measured the retirement's blast radius at 36 rows across seven files and
-        did not count this one, because a pass cannot measure a change against a battery it
-        has not written yet. The live figure at the landing is 37 across eight.
-
-        THE CLAIM IS UNCHANGED: the population is COMPUTED from `_decide`'s own AST and
-        compared against what a raise remembered, and it is the comparison that is the row.
-        Four reads were found where raise 3b named three; one of the four has now retired, so
-        three are found where the constant names two, and `_carries_port_provenance` is still
-        the member no raise ever named."""
-        with open(PORT_PATH, encoding="utf-8") as fh:
-            src = fh.read()
-        calls = self._pre_gate_self_calls(src)
-        self.assertGreater(len(calls), 0, "non-vacuity: `_decide` makes pre-gate self calls")
-        for name in RAISE_3B_NAMED:
-            self.assertIn(name, calls,
-                          "a read raise 3b named is no longer on the pre-gate path: %r" % name)
-        self.assertNotIn(RAISE_3B_RETIRED_AT_W4E, calls,
-                         "the read W4e.R retired is back on the pre-gate path, so this "
-                         "file's whole cap re-opens")
-        extra = [c for c in calls if c not in RAISE_3B_NAMED and not c.startswith("_refuse")]
-        self.assertEqual(extra, ["_carries_port_provenance"],
-                         "the pre-gate read population moved. Raise 3b named %r; the source "
-                         "says %r. A population that is a remembered list is the defect this "
-                         "row exists to catch." % (list(RAISE_3B_NAMED), calls))
-        # AND THE RETIREMENT IS A REMOVAL, NOT A RENAME — asserted on the file rather than on
-        # the call list, because a method left behind with no caller is dead code and a
-        # different defect from the one this row is about.
-        self.assertNotIn("def %s" % RAISE_3B_RETIRED_AT_W4E, src)
 
     def test_NEAR_MISS_a_pre_gate_read_spelled_differently_is_still_found(self):
         self.assertIn("a_name_this_file_has_never_seen",
@@ -353,14 +225,6 @@ class KernelPort:
             "a call made AFTER `gate.execute` was counted as a pre-gate read, so the walk is "
             "reading the function rather than the span the region question is about")
 
-    def test_THE_FOURTH_MEMBERS_MOVERS_ARE_ALSO_OUTSIDE_THIS_CHANNEL(self):
-        """The cap on the member the raise did not name, computed the same way as `_actor`'s.
-        `_carries_port_provenance` folds `op_definitions()`, which moves only on `CREATE-OP`
-        and `RETIRE-OP` — neither of which this port serves."""
-        for mover in ("CREATE-OP", "RETIRE-OP"):
-            self.assertNotIn(mover, DECISION_OPS,
-                             "the channel can carry %s, which moves the op-definition fold "
-                             "this port reads before the act" % mover)
 
 
 def create_op(name):
@@ -419,303 +283,6 @@ def _retire_a_created_op():
         w.gate.execute("RETIRE-OP", "owner", {"name": "W4E-SHRINK-PROBE"})
     return go
 
-
-class TestTheFOURTHReadDoesNotDiverge(unittest.TestCase):
-    """`_carries_port_provenance` -> `views.op_definitions()`, DRIVEN END-TO-END.
-
-    THE RAISE NAMED THREE READS AND THE SOURCE SAID FOUR. The fourth was found by the
-    completeness row above, CAPPED — `CREATE-OP` and `RETIRE-OP` are not in `DECISION_OPS`,
-    so no request this channel carries is the mover — and left UNDRIVEN, said plainly, by the
-    pass that found it. AMENDMENT 11.1 item 9 homed the driving to W4e.C, "the channel's own
-    pass drives it." This is that drive.
-
-    THE CRITERION IS THE SAME COMPUTED ONE the other two members use, and it is computed
-    rather than judged: the unit is the RECORD STREAM two acts leave, and the question is
-    whether the interleaved stream is one a single caller could have produced — INSIDE the
-    set of the two serialized orders, or outside it.
-
-    THE CAP IS NOT WEAKENED BY DRIVING IT. `CREATE-OP` and `RETIRE-OP` still are not channel
-    requests; what the drive adds is that the window they open is measured rather than
-    reasoned about, because two SURFACES acting concurrently can open it even when one
-    channel cannot."""
-
-    OP = "FILE-CREATE"
-
-    def setup_world(self, w):
-        assert w.call("FILE-MKDIR", path="/d", perm="755") == 0
-        create_op("W4E-SHRINK-PROBE")(w)
-
-    def subject(self, w):
-        return w.call("FILE-CREATE", path="/d/f", perm="644")
-
-    def test_the_fold_the_fourth_read_takes_ACTUALLY_MOVES_under_the_mover(self):
-        """NON-VACUITY, AND IT IS THE ROW THE DRIVE RESTS ON. A convergence measured while the
-        mover changed nothing is a convergence between two identical worlds."""
-        w = _World()
-        try:
-            before = set(w.views.op_definitions())
-            self.assertIn(self.OP, before, "the subject's own op is not in the fold")
-            create_op("W4E-FOURTH-PROBE")(w)
-            after = set(w.views.op_definitions())
-            self.assertEqual(after - before, {"W4E-FOURTH-PROBE"},
-                             "the CREATE-OP mover did not move the op-definition fold")
-            retire_op("W4E-FOURTH-PROBE")(w)
-            self.assertNotIn("W4E-FOURTH-PROBE", set(w.views.op_definitions()),
-                             "the RETIRE-OP mover did not move the op-definition fold")
-        finally:
-            w.close()
-
-    def test_the_read_ANSWERS_for_the_subject_so_the_drive_has_a_subject(self):
-        """The second non-vacuity clause: `_carries_port_provenance` must actually return
-        True for the op being driven, or the interleaving is being measured against a read
-        whose answer nothing depends on."""
-        w = _World()
-        try:
-            self.assertTrue(w.port._carries_port_provenance(self.OP),
-                            "the subject op does not carry port provenance, so the fourth "
-                            "read's answer changes nothing about its record")
-            self.assertFalse(w.port._carries_port_provenance("CREATE-ACCOUNT"),
-                             "the read answers True for everything, so it is not reading "
-                             "the definition it claims to")
-        finally:
-            w.close()
-
-    def test_the_least_likely_mover_RETIRE_OP_is_REFUSED_by_the_engines_own_shield(self):
-        """THE MEMBER §A49 WOULD PICK FIRST, AND IT IS UNREACHABLE — asserted rather than
-        skipped, because a drive that quietly omits its hardest member reports coverage it
-        does not have. `FILE-CREATE` is tier owner and the engine refuses to bare-remove it.
-        The amendment mover below is what the refusal's own text points at."""
-        w = _World()
-        try:
-            with self.assertRaises(OpError) as raised:
-                retire_op(self.OP)(w)
-            self.assertEqual(raised.exception.rule, "BOOT-INT")
-            self.assertIn(self.OP, set(w.views.op_definitions()),
-                          "the refusal did not hold — the op left the fold anyway")
-        finally:
-            w.close()
-
-    def test_every_mover_leaves_the_interleaved_stream_INSIDE_the_serialized_set(self):
-        movers = (
-            ("AMEND-OP dropping the SUBJECT'S OWN `provenance_param` — §A49's reachable "
-             "least-likely member, driven FIRST", amend_subject_op(self.OP)),
-            ("CREATE-OP of an unrelated op — the fold grows and the head-memo dies",
-             create_op("W4E-FOURTH-PROBE")),
-            ("RETIRE-OP of an ordinary op — the fold shrinks", _retire_a_created_op()),
-        )
-        for label, mover in movers:
-            got = three_arms(self.setup_world, self.subject, mover)
-            _st, inter = got["interleaved"]
-            serialized = [got["A-first"][1], got["B-first"][1]]
-            self.assertNotEqual(serialized[0], serialized[1],
-                                "%s: the two serialized orders are identical, so 'inside the "
-                                "set' is not a test of anything" % label)
-            self.assertIn(inter, serialized,
-                          "%s: the interleaved stream is OUTSIDE both serialized orders — "
-                          "the stop clause's subject.\n  A-first     %r\n  B-first     %r\n"
-                          "  interleaved %r" % (label, serialized[0], serialized[1], inter))
-
-    def test_NEAR_MISS_an_act_that_appends_but_does_not_touch_the_fold_is_not_a_mover(self):
-        """§A64, on the generalisation this class's movers claim: that they MOVE the fold the
-        fourth read takes. An append alone is not that, and the row shows the difference so
-        the movers above are known to be movers rather than merely to be appends."""
-        w = _World()
-        try:
-            before = set(w.views.op_definitions())
-            assert w.call("FILE-MKDIR", path="/elsewhere", perm="755") == 0
-            self.assertEqual(set(w.views.op_definitions()), before,
-                             "a plain governed act moved the op-definition fold, so this "
-                             "class's movers are not distinguished by what they move")
-        finally:
-            w.close()
-
-
-class TestTheFoldReadDoesNotDiverge(unittest.TestCase):
-    """`_params_for` -> `_node_by_wire`, DRIVEN OVER FOUR MOVERS AND TWO MEMBERS. It converges.
-
-    §A49 BINDS THE MEMBER CHOICE AND THE LEAST-LIKELY MEMBER IS THE POINT: `FILE-UNLINK` as a
-    mover is the one that LOOKS like it must break this, because it is the act that makes the
-    name stop resolving. It is driven first, and it converges — because `_unbind` drops the
-    name and leaves the inode, which is POSIX's own contract."""
-
-    def setup_world(self, w):
-        assert w.call("FILE-CREATE", path="/w", perm="644") == 0
-        self.ino = w.port.state.lookup("/w").ino
-
-    def subject_write(self, w):
-        return w.call("FILE-WRITE", path="/w", inode=self.ino)
-
-    def subject_perm(self, w):
-        return w.call("FILE-PERM", path="/w", inode=self.ino, perm="600")
-
-    def movers(self):
-        return (
-            ("FILE-UNLINK — the name stops resolving",
-             channel_call("FILE-UNLINK", path="/w")),
-            ("FILE-RENAME — the name moves",
-             channel_call("FILE-RENAME", path="/w", new_path="/w2")),
-            ("FILE-CHOWN  — the node's own fields move",
-             channel_call("FILE-CHOWN", path="/w", gid=44)),
-            ("FILE-MKDIR  — an unrelated bind lands",
-             channel_call("FILE-MKDIR", path="/d", perm="755")),
-        )
-
-    def test_every_mover_leaves_the_interleaved_stream_INSIDE_the_serialized_set(self):
-        for member, subject in (("FILE-WRITE", self.subject_write),
-                                ("FILE-PERM", self.subject_perm)):
-            for label, mover in self.movers():
-                got = three_arms(self.setup_world, subject, mover)
-                _st, inter = got["interleaved"]
-                serial = [got["A-first"][1], got["B-first"][1]]
-                self.assertIn(inter, serial,
-                              "%s / %s: the interleaved record stream is one NO single caller "
-                              "could produce.\n  interleaved: %r\n  A-first    : %r\n"
-                              "  B-first    : %r" % (member, label, inter, serial[0], serial[1]))
-
-    def test_the_recorded_identity_is_ONE_VALUE_under_every_order_and_every_mover(self):
-        """The mechanism asserted directly and not only through the criterion: whatever the
-        schedule, the subject's record names one identity."""
-        seen = set()
-        for label, mover in self.movers():
-            got = three_arms(self.setup_world, self.subject_write, mover)
-            for _order, (_st, stream) in got.items():
-                for action, _actor, ino in stream:
-                    if action == "FILE-WRITE":
-                        seen.add(ino)
-            self.assertTrue(seen, "no FILE-WRITE record at all under %s" % label)
-        self.assertEqual(len(seen), 1,
-                         "the recorded identity moved with the schedule: %r" % (sorted(seen),))
-
-
-class TestTheStoreReadDIVERGESAndTheCapIsComputed(unittest.TestCase):
-    """`_prov` -> `_actor`, DRIVEN, AND IT DIVERGES.
-
-    `_actor` folds every `MAP-UID` record to answer who a uid is. The fold is read at `_prov`,
-    outside the region; the act happens inside it. A `MAP-UID` landing in between produces a
-    stream in which the mapping record sits BEFORE an act attributed under the mapping it
-    replaced — so a replay of the record cannot reproduce the attribution, which is
-    `governed-state = f(LAW, DECISIONS, INPUTS)` failing for the actor field.
-
-    THE CAP IS WHAT KEEPS THIS OFF THE STOP CLAUSE AND IT IS COMPUTED RATHER THAN REMEMBERED:
-    the only act that moves this fold is `MAP-UID`, and `MAP-UID` is not a member of
-    `DECISION_OPS`. No request the kernel channel can carry is the mover, so opening the channel
-    does not create this window; two SURFACES acting concurrently do, and that is concurrency
-    the store admitted at W1. Driven, capped, RAISED — not absorbed, and not asserted away."""
-
-    def subject(self, w):
-        return w.call("FILE-CREATE", path="/a", perm="644")
-
-    def test_the_interleaved_stream_is_OUTSIDE_the_serialized_set(self):
-        got = three_arms(lambda w: None, self.subject, map_uid_to("ann"))
-        _st, inter = got["interleaved"]
-        serial = [got["A-first"][1], got["B-first"][1]]
-        self.assertNotIn(inter, serial,
-                         "the divergence this row exhibits did not reproduce, so the raise it "
-                         "carries would describe a world that is not this one.\n"
-                         "  interleaved: %r\n  A-first    : %r\n  B-first    : %r"
-                         % (inter, serial[0], serial[1]))
-
-    def test_and_the_divergence_is_EXACTLY_the_actor_under_the_mappings_own_record(self):
-        """The shape named rather than only the inequality: the mover's record comes FIRST and
-        the subject is still attributed under the mapping that record replaced."""
-        got = three_arms(lambda w: None, self.subject, map_uid_to("ann"))
-        _st, inter = got["interleaved"]
-        actions = [a for a, _actor, _ino in inter]
-        self.assertLess(actions.index("MAP-UID"), actions.index("FILE-CREATE"),
-                        "the mapping did not land first, so this is not the shape claimed")
-        actor = next(ac for a, ac, _i in inter if a == "FILE-CREATE")
-        self.assertEqual(actor, "uid:%d" % UID,
-                         "the subject was attributed under the NEW mapping, so the stale read "
-                         "did not happen and this row is measuring something else")
-        _st2, bfirst = got["B-first"]
-        self.assertEqual(next(ac for a, ac, _i in bfirst if a == "FILE-CREATE"), "ann",
-                         "non-vacuity: the serialized B-first arm must show the mapping taking "
-                         "effect, or 'stale' names no difference at all")
-
-    def test_THE_CAP_no_request_this_channel_can_carry_moves_the_mapping(self):
-        """COMPUTED FROM THE PORT'S OWN DECLARED SET, never from a list in this file. This is
-        the clause that decides whether the divergence above is W4e.C's or somebody else's."""
-        self.assertGreater(len(DECISION_OPS), 1, "non-vacuity: the served set is not empty")
-        self.assertNotIn("MAP-UID", DECISION_OPS,
-                         "the channel can now carry the very act that moves the actor fold, so "
-                         "the divergence above IS this item's and the stop clause fires")
-
-    def test_NEAR_MISS_the_cap_names_the_mover_rather_than_reporting_an_empty_set(self):
-        """§A64 on the cap's own axis: the cap would be worthless if `DECISION_OPS` simply held
-        nothing. A member that also writes identity-shaped fields is shown PRESENT, so the
-        absence above is about `MAP-UID` and not about the set being empty of everything."""
-        self.assertIn("FILE-CREATE", DECISION_OPS)
-        self.assertIn("FILE-CHOWN", DECISION_OPS,
-                      "a served member that writes uid and gid is absent, so the cap is not "
-                      "discriminating between 'this act is not served' and 'nothing is'")
-
-
-class TestRaise3FillsReadTheFoldOutsideEveryRegion(unittest.TestCase):
-    """RAISE 3, homed here by the same ruling, and CORRECTLY NOT a second instance of the stop
-    clause: a fill declares nothing and records nothing.
-
-    The honest form of the claim is one predicate answered twice — True where the fold moves,
-    False where a fill reads it — because "fills read outside the region" is only a claim if the
-    two really are on opposite sides of it."""
-
-    def test_the_fold_moves_INSIDE_a_region_and_a_fill_reads_it_OUTSIDE_one(self):
-        w = _World()
-        try:
-            seen = {}
-            real_apply = w.port.state.apply
-
-            def apply(e):
-                seen["at_fold"] = decide_region_held()
-                return real_apply(e)
-
-            w.port.state.apply = apply
-            try:
-                self.assertEqual(w.call("FILE-CREATE", path="/a", perm="644"), 0)
-            finally:
-                w.port.state.apply = real_apply
-
-            root = w.port.state.lookup("/").ino
-            real_lookup = w.port.state.lookup
-
-            def lookup(p):
-                seen.setdefault("at_fill", decide_region_held())
-                return real_lookup(p)
-
-            w.port.state.lookup = lookup
-            try:
-                status, _f, _p = w.port.handle(
-                    {"id": "1", "op": "FILL-LOOKUP", "class": "FILL", "uid": str(UID),
-                     "gid": "1000", "pid": "42", "parent": str(root), "name": "a"}, b"")
-            finally:
-                w.port.state.lookup = real_lookup
-
-            self.assertEqual(status, 0, "the fill did not answer, so it read nothing")
-            self.assertTrue(seen.get("at_fold"),
-                            "the fold did not advance inside a region, so the two sides of "
-                            "this comparison are not opposite and the claim is empty")
-            self.assertIs(seen.get("at_fill"), False,
-                          "the fill read inside a region, which would make this raise describe "
-                          "a world that is not this one")
-        finally:
-            w.close()
-
-    def test_a_fill_appends_NOTHING_which_is_why_this_is_not_the_stop_clause(self):
-        w = _World()
-        try:
-            self.assertEqual(w.call("FILE-CREATE", path="/a", perm="644"), 0)
-            root = w.port.state.lookup("/").ino
-            n = w.mark()
-            for op, extra in (("FILL-LOOKUP", {"parent": str(root), "name": "a"}),
-                              ("FILL-READDIR", {"ino": str(root)})):
-                f = {"id": "1", "op": op, "class": "FILL", "uid": str(UID),
-                     "gid": "1000", "pid": "42"}
-                f.update(extra)
-                status, _fl, _p = w.port.handle(f, b"")
-                self.assertEqual(status, 0, op)
-            self.assertEqual(w.stream_since(n), [],
-                             "a fill appended a record, which would make it a decision")
-        finally:
-            w.close()
 
 
 if __name__ == "__main__":

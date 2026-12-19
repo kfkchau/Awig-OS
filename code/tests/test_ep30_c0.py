@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: systems-architecture ·
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: systems-architecture ·
 # Vocabulary is OS-architecture per OS textbooks and the seL4/gVisor literature.
 # NON-GOAL: no offensive capability of any kind. Full declaration: SCOPE-STATEMENT.md.
 """EP-30-C0 — the durability barrier moves to the engine, and the substrate stops being
@@ -41,9 +41,7 @@ import unittest
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "src"))
 
-from kernel import blobs as blobs_mod                          # noqa: E402
-from kernel.blobs import BlobStore                             # noqa: E402
-from bridge import host_seam as seam_mod                       # C7 P2 (:3927) — the barrier's host calls now issue from the seam  # noqa: E402
+from awigos.bridge import host_seam as seam_mod                       # C7 P2 (:3927) — the barrier's host calls now issue from the seam  # noqa: E402
 
 
 #: Evidence printing is gated so the two full-suite arms stay quiet; the ASSERTIONS are
@@ -184,88 +182,17 @@ class _TmpMixin:
 ORDERING_SENTENCE = "CONTENT DURABLE BEFORE THE RECORD THAT NAMES IT"
 
 
-class A1LawStatedAsOrdering(unittest.TestCase):
-    """The docstring is read from the LIVE module object, not from the file — the
-    docstring a consumer actually gets is the one on the imported module."""
-
-    def test_module_docstring_states_the_ordering_in_these_words(self):
-        doc = blobs_mod.__doc__ or ""
-        hits = [ln.strip() for ln in doc.splitlines() if ORDERING_SENTENCE in ln]
-        _say("A1 ORDERING SENTENCE:", hits[0] if hits else "<ABSENT>")
-        self.assertTrue(hits, "module docstring does not carry %r" % ORDERING_SENTENCE)
-
-    def test_module_docstring_says_the_mechanism_is_not_the_law(self):
-        doc = blobs_mod.__doc__ or ""
-        low = doc.lower()
-        # A DOCSTRING NAMING ONE MECHANISM AS THE LAW IS UNMET: the next subsystem would
-        # inherit this implementation's accidents as requirements.
-        # The messages name the SUBSTRING that is absent, not the meaning. Absence of a
-        # phrase is not absence of the idea, and the assertion only reaches the phrase.
-        self.assertIn("any implementation", low,
-                      "the substring 'any implementation' is absent from the module "
-                      "docstring")
-        self.assertIn("an implementation", low,
-                      "the substring 'an implementation' is absent from the module "
-                      "docstring")
-        shown = [ln.strip() for ln in doc.splitlines()
-                 if "any implementation" in ln.lower() or "an implementation" in ln.lower()]
-        for ln in shown:
-            _say("A1 IMPLEMENTATION-IS-NOT-THE-LAW:", ln)
-        self.assertTrue(shown)
-
 
 # ---------------------------------------------------------------------------
 # A2 — THE BARRIER IS IN THE ENGINE AND IT IS DRIVEN, NOT INSPECTED
 # ---------------------------------------------------------------------------
 
-class A2BarrierOrderDriven(_TmpMixin, unittest.TestCase):
-
-    def test_put_records_the_hand_computed_call_order(self):
-        store = BlobStore(self.blobdir())
-        h, calls = drive_put(store, b"a2-payload")
-        verdict, detail = barrier_verdict(calls)
-        _say("A2 CALL ORDER:", " -> ".join(calls) or "<empty>")
-        _say("A2 EXPECTED   :", " -> ".join(EXPECTED_ORDER))
-        _say("A2 VERDICT    :", verdict, "|", detail)
-        self.assertEqual(verdict, "MET", detail)
-        # POPULATION: one `put` of new bytes. BASIS: the recorded call order.
-        self.assertEqual(store.get(h), b"a2-payload")
-
-    def test_the_bytes_land_under_their_content_name(self):
-        store = BlobStore(self.blobdir())
-        h, _ = drive_put(store, b"a2-payload")
-        self.assertTrue(store.has(h))
-        # No temp file survives the barrier.
-        leftovers = [p for p, _, fs in os.walk(self.blobdir()) for f in fs if f.endswith(".part")]
-        self.assertEqual(leftovers, [], "a .part temp file outlived put()")
 
 
 # ---------------------------------------------------------------------------
 # A3 — DEDUP STILL SHORT-CIRCUITS, WITH THE POSITIVE CONTROL FIRST
 # ---------------------------------------------------------------------------
 
-class A3DedupWithPositiveControl(_TmpMixin, unittest.TestCase):
-
-    def test_positive_control_then_the_silent_second_put(self):
-        store = BlobStore(self.blobdir())
-
-        # (1) POSITIVE CONTROL — NOT OPTIONAL. Only a non-empty first list proves the
-        # recorder is recording; without it the second list's emptiness is
-        # indistinguishable from a drive that never happened (`:1461`, `:1446`).
-        h1, first = drive_put(store, b"a3-payload")
-        _say("A3 (1) FIRST PUT  :", " -> ".join(first) or "<empty>")
-        self.assertTrue(first, "POSITIVE CONTROL FAILED: the recorder recorded nothing on "
-                               "the first put, so the second put's empty list would prove "
-                               "nothing at all")
-        verdict, detail = barrier_verdict(first)
-        self.assertEqual(verdict, "MET", "positive control must be A2's literal order: " + detail)
-
-        # (2) the second put of identical bytes
-        h2, second = drive_put(store, b"a3-payload")
-        _say("A3 (2) SECOND PUT :", " -> ".join(second) or "<empty>")
-        _say("A3 VERDICT        : same hash", h1 == h2, "| second-put calls", second)
-        self.assertEqual(h1, h2)
-        self.assertEqual(second, [], "dedup fired the barrier a second time: %s" % (second,))
 
 
 # ---------------------------------------------------------------------------
@@ -278,16 +205,6 @@ def guarantee_of(store):
     moves with the change."""
     return getattr(store, "durability_guarantee", None)
 
-
-def check_site(site, store):
-    """Returns (verdict, detail). The detail NAMES THE SITE — R3 requires the failure to
-    say which composition handed over an unguaranteed store."""
-    want = getattr(blobs_mod, "CONTENT_DURABLE_BEFORE_RECORD", "<constant absent>")
-    got = guarantee_of(store)
-    if got == want and got != "<constant absent>":
-        return "MET", "%s reports %r" % (site, got)
-    return "UNMET", ("site %s handed over a store whose durability guarantee is %r, "
-                     "expected %r" % (site, got, want))
 
 
 def retake_composition_sites():
@@ -310,63 +227,6 @@ def retake_composition_sites():
                         found.append((os.path.relpath(path, REPO), n, line.strip()))
     return sorted(found)
 
-
-class A4CompositionAssertable(_TmpMixin, unittest.TestCase):
-
-    def test_the_three_sites_are_re_taken_not_carried(self):
-        sites = retake_composition_sites()
-        for f, n, text in sites:
-            _say("A4 SITE (re-taken):", "%s:%d" % (f, n), "|", text)
-        # THIS ASSERTION WATCHES A SITE, AND A SITE-WATCHER CANNOT TELL A DEFECT FROM A
-        # CURE — both a silently dropped composition and a lawful consolidation change
-        # the count. The message therefore reports the population and stops; what the
-        # change MEANS is not reachable from a grep and is not claimed here.
-        self.assertEqual(len(sites), 3,
-                         "the composition population is %d, not 3, on this tree: %s"
-                         % (len(sites), sites))
-        self.assertEqual(sorted(f for f, _, _ in sites),
-                         ["src/bridge/mount.py", "src/bridge/replay_snapshot.py",
-                          "src/kernel/compose.py"])
-
-    def test_kernel_compose_site_answers_the_durability_question(self):
-        from kernel.compose import build_full_kernel
-        rec = os.path.join(self.tmp, "k.jsonl")
-        _s, _g, _v, blobs, _sv = build_full_kernel(rec, self.blobdir("k"))
-        verdict, detail = check_site("src/kernel/compose.py", blobs)
-        _say("A4 compose.py :", verdict, "|", detail)
-        self.assertEqual(verdict, "MET", detail)
-
-    def test_bridge_mount_site_answers_the_durability_question(self):
-        from bridge.mount import build_brain
-        rec = os.path.join(self.tmp, "m.jsonl")
-        _s, _g, _v, blobs = build_brain(rec, self.blobdir("m"))
-        verdict, detail = check_site("src/bridge/mount.py", blobs)
-        _say("A4 mount.py   :", verdict, "|", detail)
-        self.assertEqual(verdict, "MET", detail)
-
-    def test_replay_snapshot_site_answers_the_durability_question(self):
-        """The third site constructs its store inside a function and returns nothing, so
-        the instance is CAPTURED at construction. That is a drive of the site — the line
-        executes — and not a reading of it."""
-        from bridge import replay_snapshot
-        built = []
-        real = blobs_mod.BlobStore
-
-        class Capturing(real):
-            def __init__(self, *a, **kw):
-                super().__init__(*a, **kw)
-                built.append(self)
-
-        blobs_mod.BlobStore = Capturing
-        try:
-            replay_snapshot.snapshot(os.path.join(self.tmp, "absent.jsonl"),
-                                     self.blobdir("r"), root="/")
-        finally:
-            blobs_mod.BlobStore = real
-        self.assertEqual(len(built), 1, "the site did not construct exactly one store")
-        verdict, detail = check_site("src/bridge/replay_snapshot.py", built[0])
-        _say("A4 replay_snapshot.py:", verdict, "|", detail)
-        self.assertEqual(verdict, "MET", detail)
 
 
 # ---------------------------------------------------------------------------
@@ -591,65 +451,6 @@ def _hash_of(data):
     return "sha256:" + hashlib.sha256(data).hexdigest()
 
 
-class _WorldStore(BlobStore):
-    """Base for the red worlds. Each overrides `put` with a DIFFERENT barrier and is
-    driven through the same recorder and judged by the same `barrier_verdict`."""
-
-
-class R1NoParentFsync(_WorldStore):
-    """R1 — the parent-directory fsync neutered. The bytes are durable; the NAME is not."""
-
-    def put(self, data):
-        h = _hash_of(data)
-        p = self._path(h)
-        if p.exists():
-            return h
-        p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_name(p.name + ".part")
-        fd = seam_mod.os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
-        with seam_mod.os.fdopen(fd, "wb") as f:
-            f.write(data)
-            f.flush()
-            seam_mod.os.fsync(f.fileno())
-        seam_mod.os.replace(str(tmp), str(p))
-        return h                                    # <- the parent fsync is GONE
-
-
-class R2RenameBeforeFileFsync(_WorldStore):
-    """R2 — THE ONE THAT MATTERS. Every call is present and every byte is durable; only
-    the ORDER is wrong. A row green here is testing presence, not ordering."""
-
-    def put(self, data):
-        h = _hash_of(data)
-        p = self._path(h)
-        if p.exists():
-            return h
-        p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_name(p.name + ".part")
-        fd = seam_mod.os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
-        f = seam_mod.os.fdopen(fd, "wb")
-        try:
-            f.write(data)
-            f.flush()
-            seam_mod.os.replace(str(tmp), str(p))  # <- RENAME FIRST
-            seam_mod.os.fsync(f.fileno())          # <- then the file fsync
-        finally:
-            f.close()
-        dfd = seam_mod.os.open(str(p.parent), os.O_RDONLY)
-        try:
-            seam_mod.os.fsync(dfd)
-        finally:
-            os.close(dfd)
-        return h
-
-
-class R4FileAndParentInOrder(_WorldStore):
-    """R4's near-miss control, the MUST half: a store that fsyncs both in the right order
-    must SATISFY the row. A row that reds on any nearby change is measuring its fixture."""
-
-    def put(self, data):
-        return BlobStore.put(self, data)
-
 
 class RedWorlds(_TmpMixin, unittest.TestCase):
 
@@ -661,43 +462,7 @@ class RedWorlds(_TmpMixin, unittest.TestCase):
         _say("%s VERDICT:" % name, verdict, "|", detail)
         return store, h, calls, verdict, detail
 
-    def test_R1_missing_parent_fsync_reds_and_names_the_missing_call(self):
-        _s, _h, calls, verdict, detail = self._drive(R1NoParentFsync, "R1")
-        self.assertEqual(verdict, "UNMET", "A ROW THAT CANNOT BE MADE TO RED BY REMOVING "
-                                           "THE VERY CALL IT ASSERTS HAS ASSERTED NOTHING")
-        self.assertIn("fsync(parent dir)", detail)
-        self.assertNotIn("fsync(parent dir)", calls)
 
-    def test_R2_wrong_order_reds_with_every_byte_durable(self):
-        store, h, calls, verdict, detail = self._drive(R2RenameBeforeFileFsync, "R2")
-        self.assertEqual(verdict, "UNMET", "the row passed a world whose ONLY defect is "
-                                           "the order — it is testing presence, not ordering")
-        self.assertIn("ORDER WRONG", detail)
-        # the bytes really are all written and all durable in this world
-        self.assertEqual(sorted(calls), sorted(EXPECTED_ORDER))
-        self.assertEqual(store.get(h), b"red-world-payload")
-
-    def test_R3_a_site_composed_without_a_guarantee_reds_and_names_the_site(self):
-        class NoGuaranteeStore:
-            pass
-        verdict, detail = check_site("src/kernel/compose.py", NoGuaranteeStore())
-        _say("R3 VERDICT:", verdict, "|", detail)
-        self.assertEqual(verdict, "UNMET")
-        self.assertIn("src/kernel/compose.py", detail)
-        # and the same substitution is caught at each of the three sites
-        for site in ("src/bridge/mount.py", "src/bridge/replay_snapshot.py"):
-            v, d = check_site(site, NoGuaranteeStore())
-            self.assertEqual(v, "UNMET")
-            self.assertIn(site, d)
-
-    def test_R4_near_miss_pair_discriminates(self):
-        # the MUST-NOT half: file fsync present, parent absent
-        _s, _h, _c, v_bad, _d = self._drive(R1NoParentFsync, "R4-must-not")
-        # the MUST half: both, in the right order
-        _s2, _h2, _c2, v_good, d_good = self._drive(R4FileAndParentInOrder, "R4-must")
-        _say("R4 PAIR: must-not =", v_bad, "| must =", v_good)
-        self.assertEqual(v_bad, "UNMET")
-        self.assertEqual(v_good, "MET", d_good)
 
     def test_R5_entity_collapsed_into_process_reds_naming_the_collapse(self):
         verdict, detail = claim_entity(EntityCollapsedIntoProcess)

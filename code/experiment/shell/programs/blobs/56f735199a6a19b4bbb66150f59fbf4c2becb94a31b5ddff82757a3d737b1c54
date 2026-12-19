@@ -1,0 +1,1 @@
+c_sh_kind=@question c_sh_holder=@theform c_sh_fields=[@nth,@qkind,@need,@qtext] c_sh_values=[t_new,t_k,t_n,t_qt] c_sh_item_kind=@choice c_sh_of=@of c_sh_at=@ctext c_sh_items=t_ch

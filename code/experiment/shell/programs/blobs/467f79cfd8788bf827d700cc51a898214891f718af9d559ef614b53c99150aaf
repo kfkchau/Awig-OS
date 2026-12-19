@@ -1,0 +1,1 @@
+c_space=[@x,@y] c_ends=[m_cx,m_cy] c_reach_from=@you c_reach_kind=@seen c_reach_dim=@dist c_reach_block=@wall c_reach_names=['up,'right,'down,'left] c_reach_holder=@the-maze c_reach_steps=m_bound

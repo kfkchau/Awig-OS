@@ -1,0 +1,1 @@
+room {v_room} of {v_nr} | you {pl_px} {pl_py} facing {v_face} | look {v_lt} | steps {v_steps}

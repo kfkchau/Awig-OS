@@ -1,0 +1,6 @@
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test-fixture · the idle stage script of AWIG-SH1 P5T: one guest that makes no driver load and sleeps 25,000 ms of its OWN clock, then ends. The kept guest init
+# (tests/fixtures/c9_p3l_linux/init.c, `sleep_ms`) reads it as /h2.conf; the test puts this file beside a COPY of that fixture in the guest's work folder, the fixture itself is read only. NON-GOAL: no offensive capability.
+say P5T idle stage: start
+sleep_ms 25000
+say P5T idle stage: the sleep of 25000 ms ended
+done

@@ -1,0 +1,1 @@
+c_cursor=@the-text c_dir_ent=found c_space=[@at,@nth] c_cursor_do='move c_cursor_ends=[-,t_n] c_cursor_noun='text c_cursor_on=- c_cursor_want='0 head=head spots=spots

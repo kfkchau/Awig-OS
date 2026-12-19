@@ -1,0 +1,1125 @@
+# LEDGER-RUNNER-REPORT (AWIG-RN1I): the COMMITTED report of tools/foundation/run_ledger.py, one reading per line: <row or line><TAB><kind><TAB><reading>. Compared by `run_ledger.py --baseline`, which prints only the variants; written by `run_ledger.py --rebaseline` alone, with every variant declared.
+W01	a	yes (calls no word; built_from is the given)
+W01	b	yes (cites only the given)
+W01	c	yes (2 derive tests pass)
+W01	e	not checked: clause rows in a candidate (none until CC1B); present: function, 2 derive tests
+W02	a	yes (calls W01, all above it, the words of built_from)
+W02	b	yes (cites W01, all above it)
+W02	c	yes (2 derive tests pass)
+W02	e	not checked: clause rows in a candidate (none until CC1B); present: function, 2 derive tests
+W03	a	yes (calls W01 W02, all above it, the words of built_from)
+W03	b	yes (cites W01 W02, all above it)
+W03	c	yes (3 derive tests pass)
+W03	e	not checked: clause rows in a candidate (none until CC1B); present: function, 3 derive tests
+W04	a	yes (calls W02 W03, all above it, the words of built_from)
+W04	b	yes (cites W02 W03, all above it)
+W04	c	yes (1 derive test passes)
+W04	e	not checked: clause rows in a candidate (none until CC1B); present: function, 1 derive test
+W05	a	yes (calls W03 W04, all above it, the words of built_from)
+W05	b	yes (cites W03 W04, all above it)
+W05	c	yes (1 derive test passes)
+W05	e	not checked: clause rows in a candidate (none until CC1B); present: function, 1 derive test
+W06	a	yes (calls W01 W02 W03 W04 W05, all above it, the words of built_from)
+W06	b	yes (cites W01 W02 W03 W04 W05, all above it)
+W06	c	yes (3 derive tests pass)
+W06	e	not checked: clause rows in a candidate (none until CC1B); present: function, 3 derive tests
+W07	a	yes (calls W03 W06, all above it, the words of built_from)
+W07	b	yes (cites W06 W03, all above it)
+W07	c	yes (4 derive tests pass)
+W07	e	not checked: clause rows in a candidate (none until CC1B); present: function, 4 derive tests
+W08	a	yes (calls W03 W04 W06 W07, all above it, the words of built_from)
+W08	b	yes (cites W03 W06 W07 W04, all above it)
+W08	c	yes (6 derive tests pass)
+W08	e	not checked: clause rows in a candidate (none until CC1B); present: function, 6 derive tests
+W09	a	yes (calls W01 W02 W06 W08, all above it, the words of built_from)
+W09	b	yes (cites W01 W02 W06 W08, all above it)
+W09	c	yes (3 derive tests pass)
+W09	e	not checked: clause rows in a candidate (none until CC1B); present: function, 3 derive tests
+W10	a	yes (calls W01 W02 W03 W06 W07 W08, all above it, the words of built_from)
+W10	b	yes (cites W01 W02 W03 W06 W07 W08, all above it)
+W10	c	yes (6 derive tests pass)
+W10	e	not checked: clause rows in a candidate (none until CC1B); present: function, 6 derive tests
+W11	a	yes (calls W06 W07 W08 W10, all above it, the words of built_from)
+W11	b	yes (cites W07 W10 W06 W08, all above it)
+W11	c	yes (5 derive tests pass)
+W11	e	not checked: clause rows in a candidate (none until CC1B); present: function, 5 derive tests
+W12	a	yes (calls W01 W02 W06 W07 W08 W10 W11, all above it, the words of built_from)
+W12	b	yes (cites W01 W02 W07 W08 W10 W11 W06, all above it)
+W12	c	yes (4 derive tests pass)
+W12	e	not checked: clause rows in a candidate (none until CC1B); present: function, 4 derive tests
+W13	a	yes (calls W03 W06 W09 W10 W11 W12, all above it, the words of built_from)
+W13	b	yes (cites W09 W10 W12 W03 W06 W11, all above it)
+W13	c	yes (5 derive tests pass)
+W13	e	not checked: clause rows in a candidate (none until CC1B); present: function, 5 derive tests
+W14	a	yes (calls W10 W11 W12 W13, all above it, the words of built_from)
+W14	b	yes (cites W10 W11 W12 W13, all above it)
+W14	c	yes (2 derive tests pass)
+W14	e	not checked: clause rows in a candidate (none until CC1B); present: function, 2 derive tests
+W15	a	yes (calls W01 W06 W10 W11 W12, all above it, the words of built_from)
+W15	b	yes (cites W01 W10 W11 W12 W06, all above it)
+W15	c	yes (4 derive tests pass)
+W15	e	not checked: clause rows in a candidate (none until CC1B); present: function, 4 derive tests
+W16	a	yes (calls W06 W11 W13 W15, all above it, the words of built_from)
+W16	b	yes (cites W06 W11 W13 W15, all above it)
+W16	c	yes (3 derive tests pass)
+W16	e	not checked: clause rows in a candidate (none until CC1B); present: function, 3 derive tests
+W17	a	yes (calls W06 W11 W12 W13 W15, all above it, the words of built_from)
+W17	b	yes (cites W06 W11 W12 W13 W15, all above it)
+W17	c	yes (3 derive tests pass)
+W17	e	not checked: clause rows in a candidate (none until CC1B); present: function, 3 derive tests
+W18	a	yes (calls W01 W12 W13 W15, all above it, the words of built_from)
+W18	b	yes (cites W01 W12 W13 W15, all above it)
+W18	c	yes (4 derive tests pass)
+W18	e	not checked: clause rows in a candidate (none until CC1B); present: function, 4 derive tests
+W19	a	yes (calls W08 W16 W17 W18, all above it, the words of built_from)
+W19	b	yes (cites W08 W16 W17 W18, all above it)
+W19	c	yes (3 derive tests pass)
+W19	e	not checked: clause rows in a candidate (none until CC1B); present: function, 3 derive tests
+W20	a	yes (calls W01 W12 W14 W18 W19, all above it, the words of built_from)
+W20	b	yes (cites W01 W12 W14 W18 W19, all above it)
+W20	c	yes (5 derive tests pass)
+W20	e	not checked: clause rows in a candidate (none until CC1B); present: function, 5 derive tests
+W21	a	yes (calls W13 W15 W17 W18, all above it, the words of built_from)
+W21	b	yes (cites W13 W15 W18 W17, all above it)
+W21	c	yes (3 derive tests pass)
+W21	e	not checked: clause rows in a candidate (none until CC1B); present: function, 3 derive tests
+W22	a	yes (calls W06 W13 W15 W17 W18 W20, all above it, the words of built_from)
+W22	b	yes (cites W13 W15 W17 W18 W20 W06, all above it)
+W22	c	yes (3 derive tests pass)
+W22	e	not checked: clause rows in a candidate (none until CC1B); present: function, 3 derive tests
+W23	a	yes (calls W01 W06 W11 W13 W15 W17 W18 W20 W21 W22, all above it, the words of built_from)
+W23	b	yes (cites W01 W13 W17 W20 W21 W22 W06 W11 W15 W18, all above it)
+W23	c	yes (3 derive tests pass)
+W23	e	not checked: clause rows in a candidate (none until CC1B); present: function, 3 derive tests
+W24	a	yes (calls W01 W03 W06 W08 W10 W11 W12 W15 W18 W20 W21, all above it, the words of built_from)
+W24	b	yes (cites W01 W08 W10 W12 W18 W21 W03 W06 W11 W15 W20, all above it)
+W24	c	yes (4 derive tests pass)
+W24	e	not checked: clause rows in a candidate (none until CC1B); present: function, 4 derive tests
+C01	a	not checked: no function: a kind of W10 built inside dimension() (the module's NOT_BUILT), so there are no calls to read
+C01	b	yes (cites W02 W10, all above it)
+C01	c	yes (1 kind test passes: t_k_005_two_choices_is_the_dots_0_and_1_and_nothing_else_c01_under_it; under T-K-005, whose built_from cites C01)
+C01	e	not checked: function (none: a kind of W10), clause rows in a candidate (none until CC1B); present: 1 kind test (t_k_005_c01)
+C02	a	not checked: no function: a kind of W10 built inside dimension() (the module's NOT_BUILT), so there are no calls to read
+C02	b	yes (cites W02 W06 W10, all above it)
+C02	c	yes (1 kind test passes: t_k_008_classes_written_as_dots_c02; under T-K-008, whose built_from cites C02)
+C02	e	not checked: function (none: a kind of W10), clause rows in a candidate (none until CC1B); present: 1 kind test (t_k_008_c02)
+C03	a	not checked: no function: a kind of W10 built inside dimension() (the module's NOT_BUILT), so there are no calls to read
+C03	b	yes (cites W06 W10, all above it)
+C03	c	yes (1 kind test passes: t_k_008_classes_written_as_segments_with_split_dots_c03; under T-K-008, whose built_from cites C03)
+C03	e	not checked: function (none: a kind of W10), clause rows in a candidate (none until CC1B); present: 1 kind test (t_k_008_c03)
+C04	a	not checked: no function: a kind of W10 built inside dimension() (the module's NOT_BUILT), so there are no calls to read
+C04	b	yes (cites W06 W10 W08, all above it)
+C04	c	yes (1 kind test passes: t_k_007_an_order_is_before_and_after_read_and_no_distance_c04_under_it; under T-K-007, whose built_from cites C04)
+C04	e	not checked: function (none: a kind of W10), clause rows in a candidate (none until CC1B); present: 1 kind test (t_k_007_c04)
+C05	a	not checked: no function: a kind of W10 built inside dimension() (the module's NOT_BUILT), so there are no calls to read
+C05	b	yes (cites C02 C03 W10, all above it)
+C05	c	yes (1 kind test passes: t_k_008_classes_written_as_a_mixed_set_c05; under T-K-008, whose built_from cites C05)
+C05	e	not checked: function (none: a kind of W10), clause rows in a candidate (none until CC1B); present: 1 kind test (t_k_008_c05)
+C06	a	yes (calls W08 W09 W10 W13, all above it, the words of built_from)
+C06	b	yes (cites W08 W09 W10 W13 C03 C05, all above it)
+C06	c	yes (7 derive tests pass)
+C06	e	not checked: clause rows in a candidate (none until CC1B); present: function, 7 derive tests
+C07	a	yes (calls W13, all above it, the words of built_from)
+C07	b	yes (cites W13, all above it)
+C07	c	yes (2 derive tests pass)
+C07	e	not checked: clause rows in a candidate (none until CC1B); present: function, 2 derive tests
+C11	a	yes (calls W08 W09 W10 W13, all above it, the words of built_from)
+C11	b	yes (cites W09 W10 W13 W08, all above it)
+C11	c	yes (2 derive tests pass)
+C11	e	not checked: clause rows in a candidate (none until CC1B); present: function, 2 derive tests
+C08	a	yes (calls W01 W03 W10 W12 W13, all above it, the words of built_from)
+C08	b	yes (cites W03 W10 W12 W13 C11 W01, all above it)
+C08	c	yes (2 derive tests pass)
+C08	e	not checked: clause rows in a candidate (none until CC1B); present: function, 2 derive tests
+C09	a	yes (calls W01 W08 W13, all above it, the words of built_from)
+C09	b	yes (cites W01 W13 C07 W08, all above it)
+C09	c	yes (2 derive tests pass)
+C09	e	not checked: clause rows in a candidate (none until CC1B); present: function, 2 derive tests
+C10	a	yes (calls W03 W06 W08, all above it, the words of built_from)
+C10	b	yes (cites W03 W06 W08, all above it)
+C10	c	yes (1 derive test passes)
+C10	e	not checked: clause rows in a candidate (none until CC1B); present: function, 1 derive test
+C12	a	not checked: no function: a kind of W10 built inside dimension() (the module's NOT_BUILT), so there are no calls to read
+C12	b	yes (cites W01 W02 W09 W10 W13; layer 2, one block: each a row of layer 1 or 2)
+C12	c	not checked: no function and no checker for this row
+C12	e	not checked: function (none: a kind of W10), clause rows in a candidate (none until CC1B), checker (none exists)
+C13	a	not checked: no function: a kind of W10 built inside dimension() (the module's NOT_BUILT), so there are no calls to read
+C13	b	yes (cites W09 W13 W15 W20; layer 2, one block: each a row of layer 1 or 2)
+C13	c	not checked: no function and no checker for this row
+C13	e	not checked: function (none: a kind of W10), clause rows in a candidate (none until CC1B), checker (none exists)
+C14	a	not checked: no function: a kind of W10 built inside dimension() (the module's NOT_BUILT), so there are no calls to read
+C14	b	yes (cites W10 W12 W24; layer 2, one block: each a row of layer 1 or 2)
+C14	c	not checked: no function and no checker for this row
+C14	e	not checked: function (none: a kind of W10), clause rows in a candidate (none until CC1B), checker (none exists)
+C15	a	not checked: no function: a kind of W10 built inside dimension() (the module's NOT_BUILT), so there are no calls to read
+C15	b	yes (cites W10 W12 C14; layer 2, one block: each a row of layer 1 or 2)
+C15	c	not checked: no function and no checker for this row
+C15	e	not checked: function (none: a kind of W10), clause rows in a candidate (none until CC1B), checker (none exists)
+C16	a	not checked: no function: a kind of W10 built inside dimension() (the module's NOT_BUILT), so there are no calls to read
+C16	b	yes (cites C08 C11 W14 W23; layer 2, one block: each a row of layer 1 or 2)
+C16	c	not checked: no function and no checker for this row
+C16	e	not checked: function (none: a kind of W10), clause rows in a candidate (none until CC1B), checker (none exists)
+C17	a	not checked: no function: a kind of W10 built inside dimension() (the module's NOT_BUILT), so there are no calls to read
+C17	b	yes (cites W06 W07 W10 W11 W12 W13 W08; layer 2, one block: each a row of layer 1 or 2)
+C17	c	not checked: no function and no checker for this row
+C17	e	not checked: function (none: a kind of W10), clause rows in a candidate (none until CC1B), checker (none exists)
+C18	a	not checked: no function: a kind of W10 built inside dimension() (the module's NOT_BUILT), so there are no calls to read
+C18	b	yes (cites W09 W13 W17 W19 W22; layer 2, one block: each a row of layer 1 or 2)
+C18	c	not checked: no function and no checker for this row
+C18	e	not checked: function (none: a kind of W10), clause rows in a candidate (none until CC1B), checker (none exists)
+C19	a	not checked: no function: a kind of W10 built inside dimension() (the module's NOT_BUILT), so there are no calls to read
+C19	b	yes (cites W03 W10 W12 W13 W18 W21 C17; layer 2, one block: each a row of layer 1 or 2)
+C19	c	not checked: no function and no checker for this row
+C19	e	not checked: function (none: a kind of W10), clause rows in a candidate (none until CC1B), checker (none exists)
+R01	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+R01	b	yes (cites W13 W21 L01 L02; layer 2, one block: each a row of layer 1 or 2)
+R01	c	not checked: no function and no checker for this row
+R01	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+R02	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+R02	b	yes (cites W21 W18; layer 2, one block: each a row of layer 1 or 2)
+R02	c	not checked: no function and no checker for this row
+R02	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+R03	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+R03	b	yes (cites W20 W21 W23 C11; layer 2, one block: each a row of layer 1 or 2)
+R03	c	not checked: no function and no checker for this row
+R03	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+R04	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+R04	b	yes (cites W12 W13 W22 C11 L21; layer 2, one block: each a row of layer 1 or 2)
+R04	c	not checked: no function and no checker for this row
+R04	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+R08	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+R08	b	yes (cites C11 W10 W12 W13 W14 W23 W24 C16; layer 2, one block: each a row of layer 1 or 2)
+R08	c	not checked: no function and no checker for this row
+R08	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+R09	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+R09	b	yes (cites W01 W12 W14 W21 W23 C11; layer 2, one block: each a row of layer 1 or 2)
+R09	c	not checked: no function and no checker for this row
+R09	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+R10	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+R10	b	yes (cites W23 W14 C11; layer 2, one block: each a row of layer 1 or 2)
+R10	c	not checked: no function and no checker for this row
+R10	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+R11	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+R11	b	yes (cites W06 W12 W15 W21; layer 2, one block: each a row of layer 1 or 2)
+R11	c	not checked: no function and no checker for this row
+R11	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+R13	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+R13	b	yes (cites W21 W24 L03; layer 2, one block: each a row of layer 1 or 2)
+R13	c	not checked: no function and no checker for this row
+R13	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+R14	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+R14	b	yes (cites W10 W12 W14 W23 W24 C11; layer 2, one block: each a row of layer 1 or 2)
+R14	c	not checked: no function and no checker for this row
+R14	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+R15	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+R15	b	yes (cites W12 W13 W22; layer 2, one block: each a row of layer 1 or 2)
+R15	c	not checked: no function and no checker for this row
+R15	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+R16	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+R16	b	yes (cites W13 W14; layer 2, one block: each a row of layer 1 or 2)
+R16	c	not checked: no function and no checker for this row
+R16	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+L01	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L01	b	yes (cites W21 W13 R02 L22 L10 L03; layer 2, one block: each a row of layer 1 or 2)
+L01	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L01	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+L02	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L02	b	yes (cites W21 W15 R02 L10 R03 L22; layer 2, one block: each a row of layer 1 or 2)
+L02	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L02	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+L03	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L03	b	yes (cites W23 L01 R02 R08 L06 R13 R09 R11; layer 2, one block: each a row of layer 1 or 2)
+L03	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L03	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+L04	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L04	b	yes (cites W23 C11 L08 L14 L25 W10 R10 R08 R11; layer 2, one block: each a row of layer 1 or 2)
+L04	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L04	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+L05	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L05	b	yes (cites W21 W23 W13 R01 L06 R02 R03; layer 2, one block: each a row of layer 1 or 2)
+L05	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L05	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+L06	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L06	b	yes (cites W22 W11 W06 L05 W20 W23 R02; layer 2, one block: each a row of layer 1 or 2)
+L06	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L06	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+L07	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L07	b	yes (cites W22 W23 W24 L21 R04 R03; layer 2, one block: each a row of layer 1 or 2)
+L07	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L07	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+L08	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L08	b	yes (cites W24 W01 W12 R08 R03; layer 2, one block: each a row of layer 1 or 2)
+L08	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L08	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+L09	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L09	b	yes (cites W06 W08 W11 W21 W01 L16 L10; layer 2, one block: each a row of layer 1 or 2)
+L09	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L09	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+L10	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L10	b	yes (cites W24 W11 W06 L09 L05; layer 2, one block: each a row of layer 1 or 2)
+L10	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L10	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+L11	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L11	b	yes (cites W20 W21 L06 R09; layer 2, one block: each a row of layer 1 or 2)
+L11	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L11	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+L12	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L12	b	yes (cites W18 W24 W11 L22 L25; layer 2, one block: each a row of layer 1 or 2)
+L12	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L12	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+L13	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L13	b	yes (cites W15 W17 R02; layer 2, one block: each a row of layer 1 or 2)
+L13	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L13	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+L14	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L14	b	yes (cites W12 W13 L06 L10 W15 W17 W24 R02 L23; layer 2, one block: each a row of layer 1 or 2)
+L14	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L14	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+L15	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L15	b	yes (cites W18 W21 W22 W17 W15 R09 L16; layer 2, one block: each a row of layer 1 or 2)
+L15	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L15	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+L16	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L16	b	yes (cites W18 W20 W21 W13 R02; layer 2, one block: each a row of layer 1 or 2)
+L16	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L16	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+L17	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L17	b	yes (cites W18 W20 W21 L09; layer 2, one block: each a row of layer 1 or 2)
+L17	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L17	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+L18	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L18	b	yes (cites W21 W23 R09 R03; layer 2, one block: each a row of layer 1 or 2)
+L18	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L18	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+L19	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L19	b	yes (cites W23 W17 W13 L15 W18 R02; layer 2, one block: each a row of layer 1 or 2)
+L19	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L19	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+L20	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L20	b	yes (cites W20 W15 W17 L22; layer 2, one block: each a row of layer 1 or 2)
+L20	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L20	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+L21	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L21	b	yes (cites W22 L06 W13 W23 R04 R08; layer 2, one block: each a row of layer 1 or 2)
+L21	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L21	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+L22	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L22	b	yes (cites W18 W20 L16 R08; layer 2, one block: each a row of layer 1 or 2)
+L22	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L22	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+L23	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L23	b	yes (cites W23 W24 L01 R08 R11; layer 2, one block: each a row of layer 1 or 2)
+L23	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L23	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+L24	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L24	b	yes (cites W01 W20 L16 W06 W24 R02; layer 2, one block: each a row of layer 1 or 2)
+L24	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L24	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+L25	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+L25	b	yes (cites W12 W24 W01 W10 W08 C11 L22 W23; layer 2, one block: each a row of layer 1 or 2)
+L25	c	not checked: no checker: the laws' checks are CC3A's and are not built
+L25	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none until CC3A)
+A01	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+A01	b	yes (cites W13 W22 L21 W17 R02; layer 2, one block: each a row of layer 1 or 2)
+A01	c	not checked: no function and no checker for this row
+A01	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+A02	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+A02	b	yes (cites W10 W18 L22 R04; layer 2, one block: each a row of layer 1 or 2)
+A02	c	not checked: no function and no checker for this row
+A02	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+A03	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+A03	b	yes (cites W13 L16 R04; layer 2, one block: each a row of layer 1 or 2)
+A03	c	not checked: no function and no checker for this row
+A03	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+A04	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+A04	b	yes (cites W13 W22; layer 2, one block: each a row of layer 1 or 2)
+A04	c	not checked: no function and no checker for this row
+A04	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+A05	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+A05	b	yes (cites W22 W15 W11 W17; layer 2, one block: each a row of layer 1 or 2)
+A05	c	not checked: no function and no checker for this row
+A05	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+A06	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+A06	b	yes (cites W17; layer 2, one block: each a row of layer 1 or 2)
+A06	c	not checked: no function and no checker for this row
+A06	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+A07	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+A07	b	yes (cites W12 W11 W22; layer 2, one block: each a row of layer 1 or 2)
+A07	c	not checked: no function and no checker for this row
+A07	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+A08	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+A08	b	yes (cites W24 L23; layer 2, one block: each a row of layer 1 or 2)
+A08	c	not checked: no function and no checker for this row
+A08	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+A09	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+A09	b	yes (cites W13 W17; layer 2, one block: each a row of layer 1 or 2)
+A09	c	not checked: no function and no checker for this row
+A09	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+A10	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+A10	b	yes (cites W18 L12; layer 2, one block: each a row of layer 1 or 2)
+A10	c	not checked: no function and no checker for this row
+A10	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+K01	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+K01	b	yes (cites W23 W21 L05, all above it; W, C and L ids only)
+K01	c	not checked: no function and no checker for this row
+K01	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+K02	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+K02	b	yes (cites W15 W21 L25, all above it; W, C and L ids only)
+K02	c	not checked: no function and no checker for this row
+K02	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+K03	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+K03	b	yes (cites W15 W17 L13, all above it; W, C and L ids only)
+K03	c	not checked: no function and no checker for this row
+K03	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+K04	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+K04	b	yes (cites W08 W11 L05 L06, all above it; W, C and L ids only)
+K04	c	not checked: no function and no checker for this row
+K04	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+K05	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+K05	b	yes (cites W11 L16 L09, all above it; W, C and L ids only)
+K05	c	not checked: no function and no checker for this row
+K05	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+K06	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+K06	b	yes (cites W11 L09 L10, all above it; W, C and L ids only)
+K06	c	not checked: no function and no checker for this row
+K06	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+K07	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+K07	b	yes (cites W20 L16, all above it; W, C and L ids only)
+K07	c	not checked: no function and no checker for this row
+K07	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+K08	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+K08	b	yes (cites W16 W09 W11, all above it; W, C and L ids only)
+K08	c	not checked: no function and no checker for this row
+K08	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+K09	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+K09	b	yes (cites W17 W13, all above it; W, C and L ids only)
+K09	c	not checked: no function and no checker for this row
+K09	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+K10	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+K10	b	yes (cites W20 L20 L22, all above it; W, C and L ids only)
+K10	c	not checked: no function and no checker for this row
+K10	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+K11	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+K11	b	yes (cites W20 W13, all above it; W, C and L ids only)
+K11	c	not checked: no function and no checker for this row
+K11	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+K12	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+K12	b	yes (cites W13 W10 W15 W24, all above it; W, C and L ids only)
+K12	c	not checked: no function and no checker for this row
+K12	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+R05	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+R05	b	yes (cites W18 W13 C11, all above it; W, C and L ids only)
+R05	c	not checked: no function and no checker for this row
+R05	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+R06	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+R06	b	yes (cites W24 L08, all above it; W, C and L ids only)
+R06	c	not checked: no function and no checker for this row
+R06	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+R07	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+R07	b	yes (cites W10, all above it; W, C and L ids only)
+R07	c	not checked: no function and no checker for this row
+R07	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+R12	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+R12	b	yes (cites W08 W11 W13 W18 W23 C11, all above it; W, C and L ids only)
+R12	c	not checked: no function and no checker for this row
+R12	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+S01	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+S01	b	yes (cites L25 W10 W12 C11, all above it; W, C and L ids only)
+S01	c	not checked: no function and no checker for this row
+S01	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-001	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-001	b	yes (cites W10 W12 W18 L22, all above it)
+T-A-001	c	not checked: no function and no checker for this row
+T-A-001	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-002	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-002	b	yes (cites W12 W23 W24 C11 R14; layer 2, one block: each a row of layer 1 or 2)
+T-A-002	c	not checked: no function and no checker for this row
+T-A-002	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-003	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-003	b	yes (cites W23; layer 2, one block: each a row of layer 1 or 2)
+T-A-003	c	not checked: no function and no checker for this row
+T-A-003	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-004	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-004	b	yes (cites W22 W23 W24; layer 2, one block: each a row of layer 1 or 2)
+T-A-004	c	not checked: no function and no checker for this row
+T-A-004	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-005	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-005	b	yes (cites W21 W24 L03 R13; layer 2, one block: each a row of layer 1 or 2)
+T-A-005	c	not checked: no function and no checker for this row
+T-A-005	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-001	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-001	b	yes (cites W13 W22 L05 L15; layer 2, one block: each a row of layer 1 or 2)
+T-B-001	c	not checked: no function and no checker for this row
+T-B-001	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-006	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-006	b	yes (cites W18 L22 A02, all above it)
+T-A-006	c	not checked: no function and no checker for this row
+T-A-006	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-007	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-007	b	yes (cites W12 W24 R08, all above it)
+T-A-007	c	not checked: no function and no checker for this row
+T-A-007	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-008	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-008	b	yes (cites W12 W23, all above it)
+T-A-008	c	not checked: no function and no checker for this row
+T-A-008	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-010	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-010	b	yes (cites C11 L04, all above it)
+T-B-010	c	not checked: no function and no checker for this row
+T-B-010	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-009	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-009	b	yes (cites W12 W24, all above it)
+T-A-009	c	not checked: no function and no checker for this row
+T-A-009	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-002	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-002	b	yes (cites W13 W22 L05, all above it)
+T-B-002	c	not checked: no function and no checker for this row
+T-B-002	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-010	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-010	b	yes (cites W23 W24 C11; layer 2, one block: each a row of layer 1 or 2)
+T-A-010	c	not checked: no function and no checker for this row
+T-A-010	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-011	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-011	b	yes (cites L10, all above it)
+T-A-011	c	not checked: no function and no checker for this row
+T-A-011	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-012	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-012	b	yes (cites W24 L08, all above it)
+T-A-012	c	not checked: no function and no checker for this row
+T-A-012	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-013	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-013	b	yes (cites W11 L16 L17; layer 2, one block: each a row of layer 1 or 2)
+T-A-013	c	not checked: no function and no checker for this row
+T-A-013	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-014	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-014	b	yes (cites W20 L16, all above it)
+T-A-014	c	not checked: no function and no checker for this row
+T-A-014	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-015	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-015	b	yes (cites W11 L09 L16 K05, all above it)
+T-A-015	c	not checked: no function and no checker for this row
+T-A-015	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-016	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-016	b	yes (cites W11 L16; layer 2, one block: each a row of layer 1 or 2)
+T-A-016	c	not checked: no function and no checker for this row
+T-A-016	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-017	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-017	b	yes (cites L01, all above it)
+T-A-017	c	not checked: no function and no checker for this row
+T-A-017	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-018	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-018	b	yes (cites W24, all above it)
+T-A-018	c	not checked: no function and no checker for this row
+T-A-018	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-019	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-019	b	yes (cites W20 W22 L16, all above it)
+T-A-019	c	not checked: no function and no checker for this row
+T-A-019	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-020	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-020	b	yes (cites W18 L22, all above it)
+T-A-020	c	not checked: no function and no checker for this row
+T-A-020	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-021	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-021	b	yes (cites L20 K10, all above it)
+T-A-021	c	not checked: no function and no checker for this row
+T-A-021	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-022	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-022	b	yes (cites W13 W20, all above it)
+T-A-022	c	not checked: no function and no checker for this row
+T-A-022	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-023	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-023	b	yes (cites W22 W23, all above it)
+T-A-023	c	not checked: no function and no checker for this row
+T-A-023	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-024	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-024	b	yes (cites W18 W22, all above it)
+T-A-024	c	not checked: no function and no checker for this row
+T-A-024	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-025	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-025	b	yes (cites W20 W21 L16, all above it)
+T-A-025	c	not checked: no function and no checker for this row
+T-A-025	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-003	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-003	b	yes (cites L01, all above it)
+T-B-003	c	not checked: no function and no checker for this row
+T-B-003	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-026	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-026	b	yes (cites W13 A08 L21 L23, all above it)
+T-A-026	c	not checked: no function and no checker for this row
+T-A-026	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-004	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-004	b	yes (cites W13 L21, all above it)
+T-B-004	c	not checked: no function and no checker for this row
+T-B-004	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-005	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-005	b	yes (cites C11 L03 L04 R08; layer 2, one block: each a row of layer 1 or 2)
+T-B-005	c	not checked: no function and no checker for this row
+T-B-005	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-006	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-006	b	yes (cites C11 L03 L04 R08 R09; layer 2, one block: each a row of layer 1 or 2)
+T-B-006	c	not checked: no function and no checker for this row
+T-B-006	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-007	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-007	b	yes (cites W23 W21 L03; layer 2, one block: each a row of layer 1 or 2)
+T-B-007	c	not checked: no function and no checker for this row
+T-B-007	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-008	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-008	b	yes (cites W12 W13, all above it)
+T-B-008	c	not checked: no function and no checker for this row
+T-B-008	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-027	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-027	b	yes (cites W10 W23, all above it)
+T-A-027	c	not checked: no function and no checker for this row
+T-A-027	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-028	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-028	b	yes (cites L01, all above it)
+T-A-028	c	not checked: no function and no checker for this row
+T-A-028	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-029	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-029	b	yes (cites W24 L03, all above it)
+T-A-029	c	not checked: no function and no checker for this row
+T-A-029	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-030	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-030	b	yes (cites W18 L22, all above it)
+T-A-030	c	not checked: no function and no checker for this row
+T-A-030	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-031	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-031	b	yes (cites W10 W23 C04, all above it)
+T-A-031	c	not checked: no function and no checker for this row
+T-A-031	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-032	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-032	b	yes (cites W13, all above it)
+T-A-032	c	not checked: no function and no checker for this row
+T-A-032	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-011	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-011	b	yes (cites C01 W10, all above it)
+T-B-011	c	not checked: no function and no checker for this row
+T-B-011	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-033	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-033	b	yes (cites W10 W23, all above it)
+T-A-033	c	not checked: no function and no checker for this row
+T-A-033	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-009	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-009	b	yes (cites W23 C11 R08 R09; layer 2, one block: each a row of layer 1 or 2)
+T-B-009	c	not checked: no function and no checker for this row
+T-B-009	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-034	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-034	b	yes (cites W10 W23, all above it)
+T-A-034	c	not checked: no function and no checker for this row
+T-A-034	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-012	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-012	b	yes (cites A02 C11, all above it)
+T-B-012	c	not checked: no function and no checker for this row
+T-B-012	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-035	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-035	b	yes (cites W13 C06, all above it)
+T-A-035	c	not checked: no function and no checker for this row
+T-A-035	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-013	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-013	b	yes (cites W13 L14; layer 2, one block: each a row of layer 1 or 2)
+T-B-013	c	not checked: no function and no checker for this row
+T-B-013	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-036	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-036	b	yes (cites C11 R08, all above it)
+T-A-036	c	not checked: no function and no checker for this row
+T-A-036	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-037	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-037	b	yes (cites C11 L04 R08 C08, all above it)
+T-A-037	c	not checked: no function and no checker for this row
+T-A-037	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-038	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-038	b	yes (cites C11 W14, all above it)
+T-A-038	c	not checked: no function and no checker for this row
+T-A-038	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-039	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-039	b	yes (cites W13 L15 L20, all above it)
+T-A-039	c	not checked: no function and no checker for this row
+T-A-039	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-040	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-040	b	yes (cites W10 W12 L20, all above it)
+T-A-040	c	not checked: no function and no checker for this row
+T-A-040	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-014	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-014	b	yes (cites C11 C08 L04, all above it)
+T-B-014	c	not checked: no function and no checker for this row
+T-B-014	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-015	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-015	b	yes (cites W12 W15 R11, all above it)
+T-B-015	c	not checked: no function and no checker for this row
+T-B-015	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-041	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-041	b	yes (cites W12 W23, all above it)
+T-A-041	c	not checked: no function and no checker for this row
+T-A-041	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-016	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-016	b	yes (cites C01 W10, all above it)
+T-B-016	c	not checked: no function and no checker for this row
+T-B-016	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-042	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-042	b	yes (cites W10 W23 C11, all above it)
+T-A-042	c	not checked: no function and no checker for this row
+T-A-042	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-017	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-017	b	yes (cites W23 C11 R05, all above it)
+T-B-017	c	not checked: no function and no checker for this row
+T-B-017	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-018	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-018	b	yes (cites W12 W13, all above it)
+T-B-018	c	not checked: no function and no checker for this row
+T-B-018	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-043	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-043	b	yes (cites W24 L03, all above it)
+T-A-043	c	not checked: no function and no checker for this row
+T-A-043	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-019	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-019	b	yes (cites W12 C11, all above it)
+T-B-019	c	not checked: no function and no checker for this row
+T-B-019	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-044	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-044	b	yes (cites W12 C11, all above it)
+T-A-044	c	not checked: no function and no checker for this row
+T-A-044	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-045	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-045	b	yes (cites W18 L22, all above it)
+T-A-045	c	not checked: no function and no checker for this row
+T-A-045	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-020	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-020	b	yes (cites W10 W23, all above it)
+T-B-020	c	not checked: no function and no checker for this row
+T-B-020	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-046	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-046	b	yes (cites W10, all above it)
+T-A-046	c	not checked: no function and no checker for this row
+T-A-046	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-047	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-047	b	yes (cites W10, all above it)
+T-A-047	c	not checked: no function and no checker for this row
+T-A-047	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-048	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-048	b	yes (cites W13 A08 L23, all above it)
+T-A-048	c	not checked: no function and no checker for this row
+T-A-048	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-021	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-021	b	yes (cites W10 W13 K12, all above it)
+T-B-021	c	not checked: no function and no checker for this row
+T-B-021	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-022	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-022	b	yes (cites W12 W18 W23; layer 2, one block: each a row of layer 1 or 2)
+T-B-022	c	not checked: no function and no checker for this row
+T-B-022	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-049	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-049	b	yes (cites W10, all above it)
+T-A-049	c	not checked: no function and no checker for this row
+T-A-049	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-050	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-050	b	yes (cites C11 L04 C08, all above it)
+T-A-050	c	not checked: no function and no checker for this row
+T-A-050	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-051	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-051	b	yes (cites W10 C11, all above it)
+T-A-051	c	not checked: no function and no checker for this row
+T-A-051	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-052	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-052	b	yes (cites W13, all above it)
+T-A-052	c	not checked: no function and no checker for this row
+T-A-052	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-023	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-023	b	yes (cites W12 W13; layer 2, one block: each a row of layer 1 or 2)
+T-B-023	c	not checked: no function and no checker for this row
+T-B-023	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-053	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-053	b	yes (cites W10, all above it)
+T-A-053	c	not checked: no function and no checker for this row
+T-A-053	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-054	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-054	b	yes (cites C11 W13, all above it)
+T-A-054	c	not checked: no function and no checker for this row
+T-A-054	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-055	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-055	b	yes (cites W10, all above it)
+T-A-055	c	not checked: no function and no checker for this row
+T-A-055	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-056	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-056	b	yes (cites W13, all above it)
+T-A-056	c	not checked: no function and no checker for this row
+T-A-056	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-057	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-057	b	yes (cites C11 W10, all above it)
+T-A-057	c	not checked: no function and no checker for this row
+T-A-057	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-058	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-058	b	yes (cites W13, all above it)
+T-A-058	c	not checked: no function and no checker for this row
+T-A-058	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-024	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-024	b	yes (cites W24 L10 L14, all above it)
+T-B-024	c	not checked: no function and no checker for this row
+T-B-024	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-059	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-059	b	yes (cites W23 W10 W24, all above it)
+T-A-059	c	not checked: no function and no checker for this row
+T-A-059	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-060	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-060	b	yes (cites W10, all above it)
+T-A-060	c	not checked: no function and no checker for this row
+T-A-060	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-025	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-025	b	yes (cites W10 W24, all above it)
+T-B-025	c	not checked: no function and no checker for this row
+T-B-025	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-061	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-061	b	yes (cites W10, all above it)
+T-A-061	c	not checked: no function and no checker for this row
+T-A-061	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-026	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-026	b	yes (cites C11 L04 R08, all above it)
+T-B-026	c	not checked: no function and no checker for this row
+T-B-026	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-027	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-027	b	yes (cites W12 W13, all above it)
+T-B-027	c	not checked: no function and no checker for this row
+T-B-027	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-A-062	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-A-062	b	yes (cites W12 W15 W24, all above it)
+T-A-062	c	not checked: no function and no checker for this row
+T-A-062	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-001	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-001	b	yes (cites W22 W23 L06, all above it)
+T-L-001	c	not checked: no function and no checker for this row
+T-L-001	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-002	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-002	b	yes (cites W15 W23 L06, all above it)
+T-L-002	c	not checked: no function and no checker for this row
+T-L-002	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-003	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-003	b	yes (cites W10 W23 C11, all above it)
+T-L-003	c	not checked: no function and no checker for this row
+T-L-003	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-004	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-004	b	yes (cites W13 W17 W23, all above it)
+T-L-004	c	not checked: no function and no checker for this row
+T-L-004	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-005	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-005	b	yes (cites W22 W23 L21, all above it)
+T-L-005	c	not checked: no function and no checker for this row
+T-L-005	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-006	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-006	b	yes (cites W12 W13 W24, all above it)
+T-L-006	c	not checked: no function and no checker for this row
+T-L-006	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-007	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-007	b	yes (cites C11 L04 R08, all above it)
+T-L-007	c	not checked: no function and no checker for this row
+T-L-007	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-008	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-008	b	yes (cites W12 W15 C11, all above it)
+T-L-008	c	not checked: no function and no checker for this row
+T-L-008	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-009	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-009	b	yes (cites W13 W15 W24 L14, all above it)
+T-L-009	c	not checked: no function and no checker for this row
+T-L-009	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-010	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-010	b	yes (cites W06 W13 W24, all above it)
+T-L-010	c	not checked: no function and no checker for this row
+T-L-010	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-011	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-011	b	yes (cites W15 W18 L22, all above it)
+T-L-011	c	not checked: no function and no checker for this row
+T-L-011	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-012	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-012	b	yes (cites W20 W18, all above it)
+T-L-012	c	not checked: no function and no checker for this row
+T-L-012	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-013	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-013	b	yes (cites W10 W12 C11 R08 W24, all above it)
+T-L-013	c	not checked: no function and no checker for this row
+T-L-013	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-014	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-014	b	yes (cites W12 W24, all above it)
+T-L-014	c	not checked: no function and no checker for this row
+T-L-014	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-015	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-015	b	yes (cites W10 C01, all above it)
+T-L-015	c	not checked: no function and no checker for this row
+T-L-015	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-016	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-016	b	yes (cites W17 L13, all above it)
+T-L-016	c	not checked: no function and no checker for this row
+T-L-016	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-017	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-017	b	yes (cites W15 L13, all above it)
+T-L-017	c	not checked: no function and no checker for this row
+T-L-017	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-018	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-018	b	yes (cites W13 W17, all above it)
+T-L-018	c	not checked: no function and no checker for this row
+T-L-018	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-019	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-019	b	yes (cites W13 W24 K12, all above it)
+T-L-019	c	not checked: no function and no checker for this row
+T-L-019	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-020	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-020	b	yes (cites C11 R08, all above it)
+T-L-020	c	not checked: no function and no checker for this row
+T-L-020	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-021	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-021	b	yes (cites W15 W17 L13, all above it)
+T-L-021	c	not checked: no function and no checker for this row
+T-L-021	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-022	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-022	b	yes (cites W21 R09, all above it)
+T-L-022	c	not checked: no function and no checker for this row
+T-L-022	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-023	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-023	b	yes (cites W12 W15 W24, all above it)
+T-L-023	c	not checked: no function and no checker for this row
+T-L-023	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-024	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-024	b	yes (cites W12 W15, all above it)
+T-L-024	c	not checked: no function and no checker for this row
+T-L-024	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-025	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-025	b	yes (cites W21 L18, all above it)
+T-L-025	c	not checked: no function and no checker for this row
+T-L-025	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-026	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-026	b	yes (cites W13 W20 L16, all above it)
+T-L-026	c	not checked: no function and no checker for this row
+T-L-026	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-027	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-027	b	yes (cites W13 W17 K09, all above it)
+T-L-027	c	not checked: no function and no checker for this row
+T-L-027	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-028	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-028	b	yes (cites W24 L22, all above it)
+T-L-028	c	not checked: no function and no checker for this row
+T-L-028	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-029	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-029	b	yes (cites W15 K02 L22, all above it)
+T-L-029	c	not checked: no function and no checker for this row
+T-L-029	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-030	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-030	b	yes (cites W20 L22, all above it)
+T-L-030	c	not checked: no function and no checker for this row
+T-L-030	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-031	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-031	b	yes (cites W13 L14, all above it)
+T-L-031	c	not checked: no function and no checker for this row
+T-L-031	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-032	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-032	b	yes (cites W17 W18 L18 L19, all above it)
+T-L-032	c	not checked: no function and no checker for this row
+T-L-032	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-033	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-033	b	yes (cites W06 W13, all above it)
+T-L-033	c	not checked: no function and no checker for this row
+T-L-033	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-034	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-034	b	yes (cites W17 W18 K09, all above it)
+T-L-034	c	not checked: no function and no checker for this row
+T-L-034	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-035	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-035	b	yes (cites W13 W17 K09, all above it)
+T-L-035	c	not checked: no function and no checker for this row
+T-L-035	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-036	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-036	b	yes (cites C11 L15, all above it)
+T-L-036	c	not checked: no function and no checker for this row
+T-L-036	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-037	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-037	b	yes (cites W12 W24, all above it)
+T-L-037	c	not checked: no function and no checker for this row
+T-L-037	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-038	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-038	b	yes (cites W01 W20, all above it)
+T-L-038	c	not checked: no function and no checker for this row
+T-L-038	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-039	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-039	b	yes (cites L01; layer 2, one block: each a row of layer 1 or 2)
+T-L-039	c	not checked: no function and no checker for this row
+T-L-039	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-040	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-040	b	yes (cites W11 L16 K01 K05, all above it)
+T-L-040	c	not checked: no function and no checker for this row
+T-L-040	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-041	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-041	b	yes (cites W20 L20, all above it)
+T-L-041	c	not checked: no function and no checker for this row
+T-L-041	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-042	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-042	b	yes (cites W13 W15 W17, all above it)
+T-L-042	c	not checked: no function and no checker for this row
+T-L-042	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-043	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-043	b	yes (cites W10 W15 W24 C01 C04, all above it)
+T-L-043	c	not checked: no function and no checker for this row
+T-L-043	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-044	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-044	b	yes (cites C11 L15, all above it)
+T-L-044	c	not checked: no function and no checker for this row
+T-L-044	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-045	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-045	b	yes (cites W13 C11 L07 L21 W24, all above it)
+T-L-045	c	not checked: no function and no checker for this row
+T-L-045	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-046	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-046	b	yes (cites W21 W24 R09 W12 W20, all above it)
+T-L-046	c	not checked: no function and no checker for this row
+T-L-046	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-047	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-047	b	yes (cites W08 W11 W13 C11 R12, all above it)
+T-L-047	c	not checked: no function and no checker for this row
+T-L-047	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-L-048	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-L-048	b	yes (cites W13 W22, all above it)
+T-L-048	c	not checked: no function and no checker for this row
+T-L-048	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-K-001	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-001	b	yes (cites W10 W12 C01; layer 2, one block: each a row of layer 1 or 2)
+T-K-001	c	not checked: no function and no checker for this row
+T-K-001	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-K-002	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-002	b	yes (cites W10 W11 W12; layer 2, one block: each a row of layer 1 or 2)
+T-K-002	c	not checked: no function and no checker for this row
+T-K-002	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-K-003	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-003	b	yes (cites W10 W12 W13; layer 2, one block: each a row of layer 1 or 2)
+T-K-003	c	not checked: no function and no checker for this row
+T-K-003	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-K-004	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-004	b	yes (cites W10 W12 W24; layer 2, one block: each a row of layer 1 or 2)
+T-K-004	c	not checked: no function and no checker for this row
+T-K-004	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-K-005	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-005	b	yes (cites W10 C01; layer 2, one block: each a row of layer 1 or 2)
+T-K-005	c	yes (1 kind test passes: t_k_005_two_choices_is_the_dots_0_and_1_and_nothing_else_c01_under_it)
+T-K-005	e	not checked: function (none exists), clause rows in a candidate (none until CC1B); present: 1 kind test (t_k_005_c01)
+T-K-006	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-006	b	yes (cites W06 W07 W10; layer 2, one block: each a row of layer 1 or 2)
+T-K-006	c	yes (1 kind test passes: t_k_006_a_line_of_numbers_is_positions_from_an_origin_at_a_measure)
+T-K-006	e	not checked: function (none exists), clause rows in a candidate (none until CC1B); present: 1 kind test (t_k_006)
+T-K-007	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-007	b	yes (cites W10 C04; layer 2, one block: each a row of layer 1 or 2)
+T-K-007	c	yes (1 kind test passes: t_k_007_an_order_is_before_and_after_read_and_no_distance_c04_under_it)
+T-K-007	e	not checked: function (none exists), clause rows in a candidate (none until CC1B); present: 1 kind test (t_k_007_c04)
+T-K-008	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-008	b	yes (cites W10 C02 C03 C05 C11; layer 2, one block: each a row of layer 1 or 2)
+T-K-008	c	yes (3 kind tests pass: t_k_008_classes_written_as_a_mixed_set_c05, t_k_008_classes_written_as_dots_c02, t_k_008_classes_written_as_segments_with_split_dots_c03)
+T-K-008	e	not checked: function (none exists), clause rows in a candidate (none until CC1B); present: 3 kind tests (t_k_008_c05, t_k_008_c02, t_k_008_c03)
+T-K-009	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-009	b	yes (cites W10 W24; layer 2, one block: each a row of layer 1 or 2)
+T-K-009	c	yes (1 kind test passes: t_k_009_injective_values_is_one_dot_per_thing)
+T-K-009	e	not checked: function (none exists), clause rows in a candidate (none until CC1B); present: 1 kind test (t_k_009)
+T-K-010	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-010	b	yes (cites W12 W13, all above it)
+T-K-010	c	not checked: no function and no checker for this row
+T-K-010	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-K-011	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-011	b	yes (cites W12 W13, all above it)
+T-K-011	c	not checked: no function and no checker for this row
+T-K-011	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-K-012	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-012	b	yes (cites W12 W13, all above it)
+T-K-012	c	not checked: no function and no checker for this row
+T-K-012	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-K-013	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-013	b	yes (cites W12 W13, all above it)
+T-K-013	c	not checked: no function and no checker for this row
+T-K-013	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-K-014	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-014	b	yes (cites W12 W13, all above it)
+T-K-014	c	not checked: no function and no checker for this row
+T-K-014	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-K-015	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-015	b	yes (cites W12 W13, all above it)
+T-K-015	c	not checked: no function and no checker for this row
+T-K-015	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-K-016	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-016	b	yes (cites W12 W13, all above it)
+T-K-016	c	not checked: no function and no checker for this row
+T-K-016	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-K-017	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-017	b	yes (cites W12 W13, all above it)
+T-K-017	c	not checked: no function and no checker for this row
+T-K-017	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-K-018	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-018	b	yes (cites W12 W13, all above it)
+T-K-018	c	not checked: no function and no checker for this row
+T-K-018	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-K-019	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-019	b	yes (cites W12 W13, all above it)
+T-K-019	c	not checked: no function and no checker for this row
+T-K-019	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-K-020	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-020	b	yes (cites W12 W13, all above it)
+T-K-020	c	not checked: no function and no checker for this row
+T-K-020	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-K-021	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-021	b	yes (cites W12 W13, all above it)
+T-K-021	c	not checked: no function and no checker for this row
+T-K-021	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-K-022	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-022	b	yes (cites W12 W13, all above it)
+T-K-022	c	not checked: no function and no checker for this row
+T-K-022	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-K-023	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-023	b	yes (cites W12 W13, all above it)
+T-K-023	c	not checked: no function and no checker for this row
+T-K-023	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-K-024	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-024	b	yes (cites W12 W13, all above it)
+T-K-024	c	not checked: no function and no checker for this row
+T-K-024	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-K-025	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-K-025	b	yes (cites W12 W13, all above it)
+T-K-025	c	not checked: no function and no checker for this row
+T-K-025	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-028	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-028	b	yes (cites W18 W20 W21 L15 C11, all above it)
+T-B-028	c	not checked: no function and no checker for this row
+T-B-028	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-029	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-029	b	yes (cites C16 C11 W18 R08, all above it)
+T-B-029	c	not checked: no function and no checker for this row
+T-B-029	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-030	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-030	b	yes (cites W13 L14, all above it)
+T-B-030	c	not checked: no function and no checker for this row
+T-B-030	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+T-B-031	a	not checked: no function: the code's calls are the verdict and the module holds the words and C06 to C11 only
+T-B-031	b	yes (cites C11 L03 L04 R08; layer 2, one block: each a row of layer 1 or 2)
+T-B-031	c	not checked: no function and no checker for this row
+T-B-031	e	not checked: function (none exists), clause rows in a candidate (none until CC1B), checker (none exists)
+W01-a	m	yes (gave (True, True))
+W01-a#2	m	yes (refused: distinction: d(a, b) = 0 with d(b, c) = 0 gives d(a, c) = 0 fails for 'a', 'b', 'c')
+W03-a	m	yes (gave True)
+W06-a	m	yes (gave True)
+W08-a	m	yes (gave 1)
+W08-a#2	m	yes (gave 5)
+W08-b	m	yes (gave 0)
+W08-c	m	yes (refused: line: a segment runs from its start to its stop)
+W08-c#2	m	yes (gave 'segment')
+W10-a	m	yes (refused: dimension: the mark 2.95 names no dot at the measure 0.1)
+W10-a#2	m	yes (gave 29)
+W13-a	m	yes (gave ('EMi', 'EM'))
+W13-b	m	yes (refused: world: the nesting links lk1, lk2 place 'e1' inside itself (e1 in e2 by lk1; e2 in e1 by lk2))
+W13-b#2	m	yes (gave True)
+W15-a	m	yes (gave (0, 0))
+W15-a#2	m	yes (gave 1)
+W16-a	m	yes (gave True)
+W16-a#2	m	yes (gave 0)
+W17-b	m	yes (gave (True, False, True))
+W17-c	m	yes (gave (('root',), 'undefined'))
+W18-c	m	yes (refused: representation: a representation needs its identity)
+W19-a	m	yes (gave (('o',), False))
+W19-a#2	m	yes (gave (2, True))
+W20-a	m	yes (gave 1)
+W20-a#2	m	yes (refused: observation: an observation needs its identity)
+W22-a	m	yes (refused: representation: it is not nested in its holder)
+W22-a#2	m	yes (gave True)
+C07-c	m	yes (gave ('e1',))
+V-a	m	not run: no function takes an act's own view, marks a terminal, climbs in turn or stamps (the 423 pass, V-a: both views hold the point and neither is inside the other)
+COUNTS	-	COUNTS a: yes 30, no 0, not checked 243 | b: yes 273, no 0, not checked 0 | c: yes 40, no 0, not checked 233 | e: yes 0, no 0, not checked 273
+CHAIN	-	CHAIN yes
+live tie	-	live tie: 0 differences

@@ -1,0 +1,1 @@
+each room is a space of its own from x 1 y 1; a door is a link between a cell of one room and a cell of another; the facing is kept through a door; the last room is the end

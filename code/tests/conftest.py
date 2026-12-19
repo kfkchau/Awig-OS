@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: test-tooling · CORPUS-CLASS: test · a pytest-loaded runner-path shim
+# Awig OS provenance · FRAME: test-tooling · CORPUS-CLASS: test · a pytest-loaded runner-path shim
 # for the stranger's plain in-repo run: it puts the repository ROOT (the directory that contains
 # tools/ and src/) and the tests/ directory on sys.path so `import tools...` and the sibling test
 # helpers (era_pin, ...) resolve with no PYTHONPATH incantation. NON-GOAL: no offensive capability;

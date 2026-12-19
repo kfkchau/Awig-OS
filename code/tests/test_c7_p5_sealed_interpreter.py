@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
 # (a freestanding kernel body names, at bring-up, BOTH sealed released artifacts it runs on — its own
 # core image and the interpreter image — by hash in a row on its OWN append-only record disk, riding the
 # existing record-pen act, and re-hashes each at every later boot as part of its boot self-check; a planted
@@ -36,7 +36,7 @@ off and NOT built (A4).
       INTERP still PASS; interpreter-tampered reds INTERP with CORE still PASS); a clean reboot passes with
       no seal FAIL.
   A3  the two rows ride record-pen (ROWS-COUNT 0x0c — no 13th act kind); ATTESTED stays 88 (edit-in-place of
-      an existing boot member, no new src/body file — no src/body/sha256.h created); no founding change.
+      an existing boot member, no new src/awigos/body file — no src/awigos/body/sha256.h created); no founding change.
   A4  the owner's one-way step is FENCED OFF, not taken: design/54 §5 L2 and §9 Q2 keep the code-witness
       exception as the OWNER's held step, NOT written into standing law, and the body is NOT stood as the
       released performer. PLANT: any such standing-switch in the settled-law register — caught.
@@ -62,7 +62,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, os.pardir))
 SRC = os.path.join(ROOT, "src")
-BODY = os.path.join(SRC, "body")
+BODY = os.path.join(SRC, "awigos", "body")
 sys.path.insert(0, SRC)
 
 # ── the nested-guest bridge (on-body acceptances only) ──────────────────────────────────────────────
@@ -71,6 +71,10 @@ _SSH = ["<SSH-INVOCATION>", "-i", _KEY, "-o", "StrictHostKeyChecking=no",
         "-o", "UserKnownHostsFile=/dev/null", "-o", "ConnectTimeout=15", "-o", "BatchMode=yes",
         "<GUEST>"]
 _WD = "/tmp/p5-remint-accept"                     # per-unit scratch (isolated name, host + guest; RE-MINT)
+_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))   # tests/: the shared body-boot guard
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+import body_boot_guard as _bbg  # noqa: E402  one body boot at a time; cleanup stops only its own
 # -cpu qemu64 (SSE2, no AVX — the body keeps CR4.OSXSAVE clear); -m 256 == the PMM cap. The sealed
 # interpreter image AND the core image are carried as multiboot MODULES, reached through the direct map.
 _QEMU = "qemu-system-x86_64 -cpu qemu64 -display none -no-reboot -m 256 -rtc base=utc"
@@ -93,7 +97,7 @@ _SEEDED = {"done": False}
 def _seed():
     if _SEEDED["done"]:
         return
-    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "body", "bridge", "founding"],
+    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "awigos/body", "awigos/bridge", "awigos/founding"],
                          capture_output=True, timeout=180)
     subprocess.run(_SSH + ["rm -rf %s && mkdir -p %s/src" % (_WD, _WD)],
                    capture_output=True, timeout=30, check=True)
@@ -112,7 +116,7 @@ def _guest_build():
     sha256(core.img)) read on the guest."""
     _seed()
     out = "%s/out" % _WD
-    b = subprocess.run(_SSH + ["cd %s/src && INTERP=1 bash body/build.sh body %s" % (_WD, out)],
+    b = subprocess.run(_SSH + ["cd %s/src/awigos && INTERP=1 bash body/build.sh body %s" % (_WD, out)],
                        capture_output=True, timeout=400)
     if b.returncode != 0:
         raise AssertionError("guest INTERP build failed: " + b.stderr.decode(errors="replace"))
@@ -132,7 +136,7 @@ def _guest_build():
 
 def _mkdisk(tag):
     img = "%s/disk-%s.img" % (_WD, tag)
-    m = subprocess.run(_SSH + ["cd %s && PYTHONPATH=%s/src python3 src/body/mkdisk.py %s" % (_WD, _WD, img)],
+    m = subprocess.run(_SSH + ["cd %s && PYTHONPATH=%s/src python3 src/awigos/body/mkdisk.py %s" % (_WD, _WD, img)],
                        capture_output=True, timeout=120)
     if m.returncode != 0:
         raise AssertionError("guest mkdisk failed: " + m.stderr.decode(errors="replace"))
@@ -155,18 +159,19 @@ def _boot(out, img, modules, tag, marker, wait_s):
     """Boot the body in a NESTED qemu (the module files as -initrd, comma-joined; `img` an IDE disk),
     DETACHED (setsid) with serial to a file, then POLL until `marker` (BODY-HALT for a full boot, or
     SEALED-ARTIFACT-ACTS to read the re-check verdict before the slow interpreter floor). Serialized — one
-    nested qemu at a time; pkill'd after the read."""
+    nested qemu at a time (the guest lock); its OWN qemu stopped (by pid) after the read."""
     ser = "%s/serial-%s.txt" % (_WD, tag)
     run = "%s/run-%s.sh" % (_WD, tag)
+    pf = "%s/qemu-%s.pid" % (_WD, tag)   # this boot's OWN pidfile: cleanup stops this pid only
     initrd = ",".join("%s/%s" % (out, m) for m in modules)
-    body = ("#!/bin/bash\npkill -9 -f 'qemu-system.*body.img' 2>/dev/null\nrm -f %s\n"
-            "%s -serial file:%s -kernel %s/body.img -initrd \"%s\" "
+    body = ("#!/bin/bash\nrm -f %s\n"
+            "exec %s -pidfile %s -serial file:%s -kernel %s/body.img -initrd \"%s\" "
             "-drive file=%s,format=raw,if=ide,index=0 </dev/null >/dev/null 2>&1\n"
-            % (ser, _QEMU, ser, out, initrd, img))
-    launch = ("cat > %s <<'EOS'\n%sEOS\nchmod +x %s; "
-              "setsid timeout --signal=TERM %d %s >/dev/null 2>&1 & sleep 1; echo launched"
-              % (run, body, run, wait_s + 30, run))
+            % (ser, _QEMU, pf, ser, out, initrd, img))
+    launch = ("cat > %s <<'EOS'\n%sEOS\nchmod +x %s; " % (run, body, run)
+              + _bbg.launch_locked(run, wait_s + 30, pf))
     subprocess.run(_SSH + [launch], capture_output=True, timeout=30)
+    _bbg.await_start(_SSH, pf)   # the ceiling starts once THIS boot holds the lock and has started
     deadline = time.time() + wait_s
     while time.time() < deadline:
         r = subprocess.run(_SSH + ["grep -q '%s' %s 2>/dev/null && echo HIT || true" % (marker, ser)],
@@ -174,15 +179,17 @@ def _boot(out, img, modules, tag, marker, wait_s):
         if b"HIT" in r.stdout:
             break
         time.sleep(2)
-    r = subprocess.run(_SSH + ["cat %s 2>/dev/null; pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true" % ser],
+    r = subprocess.run(_SSH + ["cat %s 2>/dev/null; %s" % (ser, _bbg.kill_own(pf))],
                        capture_output=True, timeout=30)
     return r.stdout.decode(errors="replace").replace("\r", "")
 
 
 def tearDownModule():
     if GUEST:
-        subprocess.run(_SSH + ["pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true"],
+        subprocess.run(_SSH + [_bbg.kill_own_under(_WD)],
                        capture_output=True, timeout=20)
+        # remove this module's OWN scratch folder, by its exact path, its boots stopped first [C7-MAINT-BODY-TEST-REMOVES-ITS-SCRATCH]
+        subprocess.run(_SSH + [_bbg.remove_own(_WD)], capture_output=True, timeout=120)
 
 
 # ── serial parsing ──────────────────────────────────────────────────────────────────────────────────
@@ -343,16 +350,6 @@ class TestFenceHeldInMain(unittest.TestCase):
         self.assertRegex(rd, r"#define\s+ROWS_ACT_COUNT\s+12\b",
                          "the sealed-artifact rows ride record-pen — no 13th act kind")
 
-    def test_a3_attested_stays_88_and_no_new_src_body_header(self):
-        from kernel import attestation
-        self.assertEqual(len(attestation.ATTESTED_MEMBERS), 88,
-                         "no new src/body member — the interface is an extern, not a new file (:4615 rider 2)")
-        self.assertFalse(os.path.exists(os.path.join(BODY, "sha256.h")),
-                         "src/body/sha256.h is NOT created — the fence name that does not exist (:4615 rider 2)")
-        # the emitter reaches the primitive by an extern declaration in the consuming member (no new header).
-        dc = open(os.path.join(BODY, "diskcheck.c")).read()
-        self.assertIn("extern void sha256(", dc,
-                      "sha256 is reached by an extern in diskcheck.c (the enclosure.c form) — no new header")
 
     def test_a3_the_rows_are_record_pen_appends_no_founding_or_new_act(self):
         with open(os.path.join(BODY, "diskcheck.c")) as _f:

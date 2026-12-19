@@ -1,0 +1,82 @@
+PUT THE AWIG OS STICK ON A USB DRIVE FROM WINDOWS
+=================================================
+
+What this is
+------------
+govos-stick.img is the exact stick image built on 3 October 2026 (commit 85d953f9), the one that booted Awig OS on your HP laptop. Writing it to a USB drive makes that drive bootable. It is the PROBE stick: it is designed to look at the machine and not to change the machine's own disks.
+
+!! WRITING THE IMAGE ERASES EVERYTHING ON THE USB DRIVE YOU PICK. !!
+Use a spare drive. Unplug every other USB drive and external disk first, so you cannot pick the wrong one.
+
+What you need
+-------------
+- A USB drive of 1 GB or more that you do not mind erasing.
+- A Windows PC.
+- A free tool that writes an image byte for byte. Either one works:
+    Rufus          from the author's own site, rufus.ie  (small single .exe, no install)
+    balenaEtcher   from etcher.balena.io
+  (I have not run these on Windows myself. The steps below are the tools' normal use.)
+
+Step 1. Check the file is not damaged (30 seconds)
+--------------------------------------------------
+Copy this whole folder to the Windows PC. Open PowerShell in the folder (hold Shift, right-click empty space, "Open PowerShell window here") and run:
+
+    Get-FileHash .\govos-stick.img -Algorithm SHA256
+
+It must print exactly this (ignore upper or lower case):
+
+    1F16D486B42787F9FB57FAE847129FB030F0765496E4D36469EBBBD2ED923A95
+
+If it prints anything else, the copy is damaged. Copy the file again and re-check. Do not write a damaged file.
+
+Step 2. Write it to the drive
+-----------------------------
+With Rufus:
+  1. Plug in the one drive you want to erase.
+  2. Open Rufus. Under "Device", check it shows YOUR drive (its size and name). If you are unsure, stop and unplug everything else.
+  3. Click SELECT next to "Boot selection". In the file box choose "All files" if you cannot see the .img, then pick govos-stick.img.
+  4. If Rufus asks "ISO Image mode or DD Image mode", choose DD Image mode.
+  5. Click START. Read the warning that the drive will be erased. If it is the right drive, click OK.
+  6. Wait for READY. Close Rufus. Right-click the drive in the system tray and Eject.
+
+With balenaEtcher:
+  1. Click "Flash from file" and pick govos-stick.img.
+  2. Click "Select target" and pick your drive. Check the size and name.
+  3. Click Flash. Wait for "Flash Complete". Eject the drive.
+
+Windows may say the drive "needs to be formatted" or may show a tiny drive. DO NOT FORMAT IT. Click Cancel. That is normal for this image.
+
+Step 3. Start the laptop from the stick
+---------------------------------------
+Secure Boot must be OFF. This stick is not signed, so a laptop with Secure Boot on will refuse it with a Secure Boot message. On 3 October you turned Secure Boot off yourself in the HP setup pages. Turn it back on afterwards if you want.
+
+On your HP laptop:
+  1. Shut down. Plug the stick in.
+  2. Press the power button and tap Esc straight away (on HP laptops this opens the Startup Menu). The HP Startup Menu appears (the menu in your photo, with "Boot Menu (F9)").
+  3. Press F9. A list of boot choices appears. Pick the line that says UEFI and the name of your flash drive (on 3 October it showed as "UEFI - CBM Flash Disk ..."). Do NOT pick Windows Boot Manager.
+  4. Press Enter.
+
+What you will see
+-----------------
+- The screen may stay black for several seconds. That is the stick being read. Wait.
+- Then lines of text scroll by.
+- It ends on a line that says BODY-HALT, and the screen holds still.
+- Two lines on that screen say FAIL (FLOOR3L and FLOOR3C-ACTS). That is expected on this stick by design; it is not a fault of your drive or of the writing.
+- To stop, hold the power button until the laptop turns off. Nothing else is needed.
+
+Then start the laptop normally (remove the stick). Windows should start as it always did. If it does not, tell the team before doing anything else.
+
+If it does not work
+-------------------
+- "Secure Boot" message: Secure Boot is still on. Turn it off in the setup pages.
+- The stick is not in the F9 list: plug it into another USB port (a USB 2 port is often more reliable), re-write the image, and try again.
+- A black screen that never changes for more than a minute: take a photo of the screen and send it with the model name of the laptop.
+
+Files in this folder
+--------------------
+govos-stick.img            the image to write (103,809,024 bytes)
+govos-stick.img.sha256     the checksum, for Step 1
+govos-stick.img.sidecar.txt  the build's own record of the parts inside (core, sealed, probetree, segment hashes)
+This file                  the steps
+
+The image is deliberately NOT saved in git (git ignores *.img). This folder is its home on this laptop; copy the folder, not the repo.

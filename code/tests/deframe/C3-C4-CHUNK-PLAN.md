@@ -1,6 +1,6 @@
-<!-- gov-os provenance · systems-architecture documentation · the chunked launch plan for campaigns 3 and 4, structured to keep a capable model alive through the classifier. -->
+<!-- Awig OS provenance · systems-architecture documentation · the chunked launch plan for campaigns 3 and 4, structured to keep a capable model alive through the classifier. -->
 <!-- doc: class=CANON status=LIVE supersedes=- superseded-by=- verified=2026-07-25 -->
-# GOV-OS — C3 / C4 launch, chunked to survive the safeguard
+# AWIG OS — C3 / C4 launch, chunked to survive the safeguard
 
 The depth (C3) and proof (C4) campaigns are the two whose *subject* — replacing kernel
 subsystems behind unchanged interfaces, taking custody of real resources, chained-and-signed

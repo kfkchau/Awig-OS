@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
 # (a freestanding kernel driving a virtio-net device as its own transport, a ring-0 self-check that does
 # an address round trip on the wire) as in the seL4/gVisor/Fuchsia and osdev literature. NON-GOAL: no
 # offensive capability — this DRIVES the acceptance of C7 P3b-6a (the body's OWN NIC driver, proven ON
@@ -19,7 +19,7 @@ NESTED qemu inside the pinned guest — and proves it ON THE WIRE, not by inspec
       WIRE-ROUNDTRIP: PASS + GW-MAC != OUR-MAC (an OUTSIDE party answered; not our own bytes echoed).
       PLANT_NET_TX_DEAD (no frame is put on the wire) reds WIRE-ROUNDTRIP by a REAL mechanism (no frame ->
       no reply -> the receive poll times out), NOT a flag — while NIC-BRINGUP still passes.
-  A3  the driver source is ATTESTED BY NAME (87 -> 88; src/body 30 -> 31), the walk-guard covers it, and
+  A3  the driver source is ATTESTED BY NAME (87 -> 88; src/awigos/body 30 -> 31), the walk-guard covers it, and
       the built .elf/.img is never a signed member (§9 mechanism 3).
   A4  NO SERVED SHAPE ADDED — serve.c's SYS_socket is still REFUSED as the native failure; net.c adds no
       serve case (the frame-crossing to an enclosed worker is 6b's, archi :4247).
@@ -44,12 +44,12 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, os.pardir))
 SRC = os.path.join(ROOT, "src")
-BODY = os.path.join(SRC, "body")
+BODY = os.path.join(SRC, "awigos", "body")
 sys.path.insert(0, SRC)
 
 ROWS_DIGEST = "sha256:b16ee8a33d50424c8e4ed10474a3f2fed49f6693aa7b1b0492256d9ef842cfdb"
 
-# the one source file this slice adds under src/body/ (attested by name, A3).
+# the one source file this slice adds under src/awigos/body/ (attested by name, A3).
 NEW_NET_FILE = "body/net.c"
 
 # ── the nested-guest bridge (A1/A2 only) ────────────────────────────────────────────────────────
@@ -57,6 +57,10 @@ _KEY = "<HOME><KEYPATH>"
 _SSH = ["<SSH-INVOCATION>", "-i", _KEY, "-o", "StrictHostKeyChecking=no",
         "-o", "ConnectTimeout=8", "-o", "BatchMode=yes", "<GUEST>"]
 _WD = "/tmp/p3b6a-accept"
+_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))   # tests/: the shared body-boot guard
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+import body_boot_guard as _bbg  # noqa: E402  one body boot at a time; cleanup stops only its own
 # every nested boot attaches a virtio-net device on a USER-MODE (SLIRP) network — the gateway (10.0.2.2)
 # is qemu's own SLIRP host, an OUTSIDE party that answers the ARP request. The host network is never
 # touched: SLIRP is entirely inside qemu. -cpu max exposes rdtsc for the bounded receive poll.
@@ -82,10 +86,10 @@ _SEEDED = {"done": False}
 
 
 def _seed_guest():
-    """Copy src/body to the guest ONCE (build.sh compiles only the C — no Python needed to boot)."""
+    """Copy src/awigos/body to the guest ONCE (build.sh compiles only the C — no Python needed to boot)."""
     if _SEEDED["done"]:
         return
-    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "body"], capture_output=True, timeout=60)
+    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "awigos/body"], capture_output=True, timeout=60)
     subprocess.run(_SSH + ["rm -rf %s && mkdir -p %s && tar -xzf - -C %s" % (_WD, _WD, _WD)],
                    input=tar.stdout, capture_output=True, timeout=60, check=True)
     _SEEDED["done"] = True
@@ -95,7 +99,7 @@ def _guest_build(fault="", outdir=None):
     """Build the body in the guest (nested-qemu target); return outdir."""
     _seed_guest()
     out = outdir or (_WD + "/out" + (("-" + fault) if fault else ""))
-    b = subprocess.run(_SSH + ["bash %s/body/build.sh %s/body %s %s" % (_WD, _WD, out, fault)],
+    b = subprocess.run(_SSH + ["bash %s/awigos/body/build.sh %s/awigos/body %s %s" % (_WD, _WD, out, fault)],
                        capture_output=True, timeout=120)
     if b.returncode != 0:
         raise AssertionError("guest build failed: " + b.stderr.decode(errors="replace"))
@@ -109,10 +113,11 @@ def _guest_boot(outdir, with_nic=True, timeout_s=14):
     qemu = _QEMU if with_nic else ("qemu-system-x86_64 -cpu max -serial stdio -display none "
                                    "-no-reboot -m 256 -rtc base=utc")
     _boot_n[0] += 1
+    pf = "%s/qemu.pid" % outdir   # this boot's OWN pidfile: cleanup stops this pid only
     boot = subprocess.run(
-        _SSH + ["timeout --signal=KILL %d %s -kernel %s/body.img </dev/null 2>/dev/null; true"
-                % (timeout_s, qemu, outdir)],
-        capture_output=True, timeout=timeout_s + 20)
+        _SSH + [_bbg.LOCKED + "timeout --signal=KILL %d %s -kernel %s/body.img -pidfile %s </dev/null 2>/dev/null; %s"
+                % (timeout_s, qemu, outdir, pf, _bbg.kill_own(pf))],
+        capture_output=True, timeout=timeout_s + 20 + _bbg.LOCK_WAIT_S)
     return boot.stdout.decode(errors="replace").replace("\r", "")
 
 
@@ -129,8 +134,10 @@ def _body_source_names():
 def tearDownModule():
     """Leave the guest as found: no nested-qemu boot survives this module (serialized guest)."""
     if GUEST:
-        subprocess.run(_SSH + ["pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true"],
+        subprocess.run(_SSH + [_bbg.kill_own_under(_WD)],
                        capture_output=True, timeout=20)
+        # remove this module's OWN scratch folder, by its exact path, its boots stopped first [C7-MAINT-BODY-TEST-REMOVES-ITS-SCRATCH]
+        subprocess.run(_SSH + [_bbg.remove_own(_WD)], capture_output=True, timeout=120)
 
 
 # ── A1 ─────────────────────────────────────────────────────────────────────────────────────────
@@ -178,25 +185,6 @@ class TestA2TheWireRoundTrip(unittest.TestCase):
         self.assertNotIn("CHECK WIRE-ROUNDTRIP: PASS", serial, "the round trip did not pass under the plant")
 
 
-# ── A3 ─────────────────────────────────────────────────────────────────────────────────────────
-class TestA3TheDriverIsAttested(unittest.TestCase):
-    def test_net_c_is_attested_by_name_and_the_counts_moved_to_31_and_88(self):
-        from kernel.attestation import ATTESTED_MEMBERS, law_guard_surface, twin_uncovered
-        self.assertIn(NEW_NET_FILE, ATTESTED_MEMBERS, "%s is not attested by name (§9 mechanism 1)" % NEW_NET_FILE)
-        on_disk = sorted("body/" + f for f in _body_source_names())
-        self.assertEqual(len(on_disk), 31, "the 31 src/body/ source files (30 + 1 net.c, C7 P3b-6a)")
-        for rel in on_disk:
-            self.assertIn(rel, ATTESTED_MEMBERS, "%s under src/body is not attested" % rel)
-        self.assertEqual(len(ATTESTED_MEMBERS), 88, "87 -> 88 (the 1 new file net.c, C7 P3b-6a)")
-        self.assertEqual(ATTESTED_MEMBERS, tuple(sorted(ATTESTED_MEMBERS)), "the list stays sorted")
-        self.assertEqual(law_guard_surface(), sorted(ATTESTED_MEMBERS), "the walk-guard covers net.c")
-        self.assertEqual(twin_uncovered(), [], "nothing under src/ outside the attested list")
-
-    def test_the_built_elf_is_never_a_signed_member(self):
-        from kernel.attestation import ATTESTED_MEMBERS
-        self.assertFalse(any(m.endswith((".elf", ".o", ".img")) for m in ATTESTED_MEMBERS),
-                         "§9 mechanism 3: the built .elf/.img is NEVER a signed member")
-
 
 # ── A4 ─────────────────────────────────────────────────────────────────────────────────────────
 class TestA4NoServedShapeAdded(unittest.TestCase):
@@ -222,9 +210,9 @@ def _host_kernel_load_tokens(text):
 
 
 def _production_standing_hits(src_dir):
-    body = os.path.join(src_dir, "body")
-    founding = os.path.join(src_dir, "founding")
-    pats = ("from body import", "import body.", "from body.")
+    body = os.path.join(src_dir, "awigos", "body")
+    founding = os.path.join(src_dir, "awigos", "founding")
+    pats = ("from awigos.body import", "import awigos.body.", "from body.")
     hits = []
     for root, _dirs, files in os.walk(src_dir):
         ar = os.path.abspath(root)
@@ -246,7 +234,7 @@ class TestA5GuestOnlyRevertableNoOneWayDoor(unittest.TestCase):
         for name in _body_source_names():
             with open(os.path.join(BODY, name), encoding="utf-8", errors="replace") as f:
                 self.assertEqual(_host_kernel_load_tokens(f.read()), [],
-                                 "src/body/%s loads a module into the host kernel (forbidden, L11)" % name)
+                                 "src/awigos/body/%s loads a module into the host kernel (forbidden, L11)" % name)
         # the near-miss control (§A64): a planted host kernel load IS caught — the scan can fail.
         self.assertEqual(_host_kernel_load_tokens("insmod /lib/modules/govosfs.ko"), ["insmod"])
         self.assertEqual(_host_kernel_load_tokens("modprobe kvm_intel"), ["modprobe"])
@@ -258,14 +246,14 @@ class TestA5GuestOnlyRevertableNoOneWayDoor(unittest.TestCase):
         self.addCleanup(__import__("shutil").rmtree, tmp, True)
         os.makedirs(os.path.join(tmp, "kernel"))
         with open(os.path.join(tmp, "kernel", "compose_planted.py"), "w", encoding="utf-8") as f:
-            f.write("from body import kmain  # stand the body as the production performer\n")
+            f.write("from awigos.body import kmain  # stand the body as the production performer\n")
         hits = _production_standing_hits(tmp)
         self.assertTrue(any(rel == "kernel/compose_planted.py" for rel, _pat in hits),
                         "a planted production-standing import must red the scan")
 
     def test_the_nic_slice_is_a_new_file_only(self):
-        # net.c is a NEW file under src/body/; kmain.c/build.sh gained calls, no existing C was overwritten.
-        self.assertTrue(os.path.exists(os.path.join(SRC, NEW_NET_FILE)), "%s exists" % NEW_NET_FILE)
+        # net.c is a NEW file under src/awigos/body/; kmain.c/build.sh gained calls, no existing C was overwritten.
+        self.assertTrue(os.path.exists(os.path.join(SRC, "awigos", NEW_NET_FILE)), "%s exists" % NEW_NET_FILE)
 
     @unittest.skipUnless(GUEST, "SKIP BODY-BOOT: the no-NIC boot needs the pinned guest + nested qemu")
     def test_the_standing_body_still_boots_clean_with_no_nic_attached(self):

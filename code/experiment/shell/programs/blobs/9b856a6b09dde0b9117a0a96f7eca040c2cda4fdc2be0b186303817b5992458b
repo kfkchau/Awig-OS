@@ -1,0 +1,1 @@
+limit >= 1 and 0 <= what the counter holds <= limit via C11 region, unit name via W07 unit; every change is an act recorded on the counter (a change-act: the counter and a signed delta), and what a counter holds is the sum of its change-acts, computed at every read by the module sum-of and never stored (NR-R7, 4 Dec 2026)

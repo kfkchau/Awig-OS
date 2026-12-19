@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test-tooling · OS-architecture
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test-tooling · OS-architecture
 # vocabulary (mount, native control, conformance scenario, fold, page cache). NON-GOAL: no
 # offensive capability of any kind — this DECLARES the conformance scenario set: the same POSIX
 # behaviour run on the governed mount AND on a native directory, the two compared. Full

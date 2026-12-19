@@ -1,0 +1,1 @@
+two ships, of 3 cells and of 2; a ship lies right or down from its first cell; a ship sunk is an act recorded with the size of the ship (a sinking), and the count of ships sunk is the count of the sinkings, computed at every read and never stored

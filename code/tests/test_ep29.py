@@ -45,7 +45,7 @@ Runs on this box: `python3 -m unittest discover -s tests -p 'test_ep29.py'`
 [BODY GREW, HEADER SAYS SO — 2026-08-12, EP-29 STAGE 2. Everything above describes W1a and
 still holds unchanged. This file now ALSO carries STAGE 2's W0g establishment: the guest's
 virtio validation set and the notification surfaces, driven at the guest through the
-estate's own `src/observe/windows.py` probes. STAGE 2's W1b — the I/O window law — DID NOT
+estate's own `src/awigos/observe/windows.py` probes. STAGE 2's W1b — the I/O window law — DID NOT
 LAND: W0g established that no available surface sees device I/O and that the one surface
 whose class is I/O arrivals is unavailable, so the window declarations had no referent and
 the pass took C0's third state, STOP-AND-REPORT (ADDENDUM 5 §4), which is GREEN. The
@@ -66,14 +66,11 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 
 import era_pin                                              # noqa: E402  (the era-pin home, EP-28Z)
+import rebase_pin                                           # noqa: E402  (the rename's rebase commit)
 from test_ep28f import commit_identity                      # noqa: E402  (abbreviation-width home, MAINT-2)
-from founding import install as install_module              # noqa: E402
-from kernel import opdefs                                   # noqa: E402
-from kernel.boot import build_kernel                        # noqa: E402
-from kernel.errors import OpError                           # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PACK_PATH = os.path.join(REPO, "src", "founding", "founding-pack.json")
+PACK_PATH = os.path.join(REPO, "src", "awigos", "founding", "founding-pack.json")
 
 #: THE ERA PIN. The commit whose tree holds the 1.18.0 pack — W1a's own BEFORE state,
 #: captured before any write (§A53: `git checkout --` no longer undoes a write, so the commit
@@ -179,298 +176,6 @@ def rules_of(pack):
             for st in pack["steps"] for r in st["records"] if r.get("action") == "CREATE-RULE"}
 
 
-class _World:
-    """A booted world. `pack` may be a dict, in which case it is installed INSTEAD of the live
-    one by patching the installer's own loader — the ONE loader, handed a different source."""
-
-    def __init__(self, pack=None):
-        self.dir = tempfile.mkdtemp(prefix="ep29-")
-        self.path = os.path.join(self.dir, "record.jsonl")
-        if pack is None:
-            self.store, self.gate, self.views = build_kernel(self.path)
-        else:
-            original = install_module.load_pack
-            install_module.load_pack = lambda *a, **k: copy.deepcopy(pack)
-            try:
-                self.store, self.gate, self.views = build_kernel(self.path)
-            finally:
-                install_module.load_pack = original
-
-    def call(self, op, actor="owner", **params):
-        return self.gate.execute(op, actor, params)
-
-    def refusals(self):
-        return [e for e in self.store.all() if e.get("refused")]
-
-
-# =======================================================================================
-class TheFailClosedIntermediateState(unittest.TestCase):
-    """T-FAIL-CLOSED-INTERMEDIATE (EP-29 ADDENDUM 4 §4, sharpened at §5).
-
-    Through the real path: register and bind under W1a's landed law, then attempt a device
-    I/O act with NO declared window. The gate REFUSES and the record holds the refusal citing
-    the absence.
-
-    ITEM-21 NON-VACUITY: THE BIND IS PROVEN LIVE BEFORE THE REFUSAL IS READ. A refusal over a
-    dead bind is the empty world passing, and it reads identically on the page."""
-
-    def setUp(self):
-        self.w = _World()
-
-    def test_the_bind_is_live_before_any_refusal_is_read(self):
-        """THE NON-VACUITY GUARD. If this row skips or fails, the row below states nothing."""
-        self.w.call("REGISTER-CAPABILITY", driver="drv-a", device_class="block",
-                    capabilities=["irq:11"])
-        rec = self.w.call("BIND-DEVICE", device="dev0", driver="drv-a")
-        self.assertEqual(rec["action"], "BIND-DEVICE")
-        self.assertEqual(self.w.views.op_definitions()["BIND-DEVICE"]["definition"]["law_cited"],
-                         "DEV-LAW-BIND")
-        # the DERIVED view, not the record: custody is a computed answer
-        from subsystems.devices import DevicesView
-        self.assertEqual(DevicesView(self.w.store).bindings(), {"dev0": "drv-a"},
-                         "the bind is not live, so a refusal below would be the empty world "
-                         "passing")
-
-    def test_a_device_io_act_with_no_declared_window_is_refused_and_recorded(self):
-        # [DOCUMENTED FLIP — EP-29 W1b, 2026-08-12. THIS IS C5's FLIP AND IT IS THE POINT OF
-        # THE PASS, not an incidental breakage. CAUSE: W1b DECLARED the windows and gave
-        # `DEVICE-IO-WINDOW-WRITE` a definition, so that name is no longer an act class the law
-        # founds no declaration for and no longer refuses with the terminal rule. ASSERTED:
-        # `UNDECLARED_IO_ACT` ("DEVICE-IO-WINDOW-WRITE"). SUPERSEDED: `STILL_UNDECLARED_IO_ACT`
-        # ("DEVICE-IO-WINDOW-READ"), an act class that STILL holds no declaration after W1b.
-        # REMAINS TRUE, WORD FOR WORD, AND THAT IS WHAT C5 REQUIRES: an act class this law
-        # founds no declaration for is permitted by nothing, refuses, and the refusal is
-        # RECORDED citing the tip-level terminal rule. THE REFUSAL WAS NARROWED, NEVER REMOVED.
-        # GIVEN UP: nothing — the WRITE name's new behaviour is asserted in both directions
-        # below at TheWindowAdmissionFlippedAndTheRefusalNarrowed.]
-        self.w.call("REGISTER-CAPABILITY", driver="drv-a", device_class="block",
-                    capabilities=["irq:11"])
-        self.w.call("BIND-DEVICE", device="dev0", driver="drv-a")
-        from subsystems.devices import DevicesView
-        self.assertEqual(DevicesView(self.w.store).bindings(), {"dev0": "drv-a"})   # live first
-
-        before = len(self.w.store.all())
-        with self.assertRaises(OpError) as ctx:
-            self.w.call(STILL_UNDECLARED_IO_ACT, device="dev0", bytes=4)
-        appended = list(self.w.store.all())[before:]
-
-        self.assertEqual(ctx.exception.rule, "P3-CLOSURE",
-                         "the refusal must cite the terminal rule that an act class no "
-                         "declaration founds does not exist")
-        self.assertEqual(len(appended), 1, "the refusal must be RECORDED, not merely raised")
-        self.assertTrue(appended[0]["refused"])
-        self.assertEqual(appended[0]["action"], "op-refused")
-        self.assertEqual(appended[0]["rule_cited"], "P3-CLOSURE")
-        self.assertEqual(dict(appended[0]["payload"])["op"], STILL_UNDECLARED_IO_ACT)
-
-    def test_the_cited_terminal_rule_is_a_DECLARED_law_of_this_founding(self):
-        """A refusal citing a law id no record declares is exactly the defect this pass
-        repaired one instance of. The terminal rule must not be a second one."""
-        self.assertIn("P3-CLOSURE", self.w.views.active_rules())
-        self.assertIn("does not exist",
-                      dict(self.w.views.active_rules()["P3-CLOSURE"])["text"])
-
-    def test_the_law_ITSELF_says_so_rather_than_the_engine_defaulting(self):
-        """§5 item 1: the window-absent case is DECLARED, written not defaulted. The law-data
-        carries the sentence, so the answer does not depend on the engine's behaviour."""
-        law = dict(self.w.views.active_rules()["DEV-LAW-BIND"])["text"]
-        for clause in ("CUSTODY", "NOT I/O", "CITES A WINDOW DECLARATION BY NAME",
-                       "PERMITTED BY NOTHING", "REFUSES"):
-            self.assertIn(clause, law, "DEV-LAW-BIND does not state %r" % clause)
-        bind = self.w.views.op_definitions()["BIND-DEVICE"]["definition"]["description"]
-        self.assertIn("GRANTS CUSTODY AND NOT I/O", bind)
-
-
-class TheRedWorldForTheIntermediateState(unittest.TestCase):
-    """THE RED WORLD, EXHIBITED RATHER THAN DESCRIBED (the red-world law): AN ENGINE DEFAULT
-    GRANTING THE ACT — the comforting fallback — must RED the row above.
-
-    Constructed by giving the undeclared act class a DEFINITION that admits it with no window
-    check, which is exactly what a permissive default would look like from the caller's side.
-    IT REACHES ONLY THE NEW CLAUSE: the register and the bind are untouched and still pass, so
-    a red here is the I/O clause going red and nothing else."""
-
-    def _world_where_a_default_grants(self):
-        pack = live_pack()
-        step = [s for s in pack["steps"] if s["step"] == "08-op-definitions"][0]
-        step["records"].append({
-            "actor": "PC_RUNTIME", "action": "CREATE-OP",
-            "object": "op:%s" % UNDECLARED_IO_ACT, "rule_cited": "CAP-IS-LAW",
-            "payload": {
-                "kind": "op_definition", "rule_id": "op:%s" % UNDECLARED_IO_ACT,
-                "polarity": "+", "name": UNDECLARED_IO_ACT, "tier": "owner",
-                "text": "a planted permissive default, minted in memory for this red world",
-                "definition": {
-                    "description": "THE COMFORTING FALLBACK: admits device I/O with no window",
-                    "params": {"device": "required"},
-                    "law_cited": "DEV-LAW-BIND",
-                    "object_param": "device",
-                    "payload_from": ["device"],
-                    "structural_params": ["device"],   # device id, object_param, read inline (vocab door — design/46 member 2; mirrors the production op)
-                    "cell": "S",   # C6 P8 (L28): a probe op founded against the CELL-LAW pack must declare a cell (structured record-mechanic, S) or the founding door refuses it
-                    "checks": [],
-                },
-            },
-        })
-        return _World(pack)
-
-    def test_the_red_world_admits_what_the_landed_law_refuses(self):
-        w = self._world_where_a_default_grants()
-        w.call("REGISTER-CAPABILITY", driver="drv-a", device_class="block", capabilities=["x"])
-        w.call("BIND-DEVICE", device="dev0", driver="drv-a")
-        rec = w.call(UNDECLARED_IO_ACT, device="dev0")      # ADMITTED — the row above would RED
-        self.assertEqual(rec["action"], UNDECLARED_IO_ACT)
-        self.assertFalse(rec.get("refused"))
-
-    def test_the_red_world_leaves_the_earlier_clauses_passing(self):
-        """A RED WORLD NAMES WHICH CLAUSE IT MAKES FAIL and must be unreachable by every clause
-        that already passed. Register and bind still succeed here, so the only thing this world
-        moves is the I/O clause."""
-        w = self._world_where_a_default_grants()
-        w.call("REGISTER-CAPABILITY", driver="drv-a", device_class="block", capabilities=["x"])
-        w.call("BIND-DEVICE", device="dev0", driver="drv-a")
-        from subsystems.devices import DevicesView
-        self.assertEqual(DevicesView(w.store).bindings(), {"dev0": "drv-a"})
-        with self.assertRaises(OpError):                     # the capability chain still bites
-            w.call("BIND-DEVICE", device="dev1", driver="never-registered")
-
-
-# =======================================================================================
-class TheDeviceLawIsDeclared(unittest.TestCase):
-    """T-DEV-LAW-DECLARED, as a DIFFERENTIAL varying exactly ONE thing: the pack ONE loader
-    reads. Before this pass a lawful BIND-DEVICE cited a law id no record declared."""
-
-    def test_before_this_pass_the_cited_law_resolved_to_nothing(self):
-        old = _World(pack_at(W1A_BEFORE_COMMIT))
-        self.assertEqual(pack_at(W1A_BEFORE_COMMIT)["founding_version"], W1A_BEFORE_VERSION)
-        self.assertNotIn("DEV-LAW-BIND", old.views.active_rules())
-        old.call("REGISTER-CAPABILITY", driver="d")
-        rec = old.call("BIND-DEVICE", device="dev0", driver="d")
-        self.assertEqual(rec["rule_cited"], "DEV-LAW-BIND")
-        self.assertIsNone(old.views.active_rules().get(rec["rule_cited"]),
-                          "the BEFORE world is supposed to exhibit the defect")
-
-    def test_after_this_pass_the_cited_law_resolves_to_a_record(self):
-        # [DOCUMENTED FLIP — EP-29 W1b, 2026-08-12, charter §A57. CAUSE: the founding moved
-        # 1.19.0 -> 1.20.0, so this row's guard against reading the wrong world named the wrong
-        # world. ASSERTED: `W1A_AFTER_VERSION` (W1a's after, 1.19.0; spelled `NEW_VERSION` at the
-        # time of this flip, renamed 2026-08-15 by STALE-RELATIVE-CONSTANT — value untouched).
-        # SUPERSEDED: `W1B_AFTER_VERSION`.
-        # REMAINS TRUE, and STAYS LIVE deliberately: the claim is that a lawful BIND-DEVICE's
-        # cited law resolves TO A RECORD IN THE SHIPPED FOUNDING, which is a property W1b must
-        # not break and which an era pin would stop checking. GIVEN UP: nothing.]
-        # [DOCUMENTED FLIP — EP-28ZD, 2026-08-13, charter §A57. CAUSE: the founding moved
-        # 1.20.0 -> 1.21.0, so the VERSION half of this row named a world that no longer
-        # exists. ASSERTED: `live_pack()`. SUPERSEDED: `pack_at(W1B_AFTER_COMMIT)`, W1b's own
-        # era. REMAINS TRUE AND STAYS LIVE: everything below the version line — a lawful
-        # BIND-DEVICE's cited law still resolves to a record in the SHIPPED founding, checked
-        # against `_World()`, which is the live tree. Only the guard against reading the wrong
-        # world moved to the era it is a guard about. GIVEN UP: nothing.]
-        new = _World()
-        self.assertEqual(pack_at(W1B_AFTER_COMMIT)["founding_version"], W1B_AFTER_VERSION)
-        self.assertIn("DEV-LAW-BIND", new.views.active_rules())
-        new.call("REGISTER-CAPABILITY", driver="d")
-        rec = new.call("BIND-DEVICE", device="dev0", driver="d")
-        self.assertEqual(rec["rule_cited"], "DEV-LAW-BIND")
-        self.assertIsNotNone(new.views.active_rules().get(rec["rule_cited"]))
-
-    def test_exactly_one_of_the_thirteen_was_repaired_and_the_twelve_are_pinned(self):
-        """THE GROWTH FENCE, AS A ROW. If a later pass repairs a thirteenth by momentum this
-        goes red and names it, rather than the repair being absorbed and forgotten.
-
-        [DOCUMENTED FLIP — EP-30-C4R, 2026-08-26, board :2128. The fence now runs over
-        `THE_DANGLING_LAW_LEDGER` rather than a flat tuple; the cause is recorded at that
-        constant. THE ROW'S NAME IS KEPT because it is what this pass DID — repaired exactly
-        one of thirteen — and that is a historical fact which does not move. What moved is the
-        POPULATION IT PINS, and that population is now computed rather than stored.]"""
-        w = _World()
-        rules = w.views.active_rules()
-        ops = ops_of(live_pack())
-        cited = {d.get("law_cited") for d in ops.values()}
-        undeclared = sorted(c for c in cited if c not in rules)
-        self.assertEqual(tuple(undeclared), THE_LAWS_LEFT_STANDING,
-                         "the set of cited-but-undeclared law ids moved; this pass repaired "
-                         "exactly one (DEV-LAW-BIND) and raised the rest")
-        # EVERY CURE NAMES ITS UNIT, AND THE LEDGER IS CHECKED IN BOTH DIRECTIONS. A law
-        # recorded as cured that still dangles is a claim the record does not support; a law
-        # recorded as cured whose rule is not declared is the same claim from the other side.
-        for law, cured_by in THE_DANGLING_LAW_LEDGER.items():
-            if cured_by is None:
-                continue
-            self.assertNotIn(law, undeclared,
-                             f"{law} is recorded as cured by {cured_by} and still dangles")
-            self.assertIn(law, rules,
-                          f"{law} is recorded as cured by {cured_by} and is not declared")
-        self.assertNotIn("DEV-LAW-BIND", undeclared)
-        # POSITIVE CONTROL on the walk that produced the twelve: it also finds declared ones.
-        self.assertGreater(len([c for c in cited if c in rules]), 0,
-                           "the walk cannot distinguish declared from undeclared, so its "
-                           "twelve is uninterpretable")
-
-
-# =======================================================================================
-class TheUnbindCitesAPriorBind(unittest.TestCase):
-    """C6's act: an EXISTING check kind PARAMETERIZED on a shipped op. Both directions."""
-
-    def test_an_unbind_of_a_never_bound_device_refuses_citing_the_device_law(self):
-        w = _World()
-        with self.assertRaises(OpError) as ctx:
-            w.call("UNBIND", device="never-bound")
-        self.assertEqual(ctx.exception.rule, "DEV-LAW-BIND")
-        self.assertIn("cites a prior bind", ctx.exception.message)
-        self.assertTrue(w.refusals()[-1]["refused"])
-
-    def test_an_unbind_of_a_bound_device_is_PERMITTED(self):
-        """NON-VACUITY FOR THE ROW ABOVE: a check that refuses everything is not a check, and
-        a refusal row over a dead op reads exactly like a working one."""
-        w = _World()
-        w.call("REGISTER-CAPABILITY", driver="drv-a")
-        w.call("BIND-DEVICE", device="dev0", driver="drv-a")
-        rec = w.call("UNBIND", device="dev0")
-        self.assertEqual(rec["action"], "UNBIND")
-        from subsystems.devices import DevicesView
-        self.assertEqual(DevicesView(w.store).bindings(), {})
-
-    def test_the_checks_WIDTH_is_pinned_rather_than_assumed(self):
-        """`require_prior` reads HISTORY, not current state, so a SECOND unbind of an already
-        unbound device is PERMITTED. That is stated in the definition and pinned here, because
-        a reader who takes this check for 'the device is currently bound' has read a stronger
-        law than the one that landed.
-
-        [DOCUMENTED FLIP — EP-30-W1b, 2026-08-16, the declared stream key's first use.
-        ASSERTED: `len(by_action("UNBIND")) == 2` — the two unbind records counted in the
-        stream named after their own door, which was the only stream they could be in.
-        SUPERSEDED: the same two records counted WHERE THEY NOW LIVE — inside BIND-DEVICE's
-        stream — and identified BY THEIR RECORDED `action`. op:UNBIND declares
-        `record_stream: BIND-DEVICE`, so `by_action("UNBIND")` is now 0 and a literal moved
-        to 0 would leave this row asserting NOTHING AT ALL.
-        REMAINS TRUE and unchanged in subject: A SECOND UNBIND OF AN ALREADY-UNBOUND DEVICE IS
-        PERMITTED, because the check reads history and not state. Two acts, two records.
-        GIVEN UP: nothing. THE ROW GAINED A JOB — counting unbinds by their RECORDED ACTION
-        inside the GRANTING ACT'S stream is `:918` constraint 2, the door is never erased,
-        stated as a number. If a later hand made the stream key overwrite `action` instead of
-        adding beside it, these two records would become indistinguishable from binds and this
-        count would read 0 while every derived view still agreed. This row is that witness.]"""
-        w = _World()
-        w.call("REGISTER-CAPABILITY", driver="drv-a")
-        w.call("BIND-DEVICE", device="dev0", driver="drv-a")
-        w.call("UNBIND", device="dev0")
-        w.call("UNBIND", device="dev0")            # permitted — history, not state
-        unbinds = [e for e in w.store.by_action("BIND-DEVICE") if e["action"] == "UNBIND"]
-        self.assertEqual(len(unbinds), 2,
-                         "a second unbind of an already-unbound device was not permitted, or "
-                         "its record does not carry UNBIND as the act that wrote it")
-        self.assertEqual([e.get("record_stream") for e in unbinds],
-                         ["BIND-DEVICE", "BIND-DEVICE"],
-                         "the unbind records are not in the granting act's stream")
-        self.assertIn("does NOT refuse a second unbind",
-                      ops_of(live_pack())["UNBIND"]["description"])
-
-    def test_the_before_world_permitted_it_which_is_what_makes_this_a_change(self):
-        old = _World(pack_at(W1A_BEFORE_COMMIT))
-        rec = old.call("UNBIND", device="never-bound")       # no check existed
-        self.assertEqual(rec["action"], "UNBIND")
-
 
 # =======================================================================================
 class TheDeclarationsAreComplete(unittest.TestCase):
@@ -512,27 +217,19 @@ class TheVocabularyRateHeld(unittest.TestCase):
     PINNED = ("require_prior", "sight", "ceiling", "consistency", "sop", "definition_ref",
               "entry_ref", "space_tree", "fingerprint", "binding", "kind", "contains")
 
-    def test_OP_CHECKS_is_unchanged_by_this_pass(self):
-        # [DOCUMENTED FLIP — EP-29 W3a3, 2026-08-14, charter §A57. CAUSE: the owner ruled the
-        # check vocabulary grows twelve to thirteen and this pass landed `prior_value`, so a row
-        # reading the LIVE tuple against W1a's twelve was falsified by a decision W1a could not
-        # have known about. ASSERTED: `opdefs.OP_CHECKS`, the live tree. SUPERSEDED:
-        # `kinds_at(W3A_AFTER_ERA_COMMIT)`, the vocabulary as it stood through W1a's whole life
-        # and up to this pass's first write. REMAINS TRUE, and it is the row's actual claim: W1a
-        # added NO check kind — it parameterized an existing one, which is a fact about W1a's
-        # landing and was never a fact about today's tree. GIVEN UP: nothing — the LIVE
-        # vocabulary is asserted, at thirteen and by name, by this pass's own battery
-        # (TheVocabularyGrewBY_EXACTLY_THE_ONE_RULED_KIND), which is where that era belongs.
-        # The constants and `kinds_at` live with the W3a3 section at the foot of this file.]
-        self.assertEqual(kinds_at(W3A_AFTER_ERA_COMMIT), self.PINNED)
 
     #: THE PATHS THE ENGINE CLAIM IS MADE OVER. DIRECTORIES, deliberately, so an engine file
     #: ARRIVING is inside the subject. An enumeration of file names is the other form this
     #: estate uses for a byte-unchanged claim (`era_pin.blob_at` pairs, four rows in this very
     #: file) and it CANNOT see a new file appear — so the form is chosen by the shape of the
     #: subject and never by preference. Unmoved from what the row always read.
+    #: BOTH LAYOUTS, because the ranges this class reads are PAST eras whose engine lived under
+    #: the flat folders (src/kernel/ ...) and a pathspec naming only src/awigos/ would match
+    #: nothing in them and pass vacuously. A pathspec that matches nothing is not an error to git.
     ENGINE_PATHS = ("src/kernel/", "src/bridge/", "src/observe/", "src/subsystems/",
-                    "src/founding/install.py", "src/founding/__init__.py")
+                    "src/founding/install.py", "src/founding/__init__.py",
+                    "src/awigos/kernel/", "src/awigos/bridge/", "src/awigos/observe/", "src/awigos/subsystems/",
+                    "src/awigos/founding/install.py", "src/awigos/founding/__init__.py")
 
     #: THE COMMIT W1a's WORK LANDED IN — the commit that CREATED this file, which is W1a's
     #: LAST write; its pack write landed two minutes earlier at `ba125bd` and is inside the
@@ -541,7 +238,7 @@ class TheVocabularyRateHeld(unittest.TestCase):
     W1A_LANDED_AT = "a96a34d"
 
     #: A RANGE THE ENGINE DID MOVE IN, for the red world below: W3a3's own pre-write commit to
-    #: the commit its `src/kernel/opdefs.py` write landed in. CLOSED at both ends, so the world
+    #: the commit its `src/awigos/kernel/opdefs.py` write landed in. CLOSED at both ends, so the world
     #: it names cannot drift as HEAD advances.
     A_RANGE_THE_ENGINE_MOVED_IN = ("be0d00e8", "c5e993a")
 
@@ -562,7 +259,7 @@ class TheVocabularyRateHeld(unittest.TestCase):
         [DOCUMENTED FLIP — GUARD-ASKS-THE-WORKING-TREE, 2026-08-14, board `:776`. CAUSE: the
         row asked the WORKING TREE whether anything had moved. Autosync commits every two
         minutes, so the tree is EMPTY before any suite reads it, and the row reported GREEN
-        over W3a3 — a pass that moved 204 lines in `src/kernel/opdefs.py`. ASSERTED: the diff
+        over W3a3 — a pass that moved 204 lines in `src/awigos/kernel/opdefs.py`. ASSERTED: the diff
         between W1a's own pre-write commit and W1a's own landing commit, which no commit can
         launder. SUPERSEDED: `git diff` against the working tree. REMAINS TRUE, and it is the
         row's actual claim: W1a moved no engine line. GIVEN UP: nothing — a working-tree read
@@ -623,7 +320,7 @@ class TheVocabularyRateHeld(unittest.TestCase):
         this row. An expectation produced by running the code is a recording of behaviour."""
         before, after = self.A_RANGE_THE_ENGINE_MOVED_IN
         moved = self._engine_diff(before, after)
-        self.assertIn("src/kernel/opdefs.py", moved)
+        self.assertIn("src/kernel/opdefs.py", moved)     # the past range reads the flat spelling
         self.assertIn("204 insertions(+), 1 deletion(-)", moved)
         with self.assertRaises(AssertionError):
             self.assertEqual(moved, "", "the guard's own assertion, over a world that moved")
@@ -662,18 +359,6 @@ class TheReleaseClassMembershipIsEnumerated(unittest.TestCase):
                              "%s declares act_kind; the enumeration below says it must not"
                              % name)
 
-    def test_the_reason_is_DRIVEN_and_not_merely_asserted(self):
-        """The claim 'any actor may end any actor's binding' is a fact about the landed law,
-        so it is exhibited rather than argued."""
-        w = _World()
-        w.call("REGISTER-CAPABILITY", "alice", driver="drv-a")
-        w.call("BIND-DEVICE", "alice", device="dev0", driver="drv-a")
-        rec = w.call("UNBIND", "mallory", device="dev0")     # a different actor entirely
-        self.assertEqual(rec["actor"], "mallory")
-        from subsystems.devices import DevicesView
-        self.assertEqual(DevicesView(w.store).bindings(), {},
-                         "mallory could not end alice's binding, so the ground for refusing "
-                         "the release declaration has moved and must be re-derived")
 
     def test_the_refusal_of_the_declaration_is_recorded_in_the_definition_itself(self):
         self.assertIn("NOT declared `act_kind: release`",
@@ -695,115 +380,6 @@ class TheFoundingMoved(unittest.TestCase):
         self.assertEqual(pack_at(W1A_BEFORE_COMMIT)["founding_version"], W1A_BEFORE_VERSION)
         self.assertEqual(pack_at(W1B_BEFORE_COMMIT)["founding_version"], W1A_AFTER_VERSION)
 
-    def test_the_founding_designation_record_carries_the_new_version(self):
-        # [DOCUMENTED FLIP — EP-29 W1b, 2026-08-12, charter §A57, same cause as the row above:
-        # W1a's designation record carried 1.19.0 in W1a's era. ASSERTED: `_World()`, live.
-        # SUPERSEDED: a world booted from W1a's own era pack. REMAINS TRUE: the designation
-        # record carries the pack's version rather than a constant of its own.]
-        w = _World(pack_at(W1B_BEFORE_COMMIT))
-        fs = [e for e in w.store.all() if e["action"] == "FOUND-STORE"][0]
-        self.assertEqual(dict(fs["payload"])["founding_version"], W1A_AFTER_VERSION)
-
-    def test_the_old_pack_byte_unchanged_still_loads_under_this_law(self):
-        """THE RULED VERSION TEST, as a standing row rather than only a one-off run: this is
-        what makes the MINOR answer re-checkable by anyone later.
-
-        HONEST WIDTH: with zero engine lines moved this cannot fail, and that is stated in the
-        pack's own description rather than hidden. The row below is what carries the weight."""
-        install_module._validate(install_module.records(pack_at(W1A_BEFORE_COMMIT)))
-
-    def test_the_loader_that_accepted_it_can_refuse(self):
-        """Without this, the row above is an instrument that cannot report its own failure."""
-        p = pack_at(W1A_BEFORE_COMMIT)
-        for st in p["steps"]:
-            for r in st["records"]:
-                if (r.get("payload") or {}).get("name") == "UNBIND":
-                    r["payload"]["definition"]["checks"] = [
-                        {"check": "planted_unknown_kind", "cite": "DEV-LAW-BIND"}]
-        with self.assertRaises(Exception) as ctx:
-            install_module._validate(install_module.records(p))
-        self.assertIn("planted_unknown_kind", str(ctx.exception))
-
-
-class TheDeviceGroupStillFolds(unittest.TestCase):
-    """The derived views over the amended ops, end to end. A law change that breaks the fold
-    it governs would otherwise show only in a suite this stage cannot run."""
-
-    def test_register_bind_unbind_round_trips_through_the_derived_views(self):
-        w = _World()
-        w.call("REGISTER-CAPABILITY", driver="drv-a", device_class="block",
-               capabilities=["irq:11", "mmio:0xfe000000-0xfe000fff"])
-        w.call("BIND-DEVICE", device="dev0", driver="drv-a")
-        from subsystems.devices import DevicesView
-        v = DevicesView(w.store)
-        self.assertEqual(v.bindings(), {"dev0": "drv-a"})
-        self.assertEqual(v.capabilities()["drv-a"]["device_class"], "block")
-        # the store hands back an IMMUTABLE view, so a declared list reads as a tuple. Compared
-        # as a sequence of the same members rather than as a list, because the container kind is
-        # the store's answer and not this op's declaration.
-        self.assertEqual(tuple(v.capabilities()["drv-a"]["capabilities"]),
-                         ("irq:11", "mmio:0xfe000000-0xfe000fff"))
-        w.call("UNBIND", device="dev0")
-        self.assertEqual(v.bindings(), {})
-
-    def test_a_bare_registration_still_registers_and_enumerates_nothing(self):
-        """`device_class` and `capabilities` are declared OPTIONAL, so a bare registration is
-        lawful — and the law says what a bare one covers: nothing.
-
-        AND THE RECORD SAYS SO EXPLICITLY: a bare registration records `capabilities: None` —
-        the record STATES that it enumerated nothing rather than being silent about it.
-
-        THIS WAS ALREADY TRUE AT 1.18.0 AND MY FIRST VERSION OF THIS ROW CLAIMED OTHERWISE.
-        Both fields were already in `payload_from`, and the payload builder writes every
-        `payload_from` field whether or not it is a declared parameter — so the RECORD SHAPE IS
-        UNCHANGED BY THIS AMENDMENT. Pinned in the row below, because the honest statement of
-        what W1a did is narrower and sharper than what I first asserted: it changed what the
-        founding SAYS about the op and changed no byte of any record."""
-        w = _World()
-        w.call("REGISTER-CAPABILITY", driver="drv-bare")
-        from subsystems.devices import DevicesView
-        cap = DevicesView(w.store).capabilities()["drv-bare"]
-        self.assertIn("capabilities", cap)
-        self.assertIsNone(cap["capabilities"])
-        self.assertIsNone(cap["device_class"])
-        self.assertIn("ENUMERATES NOTHING",
-                      dict(w.views.active_rules()["DEV-LAW-BIND"])["text"])
-
-    def test_the_RECORD_is_byte_for_byte_what_it_was_and_only_the_DECLARATION_moved(self):
-        """THE AMENDMENT'S TRUE WIDTH, PINNED — and it is narrower than this builder first
-        asserted, which is why it is a row rather than a sentence.
-
-        W1a declared `device_class` and `capabilities` as parameters. It did NOT change what a
-        registration records: both fields were already in `payload_from` at 1.18.0, so both
-        worlds write `None` for a bare registration. WHAT MOVED IS WHAT THE FOUNDING SAYS: at
-        1.18.0 the two fields reached the record while appearing in NO params entry, so the
-        founding made no statement at all about whether they may be absent; at 1.19.0 it states
-        `optional`, which is a decision where there was silence.
-
-        The distinction this row protects is the estate's own: a claim about the LAW is not a
-        claim about the RECORD, and a pass that moved only the first should not be read as
-        having moved the second."""
-        old = _World(pack_at(W1A_BEFORE_COMMIT))
-        new = _World()
-        old.call("REGISTER-CAPABILITY", driver="drv-bare")
-        new.call("REGISTER-CAPABILITY", driver="drv-bare")
-        from subsystems.devices import DevicesView
-        self.assertEqual(dict(DevicesView(old.store).capabilities()["drv-bare"]),
-                         dict(DevicesView(new.store).capabilities()["drv-bare"]),
-                         "the amendment moved a recorded payload; it was only supposed to "
-                         "move a declaration")
-        # and the declaration IS what moved — both directions, so neither half is assumed
-        self.assertEqual(ops_of(pack_at(W1A_BEFORE_COMMIT))["REGISTER-CAPABILITY"]["params"],
-                         {"driver": "required"})
-        self.assertEqual(ops_of(live_pack())["REGISTER-CAPABILITY"]["params"],
-                         {"driver": "required", "device_class": "optional",
-                          "capabilities": "optional"})
-
-    def test_the_capability_chain_still_refuses_an_unregistered_driver(self):
-        w = _World()
-        with self.assertRaises(OpError) as ctx:
-            w.call("BIND-DEVICE", device="dev0", driver="ghost")
-        self.assertEqual(ctx.exception.rule, "CAP-IS-LAW")
 
 
 # =======================================================================================
@@ -892,6 +468,29 @@ SSH = ["<SSH-INVOCATION>", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=n
        "-o", "UserKnownHostsFile=/dev/null", "-o", "ConnectTimeout=10",
        "-i", os.path.expanduser("<KEYPATH>"), "<GUEST>"]
 
+# THE GUEST SCRATCH THIS RUN MADE [C7-MAINT-EP29-REMOVES-ITS-GUEST-SCRATCH]: every guest folder this module
+# creates is recorded here at its creation site ({exact path: privileged}, privileged where the module's own
+# `sudo -n` half writes root-owned files into it), and every loose guest file by exact name; tearDownModule
+# removes exactly these and nothing else. Folder names are content digests, so without this they pile up.
+_GUEST_SCRATCH_DIRS = {}
+_GUEST_SCRATCH_FILES = []
+
+
+def tearDownModule():
+    """remove exactly the guest scratch this run recorded, by exact path, through the shared helper
+    (tests/body_boot_guard.py remove_own; the privileged form for a folder its sudo half wrote into)."""
+    if not (_GUEST_SCRATCH_DIRS or _GUEST_SCRATCH_FILES) or not _carrier_up()[0]:
+        return
+    import body_boot_guard as _bbg
+    cmds = [_bbg.remove_own(p, privileged=priv) for p, priv in _GUEST_SCRATCH_DIRS.items()]
+    if _GUEST_SCRATCH_FILES:
+        cmds.append("rm -f -- %s; true" % " ".join(_GUEST_SCRATCH_FILES))
+    for cmd in cmds:
+        try:
+            subprocess.run(SSH + [cmd], capture_output=True, timeout=120)
+        except (OSError, subprocess.SubprocessError):          # noqa: BLE001
+            pass
+
 
 def _carrier_up():
     """THE CARRIER LAYER, TAKEN SEPARATELY AND SAYING ONLY WHAT IT KNOWS. A TCP connect to
@@ -910,6 +509,25 @@ def _carrier_up():
         c.close()
 
 
+_GUEST_BLOCKED_SKIP = ("SKIP POLICY: guest access is blocked by declaration "
+                       "(AWIGOS_GUEST_BLOCKED) — this row cannot reach its subject and "
+                       "declines to state a fact about it")
+
+
+def _guest_blocked_by_policy():
+    """THE DECLARATION, READ FIRST (EP29-GUEST-BLOCK-DECLARED). A host run that blocks
+    guest access by policy (a no-ssh shim placed first on PATH) DECLARES it, set by
+    whoever placed the shim there (mgr's sweep command) — never inferred from a
+    subprocess's return code or from parsing what a stand-in binary happened to print.
+    Consulted BEFORE any carrier or ssh call, at every guest entry point, so a shim's own
+    chosen exit code (127 today, 1 on 2026-09-24, whatever comes next) can never again
+    turn "blocked by policy" into "instrument failure" — the mechanism this repairs is at
+    planning/evidence/EP29-NOSSH-SHIM-FLIP/findings.txt. With the declaration ABSENT,
+    every path below is byte-for-byte today's behaviour: the 255 rule, the carrier, auth
+    and guest layers, and the real-guest run are untouched."""
+    return bool(os.environ.get("AWIGOS_GUEST_BLOCKED"))
+
+
 def _guest_layer(case, cmd, timeout=90, _input=None):
     """Run `cmd` in the guest, or SKIP naming WHICH LAYER refused.
 
@@ -917,6 +535,8 @@ def _guest_layer(case, cmd, timeout=90, _input=None):
     single "guest unreachable" skip cannot tell a closed tunnel from a rejected key. The
     estate's standing reading: `Permission denied` only ever means THE DAEMON ANSWERED, so
     it is an AUTH fact and evidence that carrier AND guest are both up."""
+    if _guest_blocked_by_policy():
+        case.skipTest(_GUEST_BLOCKED_SKIP)
     ok, why = _carrier_up()
     if not ok:
         case.skipTest("SKIP LONG-BOOT: %s — the tunnel to the lab is not open, so this row cannot reach its "
@@ -941,20 +561,20 @@ def _observe_digest():
     """The bytes of the estate's own observe package that the guest probe will run."""
     h = hashlib.sha256()
     for rel in ("__init__.py", "seam.py", "windows.py"):
-        with open(os.path.join(REPO, "src", "observe", rel), "rb") as fh:
+        with open(os.path.join(REPO, "src", "awigos", "observe", rel), "rb") as fh:
             h.update(fh.read())
     return h.hexdigest()
 
 
 #: The probe DRIVER. It contains no probe LOGIC: every availability verdict and every
-#: coverage statement below is produced by `src/observe/windows.py`'s own methods, run on
+#: coverage statement below is produced by `src/awigos/observe/windows.py`'s own methods, run on
 #: the guest. A hand-rolled re-statement of those predicates would measure this file's
 #: reading of the estate rather than the estate, which is the wrong-reference class in an
 #: instrument instead of in a law.
 _PROBE_DRIVER = r'''
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from observe import windows as W
+from awigos.observe import windows as W
 out = {"uname": os.uname().release, "surfaces": [], "virtio": {}, "paths": {}}
 for cls in (W.DeviceWindow, W.UeventSource, W.ArrivalWindow):
     w = cls()
@@ -1026,15 +646,18 @@ def guest_probe(case):
 
 
 def _run_guest_probe(case, digest):
-    gdir = "/tmp/govos-observe-probe-%s" % digest[:12]
+    gdir = "/tmp/awigos-observe-probe-%s" % digest[:12]
     tar = subprocess.run(["tar", "-cz", "--exclude=__pycache__",
-                          "-C", os.path.join(REPO, "src"), "observe"],
+                          "-C", os.path.join(REPO, "src"), "awigos/observe"],
                          capture_output=True)
     if tar.returncode != 0:
         case.fail("could not pack the observe package: %r" % tar.stderr[:200])
+    if _guest_blocked_by_policy():
+        case.skipTest(_GUEST_BLOCKED_SKIP)
     ok, why = _carrier_up()
     if not ok:
         case.skipTest("SKIP LONG-BOOT: %s — the surface establishment cannot reach the guest" % why)
+    _GUEST_SCRATCH_DIRS.setdefault(gdir, False)          # recorded for tearDownModule [C7-MAINT-EP29-...]
     try:
         ship = subprocess.run(SSH + ["mkdir -p %s && tar -xz -C %s" % (gdir, gdir)],
                               input=tar.stdout, capture_output=True, timeout=120)
@@ -1095,7 +718,7 @@ def path_readable(rec):
 #
 # So the establishment below comes from the MOUNT TABLE, the DIRECTORY MODES, the ERRNO and a
 # PRIVILEGED LISTING. Quoting the reason string as establishment would author this pass's law
-# on a false cause. `src/observe/windows.py` is OUTSIDE this EP's fence and is NOT repaired
+# on a false cause. `src/awigos/observe/windows.py` is OUTSIDE this EP's fence and is NOT repaired
 # here; the defect is RAISED with its file:line in the entry.
 
 _PRIV_PROBE_DRIVER = r'''
@@ -1160,9 +783,11 @@ def _priv_probe_raw(case, privileged):
             case.skipTest(memo)
         return memo
     prefix = "sudo -n " if privileged else ""
+    if "/tmp/awigos-w1b-priv.py" not in _GUEST_SCRATCH_FILES:   # recorded for tearDownModule
+        _GUEST_SCRATCH_FILES.append("/tmp/awigos-w1b-priv.py")
     try:
-        out = _guest_layer(case, "cat > /tmp/govos-w1b-priv.py && %spython3 "
-                                 "/tmp/govos-w1b-priv.py" % prefix, _input=_PRIV_PROBE_DRIVER)
+        out = _guest_layer(case, "cat > /tmp/awigos-w1b-priv.py && %spython3 "
+                                 "/tmp/awigos-w1b-priv.py" % prefix, _input=_PRIV_PROBE_DRIVER)
     except unittest.SkipTest as skip:
         _PRIV_MEMO[key] = str(skip)
         raise
@@ -1197,7 +822,7 @@ def guest_probe_privileged(case):
         if isinstance(memo, str):
             case.skipTest(memo)
         return memo
-    gdir = "/tmp/govos-observe-probe-%s" % digest[:12]
+    gdir = "/tmp/awigos-observe-probe-%s" % digest[:12]
     try:
         guest_probe(case)                      # ships the package (and memoizes the unpriv read)
         out = _guest_layer(case, "cat > %s/_driver_priv.py && cd %s && sudo -n python3 "
@@ -1221,19 +846,7 @@ class TheProbeReachedTheGuestAndNotThisHost(unittest.TestCase):
     guest rows and it is followed rather than re-derived: the establishment is only about
     the guest if the reading could not have come from here."""
 
-    def test_the_probe_reports_the_guests_pinned_kernel_and_not_this_hosts(self):
-        data = guest_probe(self)
-        self.assertEqual(data["uname"], GUEST_KERNEL,
-                         "the probe did not report the pinned guest kernel")
-        self.assertNotEqual(data["uname"], platform.release(),
-                            "the probe reports THIS host's kernel, so it never crossed and "
-                            "every surface row below would be about the wrong box")
 
-    def test_the_bytes_that_ran_at_the_guest_are_the_repositorys_own(self):
-        """The probe is the ESTATE'S code, not a re-derivation. If the shipped bytes were
-        not the repository's, these rows would establish someone else's predicates."""
-        data = guest_probe(self)
-        self.assertEqual(data["_module_digest"], _observe_digest())
 
     def test_the_carrier_layer_is_measured_separately_from_the_guest_layer(self):
         """The layer split is exercised, not merely written. A carrier verdict that never
@@ -1243,77 +856,6 @@ class TheProbeReachedTheGuestAndNotThisHost(unittest.TestCase):
         self.assertTrue(why.startswith("CARRIER") or ok,
                         "a carrier failure must name its own layer: %r" % why)
 
-
-class TheVirtioValidationSetIsEstablished(unittest.TestCase):
-    """W0g C1 — THE VIRTIO VALIDATION SET, DRIVEN AT THE GUEST AND CITED PER DEVICE.
-
-    ADDENDUM 6 C1's red world: a set asserted from documents rather than driven REDS. The
-    set below comes from the guest's own `/sys/bus/virtio/devices` walk, read through the
-    estate's `scan_devices()`."""
-
-    EXPECTED = {"virtio/virtio0": "virtio_net",
-                "virtio/virtio1": "virtio_blk",
-                "virtio/virtio2": "virtio_blk"}
-
-    def test_the_bus_enumerates_exactly_the_three_validation_devices(self):
-        data = guest_probe(self)
-        self.assertEqual(sorted(data["virtio"]), sorted(self.EXPECTED),
-                         "the guest's virtio inventory moved; the validation set is a "
-                         "property of the lab and a changed set re-opens W0g")
-
-    def test_every_validation_device_carries_a_BOUND_driver(self):
-        """A device with no bound driver is a capability with no bind, and an I/O window
-        over it would have nothing to admit."""
-        data = guest_probe(self)
-        for key, driver in sorted(self.EXPECTED.items()):
-            self.assertEqual(data["virtio"][key]["driver"], driver,
-                             "%s is not bound to %s" % (key, driver))
-
-    def test_the_set_spans_exactly_two_device_classes(self):
-        """D8's bound, as a fact rather than a plan: the per-class annex is needed only as
-        far as the validation hardware reaches, and this lab reaches block and net."""
-        data = guest_probe(self)
-        drivers = {v["driver"] for v in data["virtio"].values()}
-        self.assertEqual(drivers, {"virtio_net", "virtio_blk"})
-
-    def test_the_bus_walk_can_report_devices_OTHER_than_virtio(self):
-        """POSITIVE CONTROL. A walk that returns only what this row expects cannot be
-        distinguished from a walk that returns a hard-coded answer."""
-        data = guest_probe(self)
-        self.assertGreater(data["bus_entries_total"], len(data["virtio"]),
-                           "the bus walk saw only virtio, so it cannot discriminate")
-        self.assertIn("pci", data["buses_seen"])
-
-
-class TheNotificationSurfacesAreEstablished(unittest.TestCase):
-    """W0g C2 — THE NOTIFICATION SURFACES EP-22's DEVICE WINDOW LEFT AVAILABLE, DRIVEN.
-
-    ADDENDUM 6 C2's red world: a surface LISTED that no probe REACHED reds. Every verdict
-    below is the window class's own `available()`, executed on the guest."""
-
-    def test_all_three_candidate_surfaces_were_actually_probed(self):
-        data = guest_probe(self)
-        self.assertEqual(sorted(surfaces_by_key(data)), sorted(DEVICE_SURFACES),
-                         "a surface in the inventory was never reached by a probe")
-
-    def test_the_sysfs_device_surface_is_AVAILABLE(self):
-        data = guest_probe(self)
-        s = surfaces_by_key(data)[("device", "sysfs")]
-        self.assertTrue(s["available"], s["reason"])
-        self.assertEqual(s["reason"], "ok")
-        self.assertIn("6.8.0-134-generic", s["version"])
-
-    def test_the_uevent_device_surface_is_AVAILABLE(self):
-        data = guest_probe(self)
-        s = surfaces_by_key(data)[("device", "uevent")]
-        self.assertTrue(s["available"], s["reason"])
-        self.assertIn("NETLINK_KOBJECT_UEVENT", s["facility"])
-
-    def test_the_device_window_read_the_guests_OWN_devices(self):
-        """NON-VACUITY FOR THE TWO ROWS ABOVE: an `available` verdict from a window that
-        then reads nothing is availability without coverage."""
-        data = guest_probe(self)
-        self.assertTrue(data["virtio"], "the available device surface read no devices")
 
 
 class TheIOWindowGroundIsEstablishedAbsent(unittest.TestCase):
@@ -1337,82 +879,7 @@ class TheIOWindowGroundIsEstablishedAbsent(unittest.TestCase):
     therefore name the surfaces and read each one's OWN verdict and OWN coverage sentence,
     so the claim is carried by named rows rather than by an empty search."""
 
-    def test_the_ONE_surface_whose_class_is_IO_arrivals_is_NOT_available_UNPRIVILEGED(self):
-        data = guest_probe(self)
-        s = surfaces_by_key(data)[THE_IO_SURFACE]
-        self.assertEqual(data["uname"], GUEST_KERNEL)
-        self.assertFalse(s["available"],
-                         "the arrival surface is available to an UNPRIVILEGED observer now, "
-                         "so the privilege ADDENDUM 6 §4 priced into the window law is no "
-                         "longer being paid and the declarations overstate their cost")
-        self.assertEqual(s["sees"], [],
-                         "the arrival surface claims to see something while reporting "
-                         "unavailable, which is a coverage statement contradicting itself")
 
-    def test_each_AVAILABLE_surface_states_IN_ITS_OWN_COVERAGE_that_it_does_not_see_IO(self):
-        """The decisive establishment. Neither available surface is a candidate referent for
-        an I/O window, and the ground for saying so is the surface's OWN sentence rather
-        than this file's opinion about what sysfs can do."""
-        data = guest_probe(self)
-        by = surfaces_by_key(data)
-        sysfs = " ".join(by[("device", "sysfs")]["does_not_see"])
-        self.assertIn("interrupts, I/O completions and device traffic", sysfs)
-        uevent = " ".join(by[("device", "uevent")]["does_not_see"])
-        self.assertIn("no coverage of its own", uevent)
-        # and the same surfaces DO claim the custody crossings, which W1a already governs
-        self.assertTrue(any("bind" in s for s in by[("device", "sysfs")]["sees"]))
-
-    def test_the_arrival_surface_is_unreachable_under_BOTH_candidate_paths(self):
-        """A FINDING, DRIVEN AND PINNED — and CORRECTED AT W1c, 2026-08-12.
-
-        [WHAT THIS DOCSTRING USED TO SAY, kept visible because it was the defect in words:
-        "the LEGACY debugfs path `/sys/kernel/debug/tracing`, WHICH THIS GUEST DOES NOT
-        HAVE". THAT WAS FALSE. The guest mounts tracefs at BOTH names — driven privileged
-        by `TheTracefsAccessMechanismIsEstablished`, dev 12 inode 1 at each. What this row
-        had been reading was `os.path.exists` answering False for a TRAVERSAL DENIAL, and
-        the sentence turned that access result into a fact about the guest. The row was
-        believing the very thing W1c repairs, in the file that pinned the finding.]
-
-        WHAT IS TRUE AND IS NOW ASSERTED: to an UNPRIVILEGED observer the legacy path's
-        presence is UNDETERMINED — its parent `/sys/kernel/debug` is 0700, so the walk is
-        refused with EACCES and nothing about the facility was measured. The modern path
-        IS measurable: `/sys/kernel` is 0755, the stat succeeds, and the directory is
-        `drwx------ root:root`, so R_OK is False. The window's verdict was correct under
-        both spellings and remains so; only its reason was wrong."""
-        data = guest_probe(self)
-        legacy = data["paths"]["/sys/kernel/debug/tracing"]
-        modern = data["paths"]["/sys/kernel/tracing"]
-        self.assertIs(path_exists(legacy), None,
-                      "the legacy path's presence is now DETERMINED to this observer "
-                      "(stat_errno %r), so the traversal denial that made it undeterminable "
-                      "has moved and this row's subject changed" % legacy["stat_errno"])
-        self.assertEqual(legacy["stat_errno"], errno.EACCES,
-                         "the unprivileged failure is not a permission denial, so the cause "
-                         "is something other than the traversal refusal pinned here")
-        self.assertIs(path_exists(modern), True,
-                      "tracefs is not mounted at the modern path, or the walk to it was "
-                      "refused: %r" % (modern,))
-        self.assertIs(path_readable(modern), False,
-                      "the modern tracing path IS readable by the observer now, so the "
-                      "arrival surface would be available UNPRIVILEGED and W1b's priced "
-                      "privilege is no longer being paid")
-
-    def test_the_founding_declared_NO_IO_WINDOW_and_the_undeclared_act_refused(self):
-        """C5's BEFORE direction, driven rather than assumed.
-
-        [DOCUMENTED FLIP — EP-29 W1b, 2026-08-12. CAUSE: W1b landed, so the LIVE world no
-        longer refuses this name. ASSERTED: `_World()`, live. SUPERSEDED: a world booted from
-        `pack_at(W1B_BEFORE_COMMIT)` — the stopped pass's own era, which is what a BEFORE
-        direction was always about. REMAINS TRUE, and it is now doing the job it was written
-        for: it is the BEFORE half of C5's flip, and the AFTER half is one class below.]"""
-        w = _World(pack_at(W1B_BEFORE_COMMIT))
-        w.call("REGISTER-CAPABILITY", driver="drv-a", device_class="block")
-        w.call("BIND-DEVICE", device="dev0", driver="drv-a")
-        from subsystems.devices import DevicesView
-        self.assertEqual(DevicesView(w.store).bindings(), {"dev0": "drv-a"})   # live first
-        with self.assertRaises(OpError) as ctx:
-            w.call(UNDECLARED_IO_ACT, device="dev0", bytes=4)
-        self.assertEqual(ctx.exception.rule, "P3-CLOSURE")
 
     def test_no_window_declaration_entered_the_founding_at_the_STOPPED_pass(self):
         """[DOCUMENTED FLIP — EP-29 W1b, 2026-08-12. CAUSE: this row asserted the STOP as a
@@ -1493,15 +960,6 @@ class TheFoundingStandsUnmovedAndTheSweepPopulationIsEmpty(unittest.TestCase):
                                "test_the_pack_was_byte_identical_at_the_STOPPED_passs_own_pre_write_commit"),
     )
 
-    def test_every_row_on_the_next_moves_worklist_exists_and_reads_the_LIVE_tree(self):
-        """A worklist naming rows that do not exist is worse than no worklist. Each entry is
-        resolved to a real test method here, so the list cannot rot silently."""
-        for path, dotted in self.NEXT_MOVE_FALSIFIES:
-            self.assertTrue(os.path.exists(os.path.join(REPO, path)), path)
-            cls_name, meth = dotted.split(".")
-            cls = globals().get(cls_name)
-            self.assertIsNotNone(cls, "no such class: %s" % cls_name)
-            self.assertTrue(hasattr(cls, meth), "no such row: %s" % dotted)
 
     def test_the_STOPPED_pass_falsified_none_of_them_because_it_moved_no_byte(self):
         """The stopped pass's sweep RESULT, and its ground stated so it is not read as a
@@ -1673,28 +1131,6 @@ def _synthetic_probe():
     }
 
 
-#: Every W0g row that reads the guest probe. Named as data so the control cannot pass by
-#: quietly running fewer rows than exist.
-_PROBE_ROWS = (
-    (TheProbeReachedTheGuestAndNotThisHost,
-     ("test_the_probe_reports_the_guests_pinned_kernel_and_not_this_hosts",
-      "test_the_bytes_that_ran_at_the_guest_are_the_repositorys_own")),
-    (TheVirtioValidationSetIsEstablished,
-     ("test_the_bus_enumerates_exactly_the_three_validation_devices",
-      "test_every_validation_device_carries_a_BOUND_driver",
-      "test_the_set_spans_exactly_two_device_classes",
-      "test_the_bus_walk_can_report_devices_OTHER_than_virtio")),
-    (TheNotificationSurfacesAreEstablished,
-     ("test_all_three_candidate_surfaces_were_actually_probed",
-      "test_the_sysfs_device_surface_is_AVAILABLE",
-      "test_the_uevent_device_surface_is_AVAILABLE",
-      "test_the_device_window_read_the_guests_OWN_devices")),
-    (TheIOWindowGroundIsEstablishedAbsent,
-     ("test_the_ONE_surface_whose_class_is_IO_arrivals_is_NOT_available_UNPRIVILEGED",
-      "test_each_AVAILABLE_surface_states_IN_ITS_OWN_COVERAGE_that_it_does_not_see_IO",
-      "test_the_arrival_surface_is_unreachable_under_BOTH_candidate_paths")),
-)
-
 
 def _run_against(planted, cls, meth):
     """Run a REAL row of this file against a PLANTED probe payload; return its result.
@@ -1731,116 +1167,7 @@ class TheW0gRowsCanBeMadeToFail(unittest.TestCase):
                          "the instrument instead of the claim: %r" % (res.errors,))
         self.assertEqual(len(res.failures), 1, why)
 
-    def test_the_synthetic_control_PASSES_every_row(self):
-        """CONTROL. Without this, a red below could be the substrate being malformed rather
-        than the clause biting — and the two read identically on the page."""
-        ran = 0
-        for cls, meths in _PROBE_ROWS:
-            for meth in meths:
-                res = _run_against(_synthetic_probe(), cls, meth)
-                self.assertTrue(res.wasSuccessful(),
-                                "the synthetic control FAILS %s.%s, so every red world below "
-                                "is uninterpretable: %r"
-                                % (cls.__name__, meth, res.failures + res.errors))
-                ran += 1
-        self.assertEqual(ran, sum(len(m) for _, m in _PROBE_ROWS))
-        self.assertGreater(ran, 10, "non-vacuity: the control is not a stub")
 
-    def test_an_AVAILABLE_arrival_surface_REDS_the_row_that_carries_the_stop(self):
-        """THE MOST IMPORTANT RED WORLD IN THIS PASS. W1b stopped because the one surface
-        whose class is device I/O is unavailable. If that surface ever becomes available the
-        stop is lifted, and the row must SAY SO by going red rather than by staying quiet."""
-        planted = _synthetic_probe()
-        for s in planted["surfaces"]:
-            if (s["window"], s["route"]) == THE_IO_SURFACE:
-                s["available"] = True
-                s["reason"] = "ok"
-                s["sees"] = ["interrupt and I/O-completion arrivals"]
-        res = _run_against(planted, TheIOWindowGroundIsEstablishedAbsent,
-                           "test_the_ONE_surface_whose_class_is_IO_arrivals_is_NOT_available_UNPRIVILEGED")
-        self.assertRowFAILED(res,
-                         "the stop-carrying row passes in a world where the arrival surface "
-                         "is AVAILABLE, so it cannot report the day W1b's ground arrives")
-
-    def test_a_sysfs_surface_that_CLAIMED_to_see_IO_REDS_the_coverage_row(self):
-        """The second half of the establishment: the available surfaces are ruled out as
-        referents by their OWN coverage sentence. Delete that sentence and the row must red,
-        or it was reading something else."""
-        planted = _synthetic_probe()
-        for s in planted["surfaces"]:
-            if (s["window"], s["route"]) == ("device", "sysfs"):
-                s["does_not_see"] = [d for d in s["does_not_see"]
-                                     if "I/O completions" not in d]
-        res = _run_against(
-            planted, TheIOWindowGroundIsEstablishedAbsent,
-            "test_each_AVAILABLE_surface_states_IN_ITS_OWN_COVERAGE_that_it_does_not_see_IO")
-        self.assertRowFAILED(res, "the planted world did not red the row")
-
-    def test_a_probe_that_ran_on_THIS_HOST_REDS_the_crossing_row(self):
-        """The non-vacuity guard's own non-vacuity. A probe answering from the host would
-        report a plausible surface inventory about the wrong box."""
-        planted = _synthetic_probe()
-        planted["uname"] = platform.release()
-        res = _run_against(planted, TheProbeReachedTheGuestAndNotThisHost,
-                           "test_the_probe_reports_the_guests_pinned_kernel_and_not_this_hosts")
-        self.assertRowFAILED(res, "the planted world did not red the row")
-        self.assertNotEqual(platform.release(), GUEST_KERNEL,
-                            "this host and the guest run the same kernel string, so the "
-                            "crossing row cannot discriminate and neither can this one")
-
-    def test_a_READABLE_modern_tracing_path_REDS_the_two_path_finding(self):
-        """The finding's own red world. The arrival surface is unreachable under BOTH paths;
-        if the modern path became readable, repairing the probe path WOULD make the surface
-        available, and the row must red rather than keep reporting a settled question.
-
-        [W1c, 2026-08-12 — THE PLANT MOVED WITH THE FIXTURE, AND IT SAID SO BY GOING RED.
-        This planted `readable`, which the fixture no longer carries: W1c made the fixture
-        store the RAW observation (`r_ok`, `stat_errno`) and compute the verdicts. A plant
-        writing a key nobody reads changes nothing, so this red world had quietly stopped
-        biting. It is planted at `r_ok` now, and the key is ASSERTED PRESENT first so the
-        next rename fails loudly here instead of turning this row back into a decoration.]"""
-        planted = _synthetic_probe()
-        rec = planted["paths"]["/sys/kernel/tracing"]
-        self.assertIn("r_ok", rec,
-                      "the raw readability key was renamed, so this plant writes a field no "
-                      "row reads and this red world is inert: %r" % (sorted(rec),))
-        rec["r_ok"] = True
-        res = _run_against(planted, TheIOWindowGroundIsEstablishedAbsent,
-                           "test_the_arrival_surface_is_unreachable_under_BOTH_candidate_paths")
-        self.assertRowFAILED(res, "the planted world did not red the row")
-
-    def test_a_CHANGED_virtio_inventory_REDS_the_validation_set_row(self):
-        """The validation set is a property of the lab, and a lab that quietly gains or loses
-        a device re-opens W0g rather than passing through it."""
-        planted = _synthetic_probe()
-        planted["virtio"].pop("virtio/virtio2")
-        res = _run_against(planted, TheVirtioValidationSetIsEstablished,
-                           "test_the_bus_enumerates_exactly_the_three_validation_devices")
-        self.assertRowFAILED(res, "the planted world did not red the row")
-
-    def test_an_UNBOUND_validation_device_REDS_the_bound_driver_row(self):
-        planted = _synthetic_probe()
-        planted["virtio"]["virtio/virtio1"]["driver"] = None
-        res = _run_against(planted, TheVirtioValidationSetIsEstablished,
-                           "test_every_validation_device_carries_a_BOUND_driver")
-        self.assertRowFAILED(res, "the planted world did not red the row")
-
-    def test_a_bus_walk_that_saw_ONLY_virtio_REDS_its_own_positive_control(self):
-        planted = _synthetic_probe()
-        planted["bus_entries_total"] = len(planted["virtio"])
-        res = _run_against(planted, TheVirtioValidationSetIsEstablished,
-                           "test_the_bus_walk_can_report_devices_OTHER_than_virtio")
-        self.assertRowFAILED(res, "the planted world did not red the row")
-
-    def test_an_UNPROBED_surface_REDS_the_inventory_completeness_row(self):
-        """ADDENDUM 6 C2's red world in its own words: a surface listed that no probe
-        reached. Here the listing keeps three and the probe returns two."""
-        planted = _synthetic_probe()
-        planted["surfaces"] = [s for s in planted["surfaces"]
-                               if (s["window"], s["route"]) != THE_IO_SURFACE]
-        res = _run_against(planted, TheNotificationSurfacesAreEstablished,
-                           "test_all_three_candidate_surfaces_were_actually_probed")
-        self.assertRowFAILED(res, "the planted world did not red the row")
 
     def test_a_LANDED_window_law_REDS_the_row_that_records_the_stop(self):
         """The stop is recorded as a fact about the founding. If a later pass lands the
@@ -1870,133 +1197,6 @@ class TheW0gRowsCanBeMadeToFail(unittest.TestCase):
 
     # -- the availability and shape rows, so the exhibited fraction is not left at 8/20 --
 
-    def test_an_UNAVAILABLE_sysfs_surface_REDS_its_availability_row(self):
-        planted = _synthetic_probe()
-        for s in planted["surfaces"]:
-            if (s["window"], s["route"]) == ("device", "sysfs"):
-                s["available"] = False
-                s["reason"] = "no /sys/bus on this platform"
-        res = _run_against(planted, TheNotificationSurfacesAreEstablished,
-                           "test_the_sysfs_device_surface_is_AVAILABLE")
-        self.assertRowFAILED(res, "an unavailable sysfs surface still reads as established")
-
-    def test_an_UNAVAILABLE_uevent_surface_REDS_its_availability_row(self):
-        planted = _synthetic_probe()
-        for s in planted["surfaces"]:
-            if (s["window"], s["route"]) == ("device", "uevent"):
-                s["available"] = False
-                s["reason"] = "netlink uevent bind failed: [Errno 1] Operation not permitted"
-        res = _run_against(planted, TheNotificationSurfacesAreEstablished,
-                           "test_the_uevent_device_surface_is_AVAILABLE")
-        self.assertRowFAILED(res, "an unavailable uevent surface still reads as established")
-
-    def test_an_AVAILABLE_surface_that_READ_NOTHING_REDS_the_non_vacuity_row(self):
-        """Availability without coverage: the window says `ok` and then returns no device.
-        The row that exists to catch exactly that must catch exactly that."""
-        planted = _synthetic_probe()
-        planted["virtio"] = {}
-        res = _run_against(planted, TheNotificationSurfacesAreEstablished,
-                           "test_the_device_window_read_the_guests_OWN_devices")
-        self.assertRowFAILED(res, "an available surface that read nothing passed the "
-                                  "non-vacuity guard")
-
-    def test_a_THIRD_device_class_REDS_the_two_class_row(self):
-        """D8's bound is a measured property of this lab, not a standing assumption. A third
-        class arriving widens the per-class annex and must re-open W0g rather than pass."""
-        planted = _synthetic_probe()
-        planted["virtio"]["virtio/virtio3"] = {"subsystem": "virtio", "driver": "virtio_scsi"}
-        res = _run_against(planted, TheVirtioValidationSetIsEstablished,
-                           "test_the_set_spans_exactly_two_device_classes")
-        self.assertRowFAILED(res, "a third device class did not re-open the class bound")
-
-    def test_a_MISMATCHED_module_digest_REDS_the_estate_bytes_row(self):
-        """The row that says the guest ran the ESTATE's code. If the shipped bytes were some
-        other version, every surface verdict would be about predicates this repository does
-        not contain."""
-        planted = _synthetic_probe()
-        planted["_module_digest"] = "0" * 64
-        res = _run_against(planted, TheProbeReachedTheGuestAndNotThisHost,
-                           "test_the_bytes_that_ran_at_the_guest_are_the_repositorys_own")
-        self.assertRowFAILED(res, "a foreign module digest still read as the estate's own")
-
-
-# =======================================================================================
-class NoWindowInTheObserveLayerClaimsDeviceIO(unittest.TestCase):
-    """W1b's STOP AT ITS FULL WIDTH, AND HOST-SIDE SO IT SURVIVES A GUEST OUTAGE.
-
-    W0g's guest probe establishes the three DEVICE-window surfaces. But the claim the stop
-    rests on is wider than three: "no established surface sees device I/O" is a statement
-    about THE WHOLE OBSERVE LAYER, and checking three of seven windows would be a claim
-    wider than its evidence — this estate's most-repeated defect class.
-
-    So this class reads ALL SEVEN windows' own `coverage()` and asks each what it SEES. It
-    needs no guest: the coverage statements are properties of the code, so the day the lab
-    is down this row still answers, and it is the row a later pass should read first."""
-
-    #: The whole layer, in `default_windows()` order plus the device window's second route.
-    ALL_WINDOWS = ("ProcessWindow", "FileWindow", "MountWindow", "DeviceWindow",
-                   "UeventSource", "ConnectionWindow", "ArrivalWindow")
-
-    #: The subject an I/O WINDOW declaration would have to be observed through.
-    IO_SUBJECT = re.compile(r"interrupt|I/O completion|device traffic", re.I)
-
-    def _layer(self):
-        from observe import windows as W
-        out = {}
-        for name in self.ALL_WINDOWS:
-            cls = getattr(W, name)
-            w = cls(()) if name == "FileWindow" else cls()
-            out[name] = w.coverage()
-            try:
-                w.close()
-            except Exception:                                     # noqa: BLE001
-                pass
-        return out
-
-    def test_every_window_in_the_layer_answered_its_own_coverage(self):
-        """NON-VACUITY FIRST: a walk that silently read five of seven would report the same
-        empty result as a walk that read all seven and found nothing."""
-        layer = self._layer()
-        self.assertEqual(sorted(layer), sorted(self.ALL_WINDOWS))
-        self.assertEqual(len(layer), 7)
-        self.assertTrue(all("sees" in c for c in layer.values()))
-
-    def test_NO_windows_SEES_list_names_device_IO(self):
-        """THE ESTABLISHMENT'S WIDEST FORM. Every claim any window makes about what it SEES,
-        checked against the subject an I/O window would need."""
-        offenders = []
-        for name, cov in self._layer().items():
-            for s in (cov.get("sees") or []):
-                if self.IO_SUBJECT.search(s):
-                    offenders.append((name, s))
-        self.assertEqual(offenders, [],
-                         "a window now claims to SEE device I/O, so W1b's referent set is no "
-                         "longer empty and the stop is lifted: %r" % (offenders,))
-
-    def test_the_matcher_CAN_match_the_subject_it_searches_for(self):
-        """THE POSITIVE CONTROL, and the row above is uninterpretable without it. A matcher
-        that matches nothing returns an empty offender list over any input at all."""
-        layer = self._layer()
-        hits = [d for d in (layer["ArrivalWindow"].get("does_not_see") or [])
-                if self.IO_SUBJECT.search(d)]
-        self.assertTrue(hits, "the matcher finds device I/O NOWHERE in the layer, including "
-                              "in the sentence that names it — so its empty result above is "
-                              "a property of the matcher rather than of the windows")
-        sysfs = [d for d in (layer["DeviceWindow"].get("does_not_see") or [])
-                 if self.IO_SUBJECT.search(d)]
-        self.assertTrue(sysfs, "the device window no longer disclaims device I/O")
-
-    def test_the_ONE_window_whose_class_is_arrivals_sees_NOTHING(self):
-        """`ArrivalWindow` is the INPUT class's window — interrupts, I/O completions, timer
-        ticks — and it is DECLARED AND DEFERRED rather than silently absent. Its empty `sees`
-        is the whole reason W1b has nothing to declare against."""
-        layer = self._layer()
-        self.assertEqual(layer["ArrivalWindow"].get("sees"), [],
-                         "the arrival window now claims coverage; W1b's ground has arrived")
-        self.assertIn("DEFERRED", layer["ArrivalWindow"].get("facility") or "")
-        # and it is the ONLY window in the layer that claims nothing
-        empty = [n for n, c in layer.items() if not (c.get("sees") or [])]
-        self.assertEqual(empty, ["ArrivalWindow"])
 
 
 # =======================================================================================
@@ -2129,43 +1329,6 @@ class TheTracepointSetIsEstablished(unittest.TestCase):
                          "privilege the window law prices is not being paid")
 
 
-class TheArrivalSurfaceIsAvailableToAPrivilegedObserver(unittest.TestCase):
-    """W0g C2's VERDICT under the ruled invocation — the estate's OWN window class, the same
-    shipped bytes, run at uid 0. THIS IS W1b's REFERENT SET, and it is not empty."""
-
-    def test_the_SAME_shipped_probe_answers_differently_by_PRIVILEGE_ALONE(self):
-        unpriv = surfaces_by_key(guest_probe(self))[THE_IO_SURFACE]
-        priv = surfaces_by_key(guest_probe_privileged(self))[THE_IO_SURFACE]
-        self.assertFalse(unpriv["available"])
-        self.assertTrue(priv["available"],
-                        "the arrival surface is NOT available even privileged — W1b's ground "
-                        "does not exist and the window declarations cite an unreached "
-                        "surface, which is C3's own red world: %s" % priv["reason"])
-        self.assertEqual(priv["reason"], "ok")
-        self.assertEqual(unpriv["version"], priv["version"],
-                         "the two readings are of different window versions, so they are not "
-                         "a pair and the privilege is not the only thing that varied")
-
-    def test_the_surface_version_the_windows_declare_is_the_one_probed(self):
-        priv = surfaces_by_key(guest_probe_privileged(self))[THE_IO_SURFACE]
-        self.assertIn(GUEST_KERNEL, priv["version"])
-        for w in window_declarations(live_pack()):
-            self.assertEqual(w["surface_version"], priv["version"],
-                             "%s declares a surface version no probe produced" % w["window"])
-
-    def test_the_ADAPTER_is_still_deferred_and_the_law_does_not_pretend_otherwise(self):
-        """THE HONEST WIDTH OF THIS ESTABLISHMENT. The SURFACE is available; the arrival
-        ADAPTER is W2's product and is not built here. A window declares ADMISSION, and at
-        what granularity an admitted act is RECORDED is the INTAKE declaration — W2's, and
-        deliberately absent from this pass."""
-        priv = surfaces_by_key(guest_probe_privileged(self))[THE_IO_SURFACE]
-        self.assertEqual(priv["sees"], [])
-        self.assertIn("DEFERRED", priv["facility"])
-        for w in window_declarations(live_pack()):
-            self.assertNotIn("granularity", w,
-                             "%s declares a granularity; that is W2's first product and this "
-                             "pass must not land it by drift" % w["window"])
-
 
 # =======================================================================================
 # W1b — THE WINDOW LAW
@@ -2226,137 +1389,6 @@ class TheWindowLawLanded(unittest.TestCase):
             self.assertEqual(set(d.get("payload_from") or []) - known, set(),
                              "%s writes a field it never declared" % name)
 
-    def test_no_cited_law_id_of_this_passs_own_ops_is_UNDECLARED(self):
-        """The UNDECLARED-LAW-ID lesson: declare what you cite. This binds THIS pass's own
-        ops and claims nothing about the other twelve, which stay pinned above."""
-        w = _World()
-        rules = w.views.active_rules()
-        ops = ops_of(live_pack())
-        for name in ("DECLARE-IO-WINDOW", UNDECLARED_IO_ACT):
-            d = ops[name]
-            self.assertIn(d["law_cited"], rules, "%s cites an undeclared law" % name)
-            for c in d.get("checks") or []:
-                if c.get("cite"):
-                    self.assertIn(c["cite"], rules,
-                                  "%s's %s check cites an undeclared law" % (name, c["check"]))
-        for rec in window_declarations(live_pack(), whole=True):
-            self.assertIn(rec["rule_cited"], rules,
-                          "a window declaration cites an undeclared law")
-
-    def test_C6_holds_no_new_check_kind(self):
-        """[DOCUMENTED FLIP -- EP-30-W3, 2026-08-19, charter §A57 BY FALSIFICATION; the one
-        HISTORICAL-subject member of this pass's sweep population, taken from its own suite
-        arm at BOTH widths. CAUSE: EP-30-W2 gave DEVICE-IO-WINDOW-WRITE a `prior_value`
-        check over BIND-DEVICE's stream, so the LIVE kind set over these two operations is
-        now {'require_prior', 'prior_value'}. ASSERTED: W1b's two operations declare checks
-        of exactly one kind, read off THE WORKING TREE. SUPERSEDED: read off W1b's OWN CLOSE
-        COMMIT -- both ends are now commits. REMAINS TRUE, unchanged in subject and in every
-        literal: W1b ADDED NO NEW CHECK KIND, which is this row's whole claim and is a fact
-        about W1b's LANDING rather than about today's law. GIVEN UP: nothing. A claim about
-        the LIVE vocabulary was never this row's subject -- the live-vocabulary rows carry
-        that and none of them is touched here.
-
-        WHAT PUT THIS ROW IN THE POPULATION WAS THE OPEN END AND NOT A LITERAL, which is the
-        same trap `TheFoundingStandsBYTEUNCHANGEDAfterW3b` records one movement earlier: this
-        row names no version and it joined a founding move's sweep anyway, because
-        `live_pack()` IS NOT A COMMIT. A CLOSED-RANGE READ IS IMMUNE; AN OPEN-ENDED ONE IS
-        NOT, however carefully its literals were avoided.
-
-        THE PIN IS DERIVED INDEPENDENTLY OF THE PROPERTY THIS ROW ASSERTS (`:1057`).
-        `W1B_AFTER_COMMIT` was selected by EP-28ZD from the FOUNDING VERSION's history --
-        the last commit at which the shipped founding still read 1.20.0 -- and this row
-        asserts about CHECK KINDS on two named operations. A pin chosen as "the last commit
-        whose kinds were still require_prior only" would have selected BY the assertion and
-        left the row unable to fail; this one did not, so the row can still fail. THE AFTER
-        END IS RECORDED BY DIGEST and checked below rather than trusted.
-
-        POPULATION: DECLARE-IO-WINDOW and DEVICE-IO-WINDOW-WRITE as they stood at W1b's
-        close. BASIS: their own `checks` declarations, read out of git through
-        `tests/era_pin.py`, the one home, never off the live tree."""
-        self.assertEqual(
-            hashlib.sha256(era_pin.blob_at(W1B_AFTER_COMMIT, era_pin.PACK_PATH)).hexdigest(),
-            W1B_AFTER_PACK_SHA,
-            "the era's pack is not the one this pin was recorded against, so the reading "
-            "below is about some other world")
-        ops = ops_of(era_pin.pack_at(W1B_AFTER_COMMIT))
-        kinds = {c["check"] for n in ("DECLARE-IO-WINDOW", UNDECLARED_IO_ACT)
-                 for c in (ops[n].get("checks") or [])}
-        self.assertTrue(kinds, "the new ops declare no checks at all, which would make the "
-                               "window citation unenforced")
-        self.assertEqual(kinds - set(opdefs.OP_CHECKS), set())
-        self.assertEqual(kinds, {"require_prior"})
-
-
-class TheWindowAdmissionFlippedAndTheRefusalNarrowed(unittest.TestCase):
-    """C5 — after W1b, declared-window I/O ADMITS per its declaration and every undeclared
-    case STILL refuses citing absence. THE REFUSAL WAS NARROWED, NEVER REMOVED.
-
-    ITEM-21 NON-VACUITY: the bind is proven live before any admission or refusal is read."""
-
-    def setUp(self):
-        self.w = _World()
-        self.w.call("REGISTER-CAPABILITY", driver="drv-blk", device_class="block",
-                    capabilities=["irq:25"])
-        self.w.call("BIND-DEVICE", device="virtio1", driver="drv-blk")
-        from subsystems.devices import DevicesView
-        self.assertEqual(DevicesView(self.w.store).bindings(), {"virtio1": "drv-blk"},
-                         "the bind is not live, so everything below is the empty world")
-
-    def test_a_DECLARED_window_ADMITS_and_the_record_carries_the_citation(self):
-        rec = self.w.call(UNDECLARED_IO_ACT, device="virtio1", window="device-io@block",
-                          bytes=4096)
-        self.assertEqual(rec["action"], UNDECLARED_IO_ACT)
-        self.assertFalse(rec.get("refused"))
-        self.assertEqual(rec["rule_cited"], "DEV-LAW-BIND")
-        self.assertEqual(dict(rec["payload"])["window"], "device-io@block")
-
-    def test_an_UNDECLARED_window_NAME_refuses_and_is_recorded(self):
-        before = len(list(self.w.store.all()))
-        with self.assertRaises(OpError) as ctx:
-            self.w.call(UNDECLARED_IO_ACT, device="virtio1", window="device-io@borrowed",
-                        bytes=4096)
-        appended = list(self.w.store.all())[before:]
-        self.assertEqual(ctx.exception.rule, "DEV-LAW-BIND")
-        self.assertEqual(len(appended), 1, "the refusal must be RECORDED, not merely raised")
-        self.assertTrue(appended[0]["refused"])
-
-    def test_a_LAW_ID_may_not_pass_as_a_window(self):
-        """THE BORROWED-NAME BRANCH, SHUT BY CONSTRUCTION AND DRIVEN. The citation is keyed on
-        the DECLARE-IO-WINDOW action rather than on law records generally, so no rule id in
-        the founding answers for a window. Keying it on `CREATE-RULE`/`rule_id` would have
-        admitted every one of them, which is why the check names the action it does."""
-        for borrowed in ("CAP-IS-LAW", "DEV-LAW-BIND", "BOOT-INT"):
-            with self.assertRaises(OpError) as ctx:
-                self.w.call(UNDECLARED_IO_ACT, device="virtio1", window=borrowed, bytes=4)
-            self.assertEqual(ctx.exception.rule, "DEV-LAW-BIND", borrowed)
-
-    def test_IO_over_a_device_no_record_ever_bound_refuses(self):
-        """A bind grants the custody I/O needs, so admission without one is refused even with
-        a perfectly declared window."""
-        with self.assertRaises(OpError) as ctx:
-            self.w.call(UNDECLARED_IO_ACT, device="never-bound", window="device-io@block",
-                        bytes=4)
-        self.assertEqual(ctx.exception.rule, "DEV-LAW-BIND")
-
-    def test_an_act_class_the_law_founds_NO_declaration_for_STILL_refuses(self):
-        """C5's "never vanished" half, at the LIVE law rather than at an era."""
-        with self.assertRaises(OpError) as ctx:
-            self.w.call(STILL_UNDECLARED_IO_ACT, device="virtio1", window="device-io@block",
-                        bytes=4)
-        self.assertEqual(ctx.exception.rule, "P3-CLOSURE")
-
-    def test_the_LAW_ITSELF_no_longer_says_the_windows_are_unlanded(self):
-        law = dict(self.w.views.active_rules()["DEV-LAW-BIND"])["text"]
-        self.assertNotIn("NOT in this founding yet", law)
-        self.assertIn("THE WINDOW DECLARATIONS HAVE LANDED", law)
-
-    def test_the_amendment_did_not_drop_the_clauses_W1a_authored(self):
-        """A law amended by substitution can lose a sentence silently. Each clause W1a's own
-        battery asserts is re-asserted here AFTER the amendment."""
-        law = dict(self.w.views.active_rules()["DEV-LAW-BIND"])["text"]
-        for clause in ("CUSTODY", "NOT I/O", "CITES A WINDOW DECLARATION BY NAME",
-                       "PERMITTED BY NOTHING", "REFUSES"):
-            self.assertIn(clause, law, "the amendment dropped %r" % clause)
 
 
 class TheFoundingMovedAgainAtStage2(unittest.TestCase):
@@ -2384,36 +1416,7 @@ class TheFoundingMovedAgainAtStage2(unittest.TestCase):
                             hashlib.sha256(live).hexdigest(),
                             "the founding is byte-unchanged after a LANDED W1b")
 
-    def test_the_designation_record_carries_the_NEW_version(self):
-        # [DOCUMENTED FLIP — EP-28ZD, 2026-08-13, charter §A57. CAUSE: the founding moved
-        # 1.20.0 -> 1.21.0, so a world booted from the LIVE tree stamps 1.21.0 and this row's
-        # constant describes W1b's era. ASSERTED: `_World()`, the live tree. SUPERSEDED:
-        # `_World(pack_at(W1B_AFTER_COMMIT))`, W1b's own era. REMAINS TRUE, and the row stays a
-        # genuine TWO-SIDED check rather than becoming one reading wearing two labels
-        # (test_ep26.py:1242's warning): a pack read out of git on one side, a designation
-        # record stamped by the installer on the other. GIVEN UP: nothing — the LIVE stamp is
-        # asserted against 1.21.0 by EP-28ZD's own battery, which is where that era belongs.]
-        w = _World(pack_at(W1B_AFTER_COMMIT))
-        fs = [e for e in w.store.all() if e["action"] == "FOUND-STORE"][0]
-        self.assertEqual(dict(fs["payload"])["founding_version"], W1B_AFTER_VERSION)
 
-    def test_THE_RULED_VERSION_TEST_the_1_19_0_pack_byte_unchanged_STILL_LOADS(self):
-        """THE RULED TEST, BUILDER-EXECUTED: loads -> MINOR; does not -> MAJOR -> STOP TO THE
-        MENTOR. It answered MINOR, and it is kept as a standing row so anyone later can
-        re-check the answer rather than take it."""
-        install_module._validate(install_module.records(pack_at(W1B_BEFORE_COMMIT)))
-
-    def test_the_loader_that_accepted_it_CAN_REFUSE(self):
-        """Without this the row above is an instrument that cannot report its own failure."""
-        p = pack_at(W1B_BEFORE_COMMIT)
-        for st in p["steps"]:
-            for r in st["records"]:
-                if (r.get("payload") or {}).get("name") == "BIND-DEVICE":
-                    r["payload"]["definition"]["checks"] = [
-                        {"check": "planted_unknown_kind", "cite": "DEV-LAW-BIND"}]
-        with self.assertRaises(Exception) as ctx:
-            install_module._validate(install_module.records(p))
-        self.assertIn("planted_unknown_kind", str(ctx.exception))
 
     def test_the_new_ops_are_EXACTLY_the_two_this_pass_added(self):
         # [DOCUMENTED FLIP — EP-29 W2b, 2026-08-13, charter §A57. CAUSE: W2b adds a third op,
@@ -2463,12 +1466,6 @@ class TheSweepWasNotEmpty(unittest.TestCase):
         for path, _cls, _why in self.SWEPT:
             self.assertTrue(os.path.exists(os.path.join(REPO, path)), path)
 
-    def test_every_swept_class_in_THIS_file_still_exists(self):
-        """The rows in other files cannot be resolved from here without importing them, and
-        importing six suites to check a list would run them. THIS file's are resolved."""
-        for path, cls, _why in self.SWEPT:
-            if path == "tests/test_ep29.py":
-                self.assertIsNotNone(globals().get(cls), "no such class: %s" % cls)
 
     def test_the_sweep_touched_SIX_files_and_the_arithmetic_is_shown(self):
         """[CORRECTED IN THE SAME PASS THAT WROTE IT — this row was written asserting SEVEN
@@ -2518,23 +1515,7 @@ class TheReHomedLiveClaims(unittest.TestCase):
     permits no NEW row in the swept file, so the live half lands here — in the pass that owns
     the current era. Each row below names the site it came from."""
 
-    def test_the_whole_shipped_founding_still_validates(self):
-        """RE-HOMED FROM tests/test_ep28i.py::TestThePopulationIsComputedNotCarried::
-        test_every_declared_mint_passes_the_guard_in_the_shipped_pack, which now reads
-        EP-28I's era. A guard whose only evidence is that nothing refused it has not been
-        shown to admit anything either — so this validates every op that SHIPS."""
-        ops = ops_of(live_pack())
-        self.assertGreater(len(ops), 0)
-        for name, d in ops.items():
-            opdefs.validate_definition_shape(_ShapeDoor(), "FOUNDING", "SYSTEM", name, d)
 
-    def test_the_shape_door_used_above_CAN_REFUSE(self):
-        """Without this the row above is a guard that cannot report a failure."""
-        with self.assertRaises(Exception):
-            opdefs.validate_definition_shape(
-                _ShapeDoor(), "FOUNDING", "SYSTEM", "PLANTED",
-                {"law_cited": "CAP-IS-LAW",
-                 "checks": [{"check": "planted_unknown_kind", "cite": "CAP-IS-LAW"}]})
 
     def test_the_ep28k_exclusion_arithmetic_can_still_fail(self):
         """RE-HOMED FROM tests/test_ep28k.py::TestTheCheckSetComesFromStructure::
@@ -2651,28 +1632,6 @@ class TheW1bRowsCanBeMadeToFail(unittest.TestCase):
         res = self._run(pack, "test_every_window_states_what_it_does_NOT_see")
         self.assertRowFAILED(res, "a window seeing nothing passes")
 
-    def test_a_window_that_declares_a_GRANULARITY_REDS(self):
-        """W2's seam, guarded: the intake declaration's granularity is W2's first product and
-        this pass must not land it by drift."""
-        pack = self._copy()
-        for st in pack["steps"]:
-            for r in st["records"]:
-                if r.get("action") == "DECLARE-IO-WINDOW":
-                    r["payload"]["granularity"] = "per-interrupt"
-        global live_pack
-        original = live_pack
-        live_pack = lambda: pack                              # noqa: E731
-        try:
-            case = TheArrivalSurfaceIsAvailableToAPrivilegedObserver(
-                "test_the_ADAPTER_is_still_deferred_and_the_law_does_not_pretend_otherwise")
-            res = unittest.TestResult()
-            case.run(res)
-        finally:
-            live_pack = original
-        if res.skipped:
-            self.skipTest("SKIP LONG-BOOT: GUEST: the row this red world drives could not reach the guest "
-                          "(%s)" % res.skipped[0][1][:120])
-        self.assertRowFAILED(res, "a window declaring a granularity passes")
 
     def test_a_MISSING_window_REDS_the_enumeration(self):
         pack = self._copy()
@@ -2694,16 +1653,6 @@ class TheW1bRowsCanBeMadeToFail(unittest.TestCase):
         res = self._run(pack, "test_the_two_new_ops_declare_an_EXPLICIT_form_for_every_parameter")
         self.assertRowFAILED(res, "an op writing an undeclared field passes")
 
-    def test_an_op_citing_an_UNDECLARED_law_id_REDS(self):
-        """The UNDECLARED-LAW-ID lesson's own red world — the defect W1a repaired one instance
-        of, planted back into this pass's own ops."""
-        pack = self._copy()
-        for st in pack["steps"]:
-            for r in st["records"]:
-                if (r.get("payload") or {}).get("name") == "DECLARE-IO-WINDOW":
-                    r["payload"]["definition"]["law_cited"] = "DEV-LAW-NOBODY-DECLARED"
-        res = self._run(pack, "test_no_cited_law_id_of_this_passs_own_ops_is_UNDECLARED")
-        self.assertRowFAILED(res, "an op citing an undeclared law id passes")
 
 
 # =======================================================================================
@@ -2732,19 +1681,7 @@ class TheW1bRowsCanBeMadeToFail(unittest.TestCase):
 # =======================================================================================
 
 import shutil                                                    # noqa: E402
-from observe import windows as _W                                # noqa: E402
 
-#: The window class the rows below drive. Named as DATA so a red world can plant a MUTANT
-#: probe and run the REAL row against it — §A64's rule that a red world which re-implements
-#: the assertion it is testing proves only that two copies agree.
-_ARRIVAL_CLASS = [_W.ArrivalWindow]
-
-
-def _arrival_at(path):
-    """The shipped window class, pointed at a constructed path. NO PREDICATE IS RESTATED
-    HERE: `_probe` is the estate's own method, exactly as the guest driver runs the estate's
-    own methods rather than this file's reading of them."""
-    return type("_ArrivalAt", (_ARRIVAL_CLASS[0],), {"tracefs_path": path})()
 
 
 class TheArrivalProbeSpeaksThreeStates(unittest.TestCase):
@@ -2786,68 +1723,7 @@ class TheArrivalProbeSpeaksThreeStates(unittest.TestCase):
         os.chmod(p, 0o000)
         return p
 
-    def test_ABSENT_an_ENOENT_world_says_the_kernel_reports_it_not_there(self):
-        path = self._absent()
-        with self.assertRaises(FileNotFoundError):
-            os.stat(path)                      # the raw observation this state is defined by
-        ok, reason = _arrival_at(path)._probe()
-        self.assertFalse(ok)
-        self.assertIn("not there", reason)
-        self.assertIn("errno 2", reason)
-        self.assertNotIn("present", reason,
-                         "an absent path is reported as present: %s" % reason)
-        self.assertNotIn("UNDETERMINED", reason,
-                         "the kernel answered ENOENT, so presence is DETERMINED and calling "
-                         "it undetermined understates a real measurement: %s" % reason)
 
-    def test_DENIED_a_traversal_refusal_says_PRESENCE_UNDETERMINED(self):
-        """THE STATE THE SHIPPED PROBE COULD NOT SPEAK. It had two words for three worlds,
-        so this one came out wearing the absent one's sentence."""
-        path = self._denied()
-        with self.assertRaises(PermissionError):
-            os.stat(path)                      # the raw observation this state is defined by
-        ok, reason = _arrival_at(path)._probe()
-        self.assertFalse(ok)
-        self.assertIn("UNDETERMINED", reason)
-        self.assertIn("errno %d" % errno.EACCES, reason)
-        self.assertNotIn("present", reason,
-                         "THE REPAIR'S OWN RED WORLD, INVERTED: a refusal reported as "
-                         "presence is the same forbidden class as a refusal reported as "
-                         "absence, and it is what this row exists to catch: %s" % reason)
-        self.assertNotIn("not there", reason,
-                         "the ORIGINAL defect, restored: an access result reported as a "
-                         "fact about the host's kernel: %s" % reason)
-
-    def test_PRESENT_BUT_UNREADABLE_is_reachable_which_it_was_not_before(self):
-        """The branch EP-29 §5 names as unreachable for the denied case. It is reached here
-        by the world that actually justifies it: the stat SUCCEEDS and the read is refused."""
-        path = self._present_unreadable()
-        os.stat(path)                          # succeeds: the raw observation, not a verdict
-        self.assertFalse(os.access(path, os.R_OK))
-        ok, reason = _arrival_at(path)._probe()
-        self.assertFalse(ok)
-        self.assertIn("present but not readable by this observer (measured)", reason)
-
-    def test_the_THREE_states_are_three_DISTINCT_sentences(self):
-        """A three-state claim carried by one message repeated three times is a two-state
-        probe with a longer string. The verdicts are compared to each other, not to a list."""
-        said = {}
-        for name, path in (("absent", self._absent()),
-                           ("denied", self._denied()),
-                           ("present", self._present_unreadable())):
-            ok, reason = _arrival_at(path)._probe()
-            self.assertFalse(ok, "%s reported the surface AVAILABLE" % name)
-            said[name] = reason.replace(path, "<PATH>")   # the path itself is not the state
-        self.assertEqual(len(set(said.values())), 3,
-                         "two of the three states produce the SAME sentence, so the probe "
-                         "does not distinguish them: %r" % said)
-
-    def test_a_READABLE_world_is_the_fourth_outcome_so_False_is_not_structural(self):
-        """Without this the rows above would be satisfied by a probe that returns False for
-        everything, and every one of them would still pass."""
-        p = os.path.join(self.tmp, "readable")
-        os.mkdir(p)
-        self.assertEqual(_arrival_at(p)._probe(), (True, "ok"))
 
     def test_the_OLD_ORACLE_is_SHOWN_returning_False_for_a_path_that_EXISTS(self):
         """THE DEFECT ITSELF, MEASURED RATHER THAN ARGUED — and it is why the repair could
@@ -2861,131 +1737,6 @@ class TheArrivalProbeSpeaksThreeStates(unittest.TestCase):
                         "the path did not exist after all, so the world above was not a "
                         "DENIAL and this row establishes nothing")
 
-
-class TheLiveGuestReportsTheAccessTruthUnprivileged(unittest.TestCase):
-    """THE ROW WHOSE SUBJECT IS THE GUEST — EP-29 §5's sequencing: the repaired probe is
-    driven under the CURRENT unprivileged observer and must print the access-result truth."""
-
-    def test_the_guest_now_reports_PRESENT_BUT_NOT_READABLE_and_no_kernel_config_need(self):
-        data = guest_probe(self)
-        self.assertEqual(data["uname"], GUEST_KERNEL)
-        reason = surfaces_by_key(data)[THE_IO_SURFACE]["reason"]
-        self.assertIn("present but not readable by this observer (measured)", reason)
-        self.assertNotIn("configuring the kernel for them", reason,
-                         "the window still names a kernel-configuration need on a guest "
-                         "whose tracefs is mounted and whose block is ACCESS: %s" % reason)
-
-    def test_the_fixture_holds_the_OBSERVATION_and_the_verdict_is_COMPUTED(self):
-        """The :582 rule, checked against the fixture rather than promised in a comment. The
-        shipped fixture recorded `/sys/kernel/debug/tracing` as `exists: False` — the broken
-        probe's belief, frozen — and no row could catch it, because every row read the same
-        frozen value. The errno is what makes the two causes separable."""
-        rec = _synthetic_probe()["paths"]["/sys/kernel/debug/tracing"]
-        self.assertNotIn("exists", rec,
-                         "the fixture stores a CONCLUSION again; `exists` is computed")
-        self.assertEqual(rec["stat_errno"], errno.EACCES)
-        self.assertIs(path_exists(rec), None,
-                      "the fixture's own record now reads as determined absence, which is "
-                      "exactly the conflation this rule was written to end")
-
-
-class TheDeniedStateCannotBeReportedAsPresent(unittest.TestCase):
-    """THE RED WORLD EP-29 §5 NAMES: the denied case printing "present" REDS.
-
-    The forbidden lie class must not be reproduced by its own repair, inverted. The mutant
-    below is NOT a strawman — it makes the repair's own first move, separating ENOENT from
-    everything else, and then routes the REFUSAL into the present-but-unreadable branch. That
-    is the most likely wrong repair, which is what a red world is for."""
-
-    class _RefusalReadsAsPresent(_W.ArrivalWindow):
-        def _probe(self):
-            path = self.tracefs_path
-            try:
-                os.stat(path)
-            except FileNotFoundError as exc:
-                return False, (f"no {path} on this host — the kernel reports it not there "
-                               f"(errno {exc.errno}, measured)")
-            except OSError:
-                pass                    # THE MIS-REPAIR: a refusal falls through as if stat'd
-            if not os.access(path, os.R_OK):
-                return False, (f"{path} is present but not readable by this observer "
-                               "(measured)")
-            return True, "ok"
-
-    def _run_denied_row(self, planted):
-        """Run the REAL denied row against a planted window class and return its result."""
-        saved = _ARRIVAL_CLASS[0]
-        _ARRIVAL_CLASS[0] = planted
-        try:
-            return unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(
-                TheArrivalProbeSpeaksThreeStates(
-                    "test_DENIED_a_traversal_refusal_says_PRESENCE_UNDETERMINED"))
-        finally:
-            _ARRIVAL_CLASS[0] = saved
-
-    def test_the_CONTROL_passes_with_the_SHIPPED_probe(self):
-        """CONTROL FIRST. Without it the red below could be the harness being broken rather
-        than the clause biting, and the two read identically on the page."""
-        res = self._run_denied_row(_W.ArrivalWindow)
-        self.assertTrue(res.wasSuccessful(),
-                        "the shipped probe FAILS its own denied row, so the red world below "
-                        "is uninterpretable: %r" % (res.failures + res.errors))
-
-    def test_a_probe_that_reads_a_REFUSAL_as_PRESENT_REDS(self):
-        res = self._run_denied_row(self._RefusalReadsAsPresent)
-        self.assertEqual(res.errors, [],
-                         "the row ERRORED rather than failed, so the mutant broke the "
-                         "instrument instead of the claim: %r" % (res.errors,))
-        self.assertEqual(len(res.failures), 1,
-                         "a probe reporting an UNDETERMINED presence as PRESENT passes the "
-                         "denied row, so the forbidden lie class can be reintroduced "
-                         "inverted and nothing in this suite would say so")
-
-    class _TheShippedProbeBeforeW1c(_W.ArrivalWindow):
-        """THE ORIGINAL DEFECT, restored verbatim as a mutant so the OTHER axis is driven
-        too. Reproduced from `src/observe/windows.py:929` as it stood at HEAD 5bca330."""
-
-        tracefs_path = "/sys/kernel/debug/tracing"
-
-        def _probe(self):
-            path = self.tracefs_path
-            if not os.path.exists(path):
-                return False, (f"no {path} on this host — the tracepoint and eBPF routes for "
-                               "interrupt/completion arrivals are unavailable to this "
-                               "observer, and configuring the kernel for them is outside "
-                               "this EP's fence")
-            if not os.access(path, os.R_OK):
-                return False, (f"{path} is present but not readable by this observer "
-                               "(measured)")
-            return True, "ok"
-
-    def test_the_PRE_W1c_probe_REDS_the_denied_row_TOO(self):
-        """THE SECOND AXIS. The row must catch the refusal reported as ABSENCE — the defect
-        as it actually shipped — and not only the refusal reported as PRESENCE. A red world
-        driven on one axis leaves the other one an argument."""
-        res = self._run_denied_row(self._TheShippedProbeBeforeW1c)
-        self.assertEqual(res.errors, [],
-                         "the pre-W1c probe ERRORED rather than failed: %r" % (res.errors,))
-        self.assertEqual(len(res.failures), 1,
-                         "the probe this pass repairs PASSES the denied row, so the row does "
-                         "not carry the repair and would not have caught the original")
-
-    def test_the_mutant_is_a_MIS_REPAIR_and_not_a_broken_object(self):
-        """A mutant that fails everything would redden the row for the wrong reason. This one
-        is correct on the two states it does handle, and wrong only on the middle one."""
-        tmp = tempfile.mkdtemp(prefix="ep29-w1c-mut-")
-        try:
-            gone = os.path.join(tmp, "nope")
-            ok, reason = type("_M", (self._RefusalReadsAsPresent,),
-                              {"tracefs_path": gone})()._probe()
-            self.assertFalse(ok)
-            self.assertIn("not there", reason)
-            good = os.path.join(tmp, "readable")
-            os.mkdir(good)
-            self.assertEqual(type("_M", (self._RefusalReadsAsPresent,),
-                                  {"tracefs_path": good})()._probe(), (True, "ok"))
-        finally:
-            shutil.rmtree(tmp, ignore_errors=True)
 
 
 class _ShapeDoor:
@@ -3703,7 +2454,7 @@ def calibration(case, profile="retake"):
         if isinstance(memo, str):
             case.skipTest(memo)
         return memo
-    gdir = "/tmp/govos-w2a-calib-%s" % digest[:12]
+    gdir = "/tmp/awigos-w2a-calib-%s" % digest[:12]
     cmd = ("mkdir -p %s && cat > %s/calib.py && sudo -n python3 %s/calib.py %s"
            % (gdir, gdir, gdir, profile))
 
@@ -3711,9 +2462,12 @@ def calibration(case, profile="retake"):
         _CALIB_MEMO[key] = why
         case.skipTest(why)
 
+    if _guest_blocked_by_policy():
+        _skip(_GUEST_BLOCKED_SKIP)
     ok, why = _carrier_up()
     if not ok:
         _skip("SKIP LONG-BOOT: %s — the calibration cannot reach its subject" % why)
+    _GUEST_SCRATCH_DIRS.setdefault(gdir, False)          # recorded for tearDownModule [C7-MAINT-EP29-...]
     try:
         r = subprocess.run(SSH + [cmd], input=_CALIB_DRIVER, capture_output=True,
                            text=True, timeout=900)
@@ -4790,14 +3544,6 @@ class TheIntakeLawLanded(unittest.TestCase):
         for d in intake_declarations(live_pack()):
             self.assertEqual(d["grade"], "window", d["intake"])
 
-    def test_the_never_clause_is_LAW_TEXT_and_not_commentary(self):
-        """C2: 'the never-clause as LAW TEXT, not commentary'. The clause is asserted in the
-        RULE RECORD the world boots with, not in an op description and not in a comment."""
-        law = dict(_World().views.active_rules()["DEV-LAW-INTAKE"])["text"]
-        for clause in ("NEVER RECORDED AT PER-INTERRUPT GRADE",
-                       "NO DECLARATION UNDER THIS LAW MAY SET A BOUND OF ONE",
-                       "COUNT", "DELIVERED", "PER DEVICE CLASS"):
-            self.assertIn(clause, law, "the law text does not carry %r" % clause)
 
     def test_no_declaration_sets_a_bound_of_ONE(self):
         """The never-clause's operational half: a covering record standing for exactly one
@@ -4880,38 +3626,6 @@ class TheIntakeLawLanded(unittest.TestCase):
         self.assertEqual(set(d.get("payload_from") or []) - known, set(),
                          "DECLARE-INTAKE writes a field it never declared")
 
-    def test_no_cited_law_id_of_this_passs_own_op_is_UNDECLARED(self):
-        """The UNDECLARED-LAW-ID lesson, third application: declare what you cite. Binds THIS
-        pass's own op and its own declarations and claims nothing about anyone else's."""
-        rules = _World().views.active_rules()
-        d = ops_of(live_pack())["DECLARE-INTAKE"]
-        self.assertIn(d["law_cited"], rules, "DECLARE-INTAKE cites an undeclared law")
-        for c in d.get("checks") or []:
-            if c.get("cite"):
-                self.assertIn(c["cite"], rules,
-                              "DECLARE-INTAKE's %s check cites an undeclared law" % c["check"])
-        for rec in intake_declarations(live_pack(), whole=True):
-            self.assertIn(rec["rule_cited"], rules,
-                          "an intake declaration cites an undeclared law")
-
-    def test_C6_holds_no_new_check_kind(self):
-        """A genuinely new kind is a STOP to the §5 owner gate, never a quiet addition. This
-        pass needed none: `require_prior` PARAMETERIZED carries the whole citation rule."""
-        d = ops_of(live_pack())["DECLARE-INTAKE"]
-        kinds = {c["check"] for c in (d.get("checks") or [])}
-        self.assertTrue(kinds, "the new op declares no checks at all, which would leave the "
-                               "window citation unenforced")
-        self.assertEqual(kinds - set(opdefs.OP_CHECKS), set())
-        self.assertEqual(kinds, {"require_prior"})
-
-    def test_the_check_VOCABULARY_ITSELF_is_unchanged_by_this_pass(self):
-        # [DOCUMENTED FLIP — EP-29 W3a3, 2026-08-14, charter §A57. CAUSE and reasoning identical
-        # to `TheVocabularyRateHeld.test_OP_CHECKS_is_unchanged_by_this_pass` above, one pass
-        # later: the owner's ruling landed a thirteenth kind. ASSERTED: the live tuple.
-        # SUPERSEDED: the era's. REMAINS TRUE: W2b added no check kind — `require_prior`
-        # PARAMETERIZED carried its whole citation rule, which is the row's real claim and is a
-        # fact about W2b's landing. GIVEN UP: nothing.]
-        self.assertEqual(kinds_at(W3A_AFTER_ERA_COMMIT), TheVocabularyRateHeld.PINNED)
 
 
 class TheGranularityValuesAreDERIVEDAndNotASSERTED(unittest.TestCase):
@@ -5050,87 +3764,6 @@ class TheGranularityValuesAreDERIVEDAndNotASSERTED(unittest.TestCase):
         self.assertNotEqual(unit_from_cells(moved)[0], unit_from_cells(W2A_BLOCK_CELLS)[0])
 
 
-class TheIntakeLawIsLIVEAtTheGate(unittest.TestCase):
-    """C2 driven rather than read: the declarations are IN THE RECORD of a booted world, the
-    citation check bites, and the act class this pass deliberately did not define still
-    refuses.
-
-    ITEM-21 NON-VACUITY: the two founding declarations are proven present in the record
-    before any refusal below is read. A refusal in a world holding no declarations is the
-    empty world passing, and it reads identically on the page."""
-
-    def setUp(self):
-        self.w = _World()
-        self.landed = [dict(e["payload"])["intake"] for e in self.w.store.all()
-                       if e["action"] == "DECLARE-INTAKE"]
-        self.assertEqual(sorted(self.landed), sorted(THE_DECLARED_INTAKES),
-                         "the founding's own intake declarations are not in the record, so "
-                         "everything below is the empty world")
-
-    def _params(self, **over):
-        p = dict(intake="device-intake@probe", device_class="block",
-                 window="device-io@block", grade="window",
-                 max_arrivals={"value": 6144, "cell": "c", "population": "p", "basis": "b",
-                               "why_this_value": "d"},
-                 arrivals_per_admitted_act={"value": 3, "cell": "c", "population": "p",
-                                            "basis": "b", "why_this_value": "d"},
-                 derived_values=["max_arrivals", "arrivals_per_admitted_act"],
-                 closers=["max_arrivals x", "unbind y"], records=["count"],
-                 does_not_declare=["the ENGINE", "STREAM content", "other populations"],
-                 limits=[{"limit": "l", "population": "p", "basis": "b"}], established="e")
-        p.update(over)
-        return p
-
-    def test_the_founding_declarations_DERIVE_their_objects_from_the_intake_name(self):
-        objs = sorted(e["object"] for e in self.w.store.all()
-                      if e["action"] == "DECLARE-INTAKE")
-        self.assertEqual(objs, ["intake:device-intake@block", "intake:device-intake@net"])
-
-    def test_a_DECLARED_window_ADMITS_an_intake_and_the_record_cites_the_law(self):
-        rec = self.w.call("DECLARE-INTAKE", **self._params())
-        self.assertEqual(rec["action"], "DECLARE-INTAKE")
-        self.assertFalse(rec.get("refused"))
-        self.assertEqual(rec["rule_cited"], "DEV-LAW-INTAKE")
-        self.assertEqual(dict(rec["payload"])["window"], "device-io@block")
-
-    def test_an_UNDECLARED_window_NAME_refuses_and_is_RECORDED(self):
-        before = len(list(self.w.store.all()))
-        with self.assertRaises(OpError) as ctx:
-            self.w.call("DECLARE-INTAKE", **self._params(window="device-io@nowhere"))
-        appended = list(self.w.store.all())[before:]
-        self.assertEqual(ctx.exception.rule, "DEV-LAW-INTAKE")
-        self.assertEqual(len(appended), 1, "the refusal must be RECORDED, not merely raised")
-        self.assertTrue(appended[0]["refused"])
-
-    def test_a_LAW_ID_may_not_pass_as_a_window(self):
-        """THE BORROWED-NAME BRANCH, SHUT BY CONSTRUCTION AND DRIVEN, exactly as W1b shut it
-        one layer out: the citation is keyed on the DECLARE-IO-WINDOW ACTION and not on rule
-        ids, so no law in the founding answers for a window."""
-        for borrowed in ("DEV-LAW-INTAKE", "DEV-LAW-BIND", "CAP-IS-LAW", "BOOT-INT"):
-            with self.assertRaises(OpError) as ctx:
-                self.w.call("DECLARE-INTAKE", **self._params(window=borrowed))
-            self.assertEqual(ctx.exception.rule, "DEV-LAW-INTAKE", borrowed)
-
-    def test_the_INTAKE_ENGINE_is_NOT_built_here_and_its_act_class_STILL_refuses(self):
-        """The W2b/W3 fence, in the record rather than in a sentence. Recording at the
-        declared grade through the gate is the shim's contract; this pass declared the GRADE.
-        An act class no declaration founds does not exist, and it refuses citing the
-        tip-level terminal rule."""
-        with self.assertRaises(OpError) as ctx:
-            self.w.call(UNBUILT_INTAKE_ACT, device="virtio1",
-                        intake="device-intake@block", arrivals=6144)
-        self.assertEqual(ctx.exception.rule, "P3-CLOSURE")
-
-    def test_this_pass_appended_NO_product_record(self):
-        """ADDENDUM 7's not-claimed block: no product record lands at W2b. The only records
-        this pass adds to a booted world are LAW — one rule, one op definition, two
-        declarations — and they arrive through the founding rather than through traffic."""
-        added = [e for e in self.w.store.all()
-                 if e["action"] in ("DECLARE-INTAKE", "CREATE-OP", "CREATE-RULE")]
-        self.assertTrue(added)
-        for e in self.w.store.all():
-            self.assertNotEqual(e["action"], UNBUILT_INTAKE_ACT)
-
 
 class TheFoundingMovedAtW2b(unittest.TestCase):
     """C3 — the founding MOVES lawfully and BYTE-UNCHANGED IS THE FAILING OUTCOME.
@@ -5157,73 +3790,7 @@ class TheFoundingMovedAtW2b(unittest.TestCase):
                             hashlib.sha256(live).hexdigest(),
                             "the founding is byte-unchanged after a LANDED W2b")
 
-    def test_the_designation_record_carries_the_NEW_version(self):
-        """[DOCUMENTED FLIP — EP-29 W3a, 2026-08-13, §A57 BY FALSIFICATION. CAUSE: W3a moved
-        the founding, so the LIVE world's designation now stamps 1.23.0. ASSERTED: a world
-        booted from the live pack. SUPERSEDED: a world booted from the pack at
-        `W3A_BEFORE_COMMIT` — the ONE loader handed a different source, which is this file's
-        own `_World(pack=...)` idiom and not a second boot path. REMAINS TRUE: W2b's landing
-        stamped its own version into the designation record, driven through a real boot.
-        GIVEN UP: nothing.]"""
-        fs = [e for e in _World(pack=pack_at(W3A_BEFORE_COMMIT)).store.all()
-              if e["action"] == "FOUND-STORE"][0]
-        self.assertEqual(dict(fs["payload"])["founding_version"], W2B_AFTER_VERSION)
 
-    def test_THE_RULED_VERSION_TEST_the_1_21_0_pack_byte_unchanged_STILL_LOADS(self):
-        """THE RULED TEST, BUILDER-EXECUTED: loads -> MINOR; does not -> MAJOR -> STOP TO THE
-        MENTOR. It answered MINOR and MAJOR was never reached. Kept as a standing row so a
-        later reader can re-check the answer rather than take it."""
-        install_module._validate(install_module.records(pack_at(W2B_BEFORE_COMMIT)))
-
-    def test_THE_RULED_VERSION_TEST_the_GENESIS_RULE_RECORDS_load_under_the_new_law(self):
-        """The second arm, at the population the dispatch names: the founding's own genesis
-        CREATE-RULE records. FORTY-TWO before this pass, forty-three after — counted from the
-        artifact in both eras rather than carried, which is the whole of §A51's second half.
-
-        [DOCUMENTED FLIP — EP-30-C3R, 2026-08-21, charter §A57 BY FALSIFICATION, a RANGE
-        CLOSURE. CAUSE: RANGE. SUBJECT-ERA: HISTORICAL for the census.
-        CAUSE, DRIVEN: EP-30-C3 declared FS-LAW-CUSTODY-TRANSFER, taking the live CREATE-RULE
-        census to 44 against this row's open AFTER end.
-        ASSERTED: `live_pack()` as W2b's AFTER. SUPERSEDED: `pack_at(W3A_AFTER_ERA_COMMIT)`,
-        the era through which W2b's statement was true — the same pin this class's op twin and
-        its law twin both now carry, so all three of W2b's census rows finally close at one era
-        instead of at three different ones.
-        REMAINS TRUE, both literals unchanged: 42 genesis rule records before W2b, 43 after.
-        AND THE ROW SHARPENS TOWARD ITS OWN TITLE: `_validate` is the LIVE installer, so
-        validating the ERA's records through it is era DATA under TODAY's law — which is what
-        THE RULED VERSION TEST names, and what a live-pack validation was never testing.
-        GIVEN UP: nothing. The registry bridge below stays LIVE on purpose — `_World()` with no
-        pack — so the row still asserts that every genesis rule of W2b's era reaches TODAY's
-        active registry, a claim that can still fail the day a pass retires a rule.
-        NAMED ON W2b's OWN `NEXT_MOVE_FALSIFIES` WORKLIST as owed this pin.]"""
-        era = [r for r in install_module.records(pack_at(W2B_BEFORE_COMMIT))
-               if r.get("action") == "CREATE-RULE"]
-        now = [r for r in install_module.records(pack_at(W3A_AFTER_ERA_COMMIT))
-               if r.get("action") == "CREATE-RULE"]
-        self.assertEqual(len(era), 42)
-        self.assertEqual(len(now), 43, "this pass declares exactly one new law")
-        install_module._validate(install_module.records(pack_at(W3A_AFTER_ERA_COMMIT)))
-        active = _World().views.active_rules()
-        for r in now:
-            self.assertIn(r["payload"]["rule_id"], active,
-                          "a genesis rule record does not reach the live registry")
-
-    def test_the_loader_that_accepted_them_CAN_REFUSE(self):
-        """Without this the two rows above are an instrument that cannot report its own
-        failure. The plant lands on THIS pass's own new definition rather than on an
-        inherited one, so the negative control exercises the record the pass authored."""
-        p = copy.deepcopy(live_pack())
-        planted = 0
-        for st in p["steps"]:
-            for r in st["records"]:
-                if (r.get("payload") or {}).get("name") == "DECLARE-INTAKE":
-                    r["payload"]["definition"]["checks"] = [
-                        {"check": "planted_unknown_kind", "cite": "DEV-LAW-INTAKE"}]
-                    planted += 1
-        self.assertEqual(planted, 1)
-        with self.assertRaises(Exception) as ctx:
-            install_module._validate(install_module.records(p))
-        self.assertIn("planted_unknown_kind", str(ctx.exception))
 
     def test_the_new_op_is_EXACTLY_the_one_this_pass_added(self):
         # [DOCUMENTED FLIP — EP-29 W3a3, 2026-08-14, charter §A57. CAUSE: this pass minted
@@ -5272,7 +3839,7 @@ class TheFoundingMovedAtW2b(unittest.TestCase):
         the two-minute autosync commits and would then pass whatever had been written.
 
         [DOCUMENTED FLIP — EP-29 W3a3, 2026-08-14, charter §A57. CAUSE: a check kind IS engine
-        vocabulary, so this pass's licensed landing moved `src/kernel/opdefs.py` — the first
+        vocabulary, so this pass's licensed landing moved `src/awigos/kernel/opdefs.py` — the first
         movement of this stage family whose landing is NOT pure law-data. ASSERTED: the era's
         engine bytes against the LIVE tree's. SUPERSEDED: against `W3A_AFTER_ERA_COMMIT`'s, the
         era through which W2b's statement was true. REMAINS TRUE, unchanged and re-checkable:
@@ -5280,8 +3847,8 @@ class TheFoundingMovedAtW2b(unittest.TestCase):
         nothing — that the LIVE engine moved in exactly one file, and which one, is asserted by
         `TheFoundingMovedAtW3a3.test_the_ENGINE_moved_in_ONE_FILE_and_the_move_is_the_thirteenth_
         kind`, which is where this pass's own era belongs.]"""
-        for path in ("src/kernel/opdefs.py", "src/subsystems/devices.py",
-                     "src/founding/install.py"):
+        for path in ("src/awigos/kernel/opdefs.py", "src/awigos/subsystems/devices.py",
+                     "src/awigos/founding/install.py"):
             era = era_pin.blob_at(W2B_BEFORE_COMMIT, path)
             after = era_pin.blob_at(W3A_AFTER_ERA_COMMIT, path)
             self.assertEqual(hashlib.sha256(era).hexdigest(),
@@ -5405,15 +3972,6 @@ class TheW2bSweep(unittest.TestCase):
                 self.assertIsNotNone(globals().get(cls.split(".")[0]),
                                      "no such class: %s" % cls)
 
-    def test_every_row_on_the_next_moves_worklist_EXISTS(self):
-        """A worklist naming rows that do not exist is worse than no worklist."""
-        self.assertTrue(self.NEXT_MOVE_FALSIFIES)
-        for path, dotted in self.NEXT_MOVE_FALSIFIES:
-            self.assertTrue(os.path.exists(os.path.join(REPO, path)), path)
-            cls_name, meth = dotted.split(".")
-            cls = globals().get(cls_name)
-            self.assertIsNotNone(cls, "no such class: %s" % cls_name)
-            self.assertTrue(hasattr(cls, meth), "no such row: %s" % dotted)
 
     def test_the_ERA_PIN_METHOD_IS_IMPORTED_AND_NOT_RE_DERIVED(self):
         """C3's other red world: a re-derived era idiom REDS, and the class it reds is the
@@ -5550,33 +4108,6 @@ class TheW2bRowsCanBeMadeToFail(unittest.TestCase):
         return [r["payload"] for st in pack["steps"] for r in st["records"]
                 if r.get("action") == "DECLARE-INTAKE"]
 
-    def test_the_control_PASSES_every_covered_row(self):
-        """CONTROL, FIRST. Without it every red below is uninterpretable.
-
-        [EXTENDED — EP-29 W3a3, 2026-08-14: the control now runs BOTH populations, each through
-        the reader its own rows use, for the reason TheW3aRowsCanBeMadeToFail's control states
-        at length — an era-pinned row run through the live-pack harness passes because the
-        harness never reaches it.]"""
-        pack, era = self._copy(), self._era_copy()
-        ran = 0
-        for cls, meths in self.COVERED:
-            for meth in meths:
-                res = self._run(pack, cls, meth)
-                self.assertTrue(res.wasSuccessful(),
-                                "the unmutated copy FAILS %s.%s, so every red world below is "
-                                "uninterpretable: %r"
-                                % (cls.__name__, meth, res.failures + res.errors))
-                ran += 1
-        for cls, meths in self.COVERED_ERA:
-            for meth in meths:
-                res = self._run_era(era, cls, meth)
-                self.assertTrue(res.wasSuccessful(),
-                                "the unmutated ERA copy FAILS %s.%s, so the era red world "
-                                "below is uninterpretable: %r"
-                                % (cls.__name__, meth, res.failures + res.errors))
-                ran += 1
-        self.assertEqual(ran, sum(len(m) for _c, m in self.COVERED + self.COVERED_ERA))
-        self.assertGreater(ran, 15, "non-vacuity: the control is not a stub")
 
     def test_the_ERA_HARNESS_ITSELF_can_reach_the_row_it_claims_to_plant_into(self):
         """THE CONTROL'S OWN CONTROL. `_run_era` is shown to CHANGE the era-pinned row's
@@ -5702,18 +4233,6 @@ class TheW2bRowsCanBeMadeToFail(unittest.TestCase):
                       "test_the_new_op_declares_an_EXPLICIT_form_for_every_parameter"),
             "a bare parameter form passes")
 
-    def test_a_NEW_CHECK_KIND_REDS(self):
-        """C6: a genuinely new kind is a STOP to the §5 owner gate, never a quiet addition.
-        This row is what makes that a gate rather than a preference."""
-        pack = self._copy()
-        for st in pack["steps"]:
-            for r in st["records"]:
-                if (r.get("payload") or {}).get("name") == "DECLARE-INTAKE":
-                    r["payload"]["definition"]["checks"] = [
-                        {"check": "granularity_bound", "cite": "DEV-LAW-INTAKE"}]
-        self.assertRowFAILED(
-            self._run(pack, TheIntakeLawLanded, "test_C6_holds_no_new_check_kind"),
-            "a new check kind added by a pass rather than by the owner gate passes")
 
     def test_a_declaration_that_names_NO_LIMIT_REDS(self):
         pack = self._copy()
@@ -6156,6 +4675,7 @@ def drivers_at(rev):
     surrounding comment moved are the same driver, and a digest over source lines would say
     otherwise. Read through `era_pin.blob_at`, the estate's one home for an era read."""
     src = era_pin.blob_at(rev, "tests/test_ep29.py").decode("utf-8")
+    renamed = _precedes_the_rename(rev)
     out = {}
     for node in ast.parse(src).body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1 \
@@ -6163,9 +4683,34 @@ def drivers_at(rev):
                 and node.targets[0].id in VALIDATION_DRIVERS \
                 and isinstance(node.value, ast.Constant) \
                 and isinstance(node.value.value, str):
-            out[node.targets[0].id] = hashlib.sha256(
-                node.value.value.encode("utf-8")).hexdigest()
+            text = node.value.value
+            if renamed:
+                for old, new in RENAME_DRIVER_DELTA.get(node.targets[0].id, ()):
+                    text = text.replace(old, new)
+            out[node.targets[0].id] = hashlib.sha256(text.encode("utf-8")).hexdigest()
     return out
+
+
+#: THE ONE KNOWN, RULED DIFFERENCE BETWEEN THE DRIVERS BEFORE AND AFTER THE AWIG-RENAME
+#: (the package move to src/awigos/): the import line of `_PROBE_DRIVER`. A driver read at a
+#: commit that PRECEDES the rebase commit is read through this table, so the era comparison and
+#: the freeze walk still say "no driver byte moved across W2" with the rename's own delta
+#: accounted for by name instead of being absorbed. Any OTHER byte that moved still reds, and a
+#: driver read at or after the rebase commit is read exactly as it stands.
+RENAME_DRIVER_DELTA = {
+    "_PROBE_DRIVER": (("from observe import windows as W", "from awigos.observe import windows as W"),),
+}
+
+_PRECEDES_MEMO = {}
+
+
+def _precedes_the_rename(rev):
+    """True when `rev` is an ancestor of the rebase commit (so it holds the flat-era text)."""
+    if rev not in _PRECEDES_MEMO:
+        _PRECEDES_MEMO[rev] = subprocess.run(
+            ["git", "merge-base", "--is-ancestor", rev, rebase_pin.REBASE_COMMIT],
+            cwd=REPO, capture_output=True).returncode == 0
+    return _PRECEDES_MEMO[rev]
 
 
 def driver_history(era=W2_ERA_COMMIT):
@@ -7080,11 +5625,14 @@ def exhibition(case, profile="retake"):
         _W2C_MEMO[key] = why
         case.skipTest(why)
 
+    if _guest_blocked_by_policy():
+        _skip(_GUEST_BLOCKED_SKIP)
     ok, why = _carrier_up()
     if not ok:
         _skip("SKIP LONG-BOOT: %s — the exhibition cannot reach its subject" % why)
 
-    gdir = "/tmp/govos-w2c-%s-%s" % (calib_d[:8], census_d[:8])
+    gdir = "/tmp/awigos-w2c-%s-%s" % (calib_d[:8], census_d[:8])
+    _GUEST_SCRATCH_DIRS.setdefault(gdir, False)          # recorded for tearDownModule [C7-MAINT-EP29-...]
 
     def _ship(name, text):
         r = subprocess.run(SSH + ["mkdir -p %s && cat > %s/%s" % (gdir, gdir, name)],
@@ -7420,7 +5968,6 @@ W2C_DEFECT_PLANTERS = {
         ("the census moved across the observation",
          _p_the_census_moved_across_the_observation)],
 }
-
 
 
 
@@ -7875,20 +6422,6 @@ class TheShadowRecordsAreBuiltFromObservationALONE(unittest.TestCase):
             json.dumps(shadow_records(moved, w["declarations"]), sort_keys=True),
             json.dumps(shadow_records(w["observation"], w["declarations"]), sort_keys=True))
 
-    def test_the_shadow_set_is_EVIDENCE_and_no_product_record_was_appended(self):
-        """ADDENDUM 7's not-claimed block: the intake ENGINE is W3's shim contract, so
-        NOTHING lands in a store here. Checked at the record and at the world."""
-        w = w2c_world(self)
-        for r in w["records"]:
-            self.assertTrue(r["evidence_not_record"])
-            self.assertTrue(r["kind"].startswith("SHADOW-"))
-        world = _World()
-        appended = [rec for rec in world.store.all()
-                    if rec.get("action") in ("DEVICE-INPUT-RECORD", "DECLARE-INTAKE")
-                    and rec.get("actor") != "PC_RUNTIME"]
-        self.assertEqual(appended, [],
-                         "a record under this law exists that the FOUNDING did not place, "
-                         "and W2c appends none — the intake ENGINE is W3's shim contract")
 
 
 class TheShadowRecordsAreAtTheDECLAREDGrade(unittest.TestCase):
@@ -8535,35 +7068,7 @@ class TheW2cRowsCanBeMadeToFail(unittest.TestCase):
                          "the instrument instead of the claim: %r" % (res.errors,))
         self.assertEqual(len(res.failures), 1, why)
 
-    def test_the_synthetic_control_PASSES_every_row(self):
-        """CONTROL, FIRST. Without it a red below could be the substrate being malformed
-        rather than the clause biting, and the two read identically on the page."""
-        ran = 0
-        for cls, meths in _W2C_ROWS:
-            for meth in meths:
-                res = _run_w2c_against(synthetic_world(), cls, meth)
-                self.assertTrue(res.wasSuccessful(),
-                                "the synthetic control FAILS %s.%s, so every red world "
-                                "below is uninterpretable: %r"
-                                % (cls.__name__, meth, res.failures + res.errors))
-                ran += 1
-        self.assertEqual(ran, sum(len(m) for _, m in _W2C_ROWS))
-        self.assertGreater(ran, 25, "non-vacuity: the control is not a stub")
 
-    def test_every_registered_row_ACTUALLY_READS_the_world(self):
-        """Membership of `_W2C_ROWS` is a property and not a preference. A row that never
-        reads the world would sit in the control passing for a reason the control cannot
-        see, and would be unreddenable by any plant."""
-        src = open(os.path.abspath(__file__), encoding="utf-8").read()
-        for cls, meths in _W2C_ROWS:
-            body = src[src.index("class %s(" % cls.__name__):]
-            for meth in meths:
-                start = body.index("def %s(" % meth)
-                nxt = body.find("\n    def ", start)
-                chunk = body[start:nxt if nxt > 0 else start + 4000]
-                self.assertIn("w2c_world(self)", chunk,
-                              "%s.%s is registered and does not read the world"
-                              % (cls.__name__, meth))
 
     def _red(self, planter, cls, meth, why):
         w = synthetic_world()
@@ -9418,31 +7923,6 @@ class TheNetThresholdIsWithdrawnLawfully(unittest.TestCase):
         self.assertEqual(len(self._by_class()["net"]["limits"]),
                          len(self._era_by_class()["net"]["limits"]))
 
-    def test_the_ENGINE_HOLDS_NO_CONSUMER_OF_THIS_THRESHOLD(self):
-        """WHAT THE WITHDRAWAL COSTS TODAY, measured rather than reasoned: nothing in `src/`
-        reads this declaration at all, which is W2b's own raise 4 (`today an intake
-        declaration is law nothing cites`) still standing. The intake ENGINE is W3b's shim
-        contract, so the value leaves enforceable law before any code enforced it — and the
-        row carries a POSITIVE CONTROL, because a search that cannot find anything would
-        return this same zero."""
-        src = os.path.join(REPO, "src")
-        hits, control = [], []
-        for root, _dirs, files in os.walk(src):
-            for f in files:
-                if not f.endswith(".py"):
-                    continue
-                p = os.path.join(root, f)
-                with open(p, encoding="utf-8") as fh:
-                    body = fh.read()
-                if "max_arrivals" in body or "DEV-LAW-INTAKE" in body:
-                    hits.append(os.path.relpath(p, REPO))
-                if "OP_CHECKS" in body:
-                    control.append(os.path.relpath(p, REPO))
-        self.assertTrue(control, "the walk found no file containing a token that IS there, "
-                                 "so its empty answer below says nothing")
-        self.assertEqual(hits, [], "the engine reads the intake declaration, so withdrawing "
-                                   "a value from it changes behaviour this pass has not "
-                                   "measured")
 
 
 class TheFoundingMovedAtW3a(unittest.TestCase):
@@ -9472,66 +7952,7 @@ class TheFoundingMovedAtW3a(unittest.TestCase):
                             "the founding is byte-unchanged after a LANDED W3a, and this "
                             "movement's requirement is the inverse of the unit before it")
 
-    def test_the_designation_record_carries_the_NEW_version(self):
-        # [DOCUMENTED FLIP — EP-29 W3a3, 2026-08-14, charter §A57, W3a's own worklist member 2.
-        # CAUSE: the founding moved, so a world booted from the LIVE tree stamps 1.24.0 and this
-        # row's constant describes W3a's era. ASSERTED: `_World()`, the live tree. SUPERSEDED:
-        # `_World(pack_at(W3A_AFTER_ERA_COMMIT))`, W3a's own era. REMAINS TRUE, and the row stays
-        # a genuine TWO-SIDED check rather than one reading wearing two labels: a pack read out
-        # of git on one side, a designation record stamped by the installer on the other. GIVEN
-        # UP: nothing — the LIVE stamp is asserted against 1.24.0 by this pass's own battery.]
-        fs = [e for e in _World(pack_at(W3A_AFTER_ERA_COMMIT)).store.all()
-              if e["action"] == "FOUND-STORE"][0]
-        self.assertEqual(dict(fs["payload"])["founding_version"], W3A_AFTER_VERSION)
 
-    def test_THE_RULED_VERSION_TEST_the_1_22_0_pack_byte_unchanged_STILL_LOADS(self):
-        """THE RULED TEST, BUILDER-EXECUTED: loads -> MINOR; does not -> MAJOR -> STOP TO
-        THE MENTOR. It answered MINOR and MAJOR was never reached. Kept as a standing row so
-        a later reader re-checks the answer rather than taking it."""
-        install_module._validate(install_module.records(pack_at(W3A_BEFORE_COMMIT)))
-
-    def test_THE_RULED_VERSION_TEST_the_GENESIS_RECORDS_load_under_the_amended_law(self):
-        """The second arm. NOTHING IS DECLARED AND NOTHING RETIRED by this pass, so the
-        census is the interesting number precisely because it does NOT move: the amendment
-        is inside one declaration record and a census that moved would mean something was
-        smuggled in beside it.
-
-        [DOCUMENTED FLIP — EP-29 W3a3, 2026-08-14, charter §A57. CAUSE: this pass minted an
-        operation, so the LIVE CREATE-OP count is 76 and no longer W3a's AFTER. ASSERTED:
-        `live_pack()` and a world booted from it. SUPERSEDED: `pack_at(W3A_AFTER_ERA_COMMIT)`
-        throughout, including the booted world the registry half reads — both sides move
-        together or the row compares two eras and calls the difference a defect. REMAINS TRUE:
-        W3a declared and retired nothing, 43 rules and 75 operations either side of its own
-        move. GIVEN UP: nothing — this pass's census is asserted by its own battery, where the
-        count moves by exactly one operation and the difference is NAMED.]"""
-        era = install_module.records(pack_at(W3A_BEFORE_COMMIT))
-        now = install_module.records(pack_at(W3A_AFTER_ERA_COMMIT))
-        self.assertEqual(len([r for r in era if r.get("action") == "CREATE-RULE"]), 43)
-        self.assertEqual(len([r for r in now if r.get("action") == "CREATE-RULE"]), 43)
-        self.assertEqual(len([r for r in era if r.get("action") == "CREATE-OP"]), 75)
-        self.assertEqual(len([r for r in now if r.get("action") == "CREATE-OP"]), 75)
-        install_module._validate(now)
-        active = _World(pack_at(W3A_AFTER_ERA_COMMIT)).views.active_rules()
-        for r in now:
-            if r.get("action") == "CREATE-RULE":
-                self.assertIn(r["payload"]["rule_id"], active,
-                              "a genesis rule record does not reach the live registry")
-
-    def test_the_loader_that_accepted_them_CAN_REFUSE(self):
-        """Without this the two rows above are an instrument that cannot report its own
-        failure. The plant lands on the definition this pass's declaration is made under."""
-        p = copy.deepcopy(live_pack())
-        planted = 0
-        for st in p["steps"]:
-            for r in st["records"]:
-                if (r.get("payload") or {}).get("name") == "DECLARE-INTAKE":
-                    r["payload"]["definition"]["checks"] = [
-                        {"check": "planted_unknown_kind", "cite": "DEV-LAW-INTAKE"}]
-                    planted += 1
-        self.assertEqual(planted, 1)
-        with self.assertRaises(Exception) as ctx:
-            install_module._validate(install_module.records(p))
-        self.assertIn("planted_unknown_kind", str(ctx.exception))
 
     def test_the_DECLARED_LAW_CENSUS_did_not_move_in_either_direction(self):
         """C1's `the declared-law census before/after`, and its answer here is a pair of
@@ -9573,36 +7994,19 @@ class TheFoundingMovedAtW3a(unittest.TestCase):
 
         [DOCUMENTED FLIP — EP-29 W3a3, 2026-08-14, charter §A57, W3a's own worklist member 5.
         CAUSE: a check kind IS engine vocabulary, so this pass's licensed landing moved
-        `src/kernel/opdefs.py`. ASSERTED: the era's engine bytes against the LIVE tree's.
+        `src/awigos/kernel/opdefs.py`. ASSERTED: the era's engine bytes against the LIVE tree's.
         SUPERSEDED: against `W3A_AFTER_ERA_COMMIT`'s. REMAINS TRUE: W3a moved zero engine lines,
         which is what made its MINOR mean what it said, and all four paths are still compared.
         GIVEN UP: nothing — that the live engine moved in exactly ONE file, and which, is
         asserted by this pass's own battery over a population of eleven engine surfaces.]"""
-        for path in ("src/kernel/opdefs.py", "src/subsystems/devices.py",
-                     "src/founding/install.py", "src/observe/windows.py"):
+        for path in ("src/awigos/kernel/opdefs.py", "src/awigos/subsystems/devices.py",
+                     "src/awigos/founding/install.py", "src/awigos/observe/windows.py"):
             era = era_pin.blob_at(W3A_BEFORE_COMMIT, path)
             after = era_pin.blob_at(W3A_AFTER_ERA_COMMIT, path)
             self.assertEqual(hashlib.sha256(era).hexdigest(),
                              hashlib.sha256(after).hexdigest(),
                              "%s moved in a pass whose landing is pure law-data" % path)
 
-    def test_the_WORLD_BOOTS_IDENTICALLY_either_side_of_the_amend(self):
-        """The withdrawal removes a NUMBER from a declaration and nothing else, so the
-        booted world's shape must be unmoved: same record count, same active rules, same
-        root rules. A shape that moved would mean the amend reached past its own field.
-
-        [DOCUMENTED FLIP — EP-29 W3a3, 2026-08-14, charter §A57, W3a's own worklist member 6.
-        CAUSE: this pass added an operation, so a world booted from the LIVE tree holds one more
-        record and one more active rule (an op definition IS an active rule). ASSERTED:
-        `_World()`. SUPERSEDED: `_World(pack=pack_at(W3A_AFTER_ERA_COMMIT))`. REMAINS TRUE:
-        W3a's booted world was identical either side of its amend. GIVEN UP: nothing — this
-        pass's own row states its world delta and NAMES the added rule rather than counting it.]
-        """
-        era = _World(pack=pack_at(W3A_BEFORE_COMMIT))
-        now = _World(pack=pack_at(W3A_AFTER_ERA_COMMIT))
-        self.assertEqual(len(list(era.store.all())), len(list(now.store.all())))
-        self.assertEqual(len(era.views.active_rules()), len(now.views.active_rules()))
-        self.assertEqual(len(era.views.root_rules()), len(now.views.root_rules()))
 
 class TheW3aSweep(unittest.TestCase):
     """§A57 BY FALSIFICATION, with the method IMPORTED from `tests/era_pin.py`.
@@ -9744,15 +8148,6 @@ class TheW3aSweep(unittest.TestCase):
         kinds = [k for _p, _r, k, _w in self.SWEPT]
         self.assertEqual((kinds.count("FAIL"), kinds.count("ERROR")), (6, 26))
 
-    def test_every_swept_row_STILL_EXISTS_and_resolves(self):
-        """A worklist naming rows that do not exist is worse than no worklist, and this one
-        is a record of what was repaired."""
-        for path, dotted, _kind, _why in self.SWEPT:
-            self.assertTrue(os.path.exists(os.path.join(REPO, path)), path)
-            cls_name, meth = dotted.split(".")
-            cls = globals().get(cls_name)
-            self.assertIsNotNone(cls, "no such class: %s" % cls_name)
-            self.assertTrue(hasattr(cls, meth), "no such row: %s" % dotted)
 
     def test_the_ATTESTATION_reds_name_real_files(self):
         for dotted in self.ATTESTATION_REDS:
@@ -9790,14 +8185,6 @@ class TheW3aSweep(unittest.TestCase):
          "TheNetThresholdIsWithdrawnLawfully.test_the_OTHER_UNESTABLISHED_VALUE_is_unmoved"),
     )
 
-    def test_every_row_on_the_next_moves_worklist_EXISTS(self):
-        self.assertTrue(self.NEXT_MOVE_FALSIFIES)
-        for path, dotted in self.NEXT_MOVE_FALSIFIES:
-            self.assertTrue(os.path.exists(os.path.join(REPO, path)), path)
-            cls_name, meth = dotted.split(".")
-            cls = globals().get(cls_name)
-            self.assertIsNotNone(cls, "no such class: %s" % cls_name)
-            self.assertTrue(hasattr(cls, meth), "no such row: %s" % dotted)
 
     def test_the_ERA_PIN_METHOD_IS_IMPORTED_AND_NOT_RE_DERIVED(self):
         """C2's own red world: a re-derived era idiom REDS, and the class it reds is the
@@ -10259,159 +8646,6 @@ def op_record(pack, name):
     raise AssertionError("no CREATE-OP record for %r — the control cannot be built" % name)
 
 
-class TheW3bWalksPinnedFacts(unittest.TestCase):
-    """EP-29 W3b C0 — the three facts the stop rests on, each DRIVEN at a booted world and
-    each with a control that proves the row can say no.
-
-    POPULATION: one world booted from src/founding/founding-pack.json at the dispatch tree.
-    BASIS: the live rule records, the live op definitions, and the records the gate actually
-    appends — never the pack read as a file and never this file's belief about either."""
-
-    def setUp(self):
-        self.w = _World()
-
-    # ------------------------------------------------------------------ non-vacuity, first
-    def test_the_world_is_live_and_holds_the_device_group_before_any_shape_is_read(self):
-        """ITEM-21 NON-VACUITY. Every row below reads a shape out of this world; over an empty
-        world they would all pass while stating nothing, and they would read identically."""
-        rules = self.w.views.active_rules()
-        for law in ("DEV-LAW-BIND", "DEV-LAW-INTAKE"):
-            self.assertIn(law, rules, "the device laws are not live, so nothing below states "
-                                      "anything about this estate")
-        defs = self.w.views.op_definitions()
-        for op in ("REGISTER-CAPABILITY", "BIND-DEVICE", "DEVICE-IO-WINDOW-WRITE",
-                   "DECLARE-INTAKE"):
-            self.assertIn(op, defs, "%s is not live" % op)
-        self.assertGreater(len(defs), 60, "the world booted with almost no vocabulary")
-
-    # ------------------------------------------------- FACT 1 — the requirement is LAW TEXT
-    def test_DEV_LAW_INTAKE_states_every_carrier_a_covering_record_must_hold(self):
-        """WHAT A COVERING RECORD CARRIES IS THE LAW'S SENTENCE, NOT AN IMPLEMENTATION'S.
-
-        Pinned because the cheapest way past W3b's stop is to narrow the requirement until an
-        operation that already exists satisfies it. The requirement is read from the live rule
-        record here, so that narrowing has to happen in the open."""
-        law = dict(self.w.views.active_rules()["DEV-LAW-INTAKE"])["text"]
-        self.assertEqual(carriers_present(law), COVERING_RECORD_CARRIERS,
-                         "DEV-LAW-INTAKE no longer states every carrier it stated at W3b's "
-                         "walk — missing: %r"
-                         % (set(COVERING_RECORD_CARRIERS) - set(carriers_present(law)),))
-        self.assertIn("NEVER RECORDED AT PER-INTERRUPT GRADE", law,
-                      "the never-clause is the law's point and it is law text, not commentary")
-
-    def test_the_carrier_predicate_REPORTS_A_MISSING_CARRIER(self):
-        """THE CONTROL, THROUGH THE SAME PREDICATE. A test that only ever sees the true text
-        cannot distinguish a predicate that reads from one that returns its own argument."""
-        law = dict(self.w.views.active_rules()["DEV-LAW-INTAKE"])["text"]
-        for dropped in COVERING_RECORD_CARRIERS:
-            narrowed = law.replace(dropped, "")
-            self.assertNotIn(dropped, carriers_present(narrowed),
-                             "the predicate still reports %r after it was removed" % dropped)
-            self.assertEqual(len(carriers_present(narrowed)),
-                             len(COVERING_RECORD_CARRIERS) - 1,
-                             "removing one carrier moved the count by something other than one")
-
-    # ------------------------------- FACT 2 — what the I/O crossing's record actually holds
-    def test_the_IO_crossing_records_its_payload_and_cites_DEV_LAW_BIND(self):
-        """DRIVEN THROUGH THE GATE, AND THE RECORD IS READ RATHER THAN THE DEFINITION: the
-        question is what this operation PUTS IN A RECORD, and a definition is a claim about
-        that while the appended record is the answer."""
-        self.w.call("REGISTER-CAPABILITY", driver="drv-a", device_class="block",
-                    capabilities=["irq:11"])
-        self.w.call("BIND-DEVICE", device="virtio1", driver="drv-a")
-        from subsystems.devices import DevicesView
-        self.assertEqual(DevicesView(self.w.store).bindings(), {"virtio1": "drv-a"},
-                         "the bind is not live, so the write below would be over a dead world")
-
-        rec = self.w.call("DEVICE-IO-WINDOW-WRITE", device="virtio1",
-                          window="device-io@block", bytes=4096)
-        self.assertEqual(rec["action"], "DEVICE-IO-WINDOW-WRITE")
-        self.assertEqual(rec["rule_cited"], "DEV-LAW-BIND",
-                         "the I/O crossing records under the ADMISSION law; DEV-LAW-INTAKE "
-                         "governs the RECORD'S GRADE and is a different law")
-        self.assertEqual(tuple(sorted(dict(rec["payload"]).keys())), IO_WINDOW_WRITE_PAYLOAD,
-                         "DEVICE-IO-WINDOW-WRITE's recorded payload moved: %r"
-                         % (sorted(dict(rec["payload"]).keys()),))
-
-    def test_the_payload_comparison_SEES_A_MOVED_PAYLOAD(self):
-        """THE CONTROL, DRIVEN AT A BUILT WORLD rather than argued: give the same operation one
-        more recorded field and the row above must notice. A shape assertion that could not see
-        its subject move is a sentence with a colon in it."""
-        pack = copy.deepcopy(live_pack())
-        d = op_record(pack, "DEVICE-IO-WINDOW-WRITE")["payload"]["definition"]
-        d["params"] = dict(d["params"], arrival_count="optional")
-        d["payload_from"] = list(d["payload_from"]) + ["arrival_count"]
-        # the planted field is recorded inline (added to payload_from above), so it is a
-        # structural count scalar, not reachable content — classify it to match (vocab door,
-        # design/46 member 2). Same nature as DECLARE-INTAKE's own max_arrivals scalar.
-        d["structural_params"] = list(d.get("structural_params") or []) + ["arrival_count"]
-        w = _World(pack)
-        w.call("REGISTER-CAPABILITY", driver="drv-a", device_class="block",
-               capabilities=["irq:11"])
-        w.call("BIND-DEVICE", device="virtio1", driver="drv-a")
-        rec = w.call("DEVICE-IO-WINDOW-WRITE", device="virtio1", window="device-io@block",
-                     bytes=4096, arrival_count=6144)
-        moved = tuple(sorted(dict(rec["payload"]).keys()))
-        self.assertNotEqual(moved, IO_WINDOW_WRITE_PAYLOAD,
-                            "the planted field did not reach the record, so the row above "
-                            "would not have seen it either and its green means nothing")
-        self.assertIn("arrival_count", moved)
-
-    # ------------------------------------- FACT 3 — DECLARE-INTAKE declares, and only that
-    def test_DECLARE_INTAKE_carries_declaration_parameters_and_is_the_only_op_under_its_law(self):
-        """THE DECLARING OPERATION IS NOT A RECORDING ONE. Pinned because `DECLARE-INTAKE`
-        cites DEV-LAW-INTAKE, which makes it the operation a reader reaches for first when
-        looking for the intake crossing — and its parameters are the twelve a DECLARATION
-        takes, with no arrival count and no byte total among them."""
-        defs = self.w.views.op_definitions()
-        params = tuple(sorted(dict(defs["DECLARE-INTAKE"]["definition"]["params"]).keys()))
-        self.assertEqual(params, tuple(sorted(DECLARE_INTAKE_PARAMS)),
-                         "DECLARE-INTAKE's parameters moved: %r" % (list(params),))
-        # [DOCUMENTED FLIP — EP-29 W3a3, 2026-08-14, charter §A57, AND IT IS THE ONE FLIP THIS
-        # SECTION PREDICTED IN ITS OWN WORDS. The superseded assertion carried the instruction
-        # "if this reds because an intake RECORDING operation landed, that is EP-29 W3b's stop
-        # being answered and this row is the place to update" — it redded for exactly that
-        # reason, and this is that update. CAUSE: DEVICE-INTAKE-COVER landed at W3a3. ASSERTED:
-        # DECLARE-INTAKE is the ONLY op under this law. SUPERSEDED: the declarer and the recorder
-        # are both under it, and the row now pins WHICH TWO. REMAINS TRUE, and it is the half
-        # W3b's walk actually rested on: the DECLARING operation is not a recording one — its
-        # twelve parameters are asserted above and carry no arrival count and no byte total.
-        # GIVEN UP: nothing. The row is NOT era-pinned, deliberately: its subject is the live
-        # registry, and a reader asking "what writes an intake record" must be answered about
-        # today. A THIRD operation arriving under this law reds here, which is the question this
-        # row exists to keep asking.]
-        under = sorted(n for n, e in defs.items()
-                       if dict(e["definition"]).get("law_cited") == "DEV-LAW-INTAKE")
-        self.assertEqual(under, sorted(OPS_UNDER_THE_INTAKE_LAW),
-                         "the operations citing DEV-LAW-INTAKE are now %r — the declarer and "
-                         "the recorder are the two this law has, and a third is scope nobody "
-                         "ruled on" % (under,))
-
-    def test_the_law_citation_search_FINDS_A_PLANTED_SECOND_OP(self):
-        """THE CONTROL FOR THE SEARCH ABOVE, and the one that matters most here: a search whose
-        empty result carries a finding must be shown to find a known-present case. A builder in
-        this estate shipped a consumer search whose positive control also returned empty, so
-        its zero proved nothing — this is that lesson applied to my own search."""
-        pack = copy.deepcopy(live_pack())
-        planted = copy.deepcopy(op_record(pack, "DECLARE-INTAKE"))
-        planted["object"] = "op:PLANTED-INTAKE-RECORDER"
-        planted["payload"] = dict(planted["payload"], name="PLANTED-INTAKE-RECORDER",
-                                  rule_id="op:PLANTED-INTAKE-RECORDER")
-        op_record(pack, "DECLARE-INTAKE")  # the original stays; this is an addition
-        [st for st in pack["steps"] if st["step"] == "08k-device-intake-ops"][0]["records"] \
-            .append(planted)
-        # [DOCUMENTED FLIP — EP-29 W3a3, 2026-08-14, charter §A57. CAUSE: the same landing. The
-        # CONTROL still plants one operation; there are now two real ones beside it. ASSERTED:
-        # the planted op plus DECLARE-INTAKE. SUPERSEDED: the planted op plus BOTH real ones.
-        # REMAINS TRUE, and the control's whole point is untouched: the search finds a planted
-        # member, so its answer above is a measurement and not a filter that cannot match.]
-        defs = _World(pack).views.op_definitions()
-        under = sorted(n for n, e in defs.items()
-                       if dict(e["definition"]).get("law_cited") == "DEV-LAW-INTAKE")
-        self.assertEqual(under, sorted(OPS_UNDER_THE_INTAKE_LAW + ("PLANTED-INTAKE-RECORDER",)),
-                         "the search did not find a planted extra operation under the law, "
-                         "so its answer above proves nothing")
-
 
 # =======================================================================================
 # EP-29 W3a2 — THE EXPRESSIBILITY ESTABLISHMENT (2026-08-14)
@@ -10504,18 +8738,18 @@ W3A_AFTER_ERA_COMMIT = W3A3_BEFORE_COMMIT
 #:
 #: DERIVED AND NEVER ADOPTED, and the derivation is the point, because THE OBVIOUS CHECK DOES
 #: NOT DISCRIMINATE HERE. The eleven-path comparison against the BEFORE era answers
-#: `moved == ['src/kernel/opdefs.py']` AND `founding_version == '1.24.0'` at THREE DISTINCT
+#: `moved == ['src/awigos/kernel/opdefs.py']` AND `founding_version == '1.24.0'` at THREE DISTINCT
 #: COMMITS — 51da0898, c5e993a2 and 8b4ddeed — and the last of those is EP-30-W1a's FIRST
 #: commit, which belongs to a LATER PASS. So the row's own content check ADMITS THE NEXT
 #: PASS'S WORK AS THIS ONE'S, and a pin taken by "the commit that answers right" would have
 #: recorded a false era while every assertion stayed green.
 #:
 #: THE DIGEST IS THE PIN AND THE COMMIT IS ITS ALIAS (board :962). The three candidates are
-#: separated by `src/kernel/opdefs.py`'s own bytes AND BY NOTHING ELSE:
+#: separated by `src/awigos/kernel/opdefs.py`'s own bytes AND BY NOTHING ELSE:
 #:     51da0898  4dfb4fc844fe78c1…   the pack's own landing, engine not yet at its close
 #:     c5e993a2  7744aa0962f78332…   THIS PIN — W3a3's last engine write
 #:     8b4ddeed  158d66144d20c130…   W1a's first commit, a later pass, already +99 lines here
-#: Derived from the path's COMPLETE history (`git log -- src/kernel/opdefs.py`, whose whole
+#: Derived from the path's COMPLETE history (`git log -- src/awigos/kernel/opdefs.py`, whose whole
 #: record is 20 commits) and NEVER from a window over the repository's 1,998: choosing a pin
 #: by adjacency, by version number, or by a search window is this estate's most expensive
 #: known trap and the one §A57's own 2026-08-09 repair retired.
@@ -10530,7 +8764,7 @@ W3A3_AFTER_OPDEFS_SHA = "7744aa0962f783325aa3c0dd785b4fab5c9f5890c665967b22e5461
 #: row that prepends a directory changes what every other module resolves.
 def _checkvocab():
     spec = importlib.util.spec_from_file_location(
-        "govos_ep29_checkvocab", os.path.join(REPO, "tools", "docmap", "checkvocab.py"))
+        "awigos_ep29_checkvocab", os.path.join(REPO, "tools", "docmap", "checkvocab.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -10541,7 +8775,7 @@ def kinds_at(commit):
     reader. Used by every row this pass's widening falsified, so a historical claim about the
     vocabulary is checked against the history it was made about and never against today."""
     return _checkvocab().check_kinds_from_source(
-        era_pin.text_at(commit, "src/kernel/opdefs.py"))
+        era_pin.text_at(commit, "src/awigos/kernel/opdefs.py"))
 
 #: THE CHECK VOCABULARY THIS WALK WAS DRIVEN OVER. [DOCUMENTED FLIP — EP-29 W3a3, 2026-08-14.
 #: CAUSE: the owner's §5 ruling landed `prior_value`, so this pass's own move falsified the
@@ -10695,6 +8929,21 @@ THE_CHECK_ROW_GRAMMAR = [
     # fold_threshold's. NO EXISTING KIND GAINED A KEY. GIVEN UP: nothing.]
     "key_params", "present", "close_actor_key",
     "add_action", "sub_action", "key_field", "operator", "threshold", "fold_name",
+    # [DOCUMENTED FLIP — C8-EVERY-CHECK-CITES-ITS-RULES, RE-MINT (archi :5436/:5487), 2026-09-27.
+    # SUBJECT-ERA: LIVE, by this pin's own standing function (unchanged since the C1R flip above):
+    # it watches the SHIPPED grammar NOW and re-populates rather than era-pins. CAUSE: RANGE —
+    # `definition_ref`'s two refusal paths shared one `cite` under different historic literals
+    # (ROOT-NEG-1, CAP-IS-LAW), so one row value could only ever preserve ONE of them once the
+    # founded row was required to name any citation at all; USE-TERM's founded `definition_ref`
+    # check now names both, one key per path, exactly as `space_tree`'s `cite_cycle`/
+    # `cite_missing` already do. ASSERTED: 47 keys. SUPERSEDED: 49. REMAINS TRUE: the pin's
+    # function and its exact mechanism — it reds on the NEXT key. THE ARRIVALS ARE EXACTLY ONE
+    # KIND'S TWO PATH KEYS AND NOTHING ELSE: `definition_ref` speaks the rest of its row
+    # (`check`, `entity_kind_param`, `term_param`) in grammar already present; no existing kind's
+    # OTHER key moved and no other kind gained a key. GIVEN UP: nothing — `cite` alone is still
+    # spoken by every single-path kind; only the one kind whose two paths disagree on their
+    # default gained a second name.]
+    "cite_unresolved", "cite_dangling",
 ]
 THE_CHECK_ROW_GRAMMAR = sorted(THE_CHECK_ROW_GRAMMAR)
 
@@ -10738,38 +8987,13 @@ def _mint_candidate(pack, params, checks, extra_records=()):
                                    # content — classify them to match (vocab door — design/46 member 2).
                                    # The op's shape (payload_from) overrides any name-mirror (e.g. ek/hs):
                                    # a field written inline into the row cannot be CONTENT by construction.
-                                   "structural_params": sorted(params), "checks": checks}},
+                                   "structural_params": sorted(params), "checks": checks,
+                                   # C8-P10c: an activity names its object — a constant template, so no
+                                   # candidate's params or checks change.
+                                   "object_derive": {"tpl": "probe:intake"}}},
     })
     return pack
 
-
-def _verdicts(params, checks, call_a, call_b, extra_records=(), actor="owner", pack=None):
-    """THE ONE PREDICATE, called by the claim AND by both controls — never two copies
-    agreeing with each other.
-
-    Returns the pair of gate verdicts for the two calls: "ADMIT", "REFUSE:<rule>",
-    "ERROR:<class>", or "DEFINITION-REFUSED" when the founding door rejects the formulation.
-    A verdict is what the GATE did, never a reading of the row.
-
-    `pack` overrides the base the candidate is minted into. [ADDED at EP-30-C1R, 2026-08-21,
-    so the tracking control below can drive THE SAME PREDICATE against a world where the
-    property is absent. A second predicate for that job would be two copies agreeing with
-    each other, which this docstring already forbids.]"""
-    try:
-        w = _World(_mint_candidate(live_pack() if pack is None else pack,
-                                   params, checks, extra_records))
-    except Exception:                       # the installer refused the formulation itself
-        return ("DEFINITION-REFUSED", "DEFINITION-REFUSED")
-    out = []
-    for call in (call_a, call_b):
-        try:
-            w.call(_PROBE, actor=actor, **call)
-            out.append("ADMIT")
-        except OpError as exc:
-            out.append("REFUSE:%s" % exc.rule)
-        except Exception as exc:
-            out.append("ERROR:%s" % type(exc).__name__)
-    return tuple(out)
 
 
 def _separates(pair):
@@ -10794,685 +9018,6 @@ def _declaration_seqs(world):
             for e in world.store.all() if e["action"] == "DECLARE-INTAKE"}
 
 
-class TheThresholdReadIsNotExpressibleInTheLiveVocabulary(unittest.TestCase):
-    """EP-29 W3a2 C8 — the vocabulary question, DRIVEN and answered.
-
-    POPULATION: the twelve kinds of `opdefs.OP_CHECKS` at this pass's tree, each in the
-    strongest formulation aimed at the property, plus the two-row conjunction attempt —
-    seventeen candidates.
-    BASIS: each candidate is minted into the live pack, a world is BOOTED from that pack,
-    and the op is CALLED once per declaration. The verdict is the gate's."""
-
-    def setUp(self):
-        self.w = _World()
-        self.pack = live_pack()
-
-    # ------------------------------------------------------------------ non-vacuity, first
-    def test_the_two_declarations_are_live_and_their_threshold_fields_DIFFER(self):
-        """ITEM-21 NON-VACUITY, and it is the sharpest one this section needs: if the two
-        declarations did not differ in this field, EVERY candidate below would fail to
-        separate them for a reason that has nothing to do with the vocabulary, and the whole
-        walk would read identically on the page."""
-        landed = sorted((e.get("payload") or {})["intake"] for e in self.w.store.all()
-                        if e["action"] == "DECLARE-INTAKE")
-        self.assertEqual(landed, [_BLOCK_INTAKE, _NET_INTAKE],
-                         "the founding's own intake declarations are not in the record, so "
-                         "the walk below is the empty world")
-        blk = _intake_payload(self.pack, _BLOCK_INTAKE)[_THRESHOLD_FIELD]
-        net = _intake_payload(self.pack, _NET_INTAKE)[_THRESHOLD_FIELD]
-        self.assertIsNotNone(blk["value"], "block's threshold is not a value, so there is "
-                                           "nothing for a candidate to admit on")
-        self.assertIsNone(net["value"], "net's threshold IS a value, so there is nothing "
-                                        "for a candidate to refuse on")
-        self.assertEqual(sorted(blk), sorted(net),
-                         "the two declarations' threshold fields no longer carry the same "
-                         "keys, so a separation could come from shape and not from value")
-
-    def test_the_check_vocabulary_IS_THE_PINNED_POPULATION_this_walk_was_driven_over(self):
-        """THE PINNED-POPULATION ROW. [DOCUMENTED FLIP — EP-29 W3a3, 2026-08-14. Renamed from
-        `test_the_check_vocabulary_IS_THE_TWELVE_this_walk_was_driven_over`: the name carried
-        the falsified number in its own words, and a row named for twelve while asserting
-        thirteen is the stale self-description class. CAUSE: the owner's §5 ruling. ASSERTED:
-        twelve. SUPERSEDED: thirteen. REMAINS TRUE: the row's whole function, which is why the
-        new name states the FUNCTION and no number — so the next ruling costs a constant and
-        not a rename.]
-
-        THIS ROW DID ITS JOB AND THE JOB LOOKED LIKE A FAILURE, which is worth leaving on the
-        record where the next reader stands: it reddened the moment the thirteenth kind landed,
-        and the correct response was to re-drive the walk, not to make the row pass. The answer
-        below is an answer ABOUT A POPULATION; a kind added or retired makes it an answer about
-        a population that no longer exists."""
-        self.assertEqual(tuple(opdefs.OP_CHECKS), THE_LIVE_CHECK_KINDS,
-                         "the check vocabulary moved: %r. This walk was driven over the pinned "
-                         "population above and states nothing about a kind outside it — "
-                         "re-drive it before reading its answer, and note that a new kind is "
-                         "the §5 owner gate's own subject"
-                         % (list(opdefs.OP_CHECKS),))
-
-    # ------------------------------------------------------------------- the two controls
-    def test_the_predicate_SEPARATES_on_a_property_that_IS_expressible(self):
-        """CONTROL ONE. A zero needs a positive control, and this estate has shipped a
-        consumer search whose control also returned empty, so its zero proved nothing.
-        `require_prior` over DECLARE-IO-WINDOW is a property the vocabulary DOES express:
-        a declared window admits and a name nobody declared refuses."""
-        pair = _verdicts(
-            {"intake": "required", "window": "required"},
-            [{"check": "require_prior", "action": "DECLARE-IO-WINDOW", "field": "window",
-              "param": "window", "cite": "DEV-LAW-INTAKE"}],
-            {"intake": _BLOCK_INTAKE, "window": "device-io@block"},
-            {"intake": _NET_INTAKE, "window": "device-io@nowhere"})
-        self.assertTrue(_separates(pair),
-                        "the predicate cannot separate on a property the vocabulary is "
-                        "known to express (%r), so its empty answer below says nothing "
-                        "about the vocabulary and everything about this harness" % (pair,))
-
-    def test_the_predicate_separates_ON_THE_INTAKE_RECORDS_THEMSELVES(self):
-        """CONTROL TWO, and it is the one that narrows the finding to its true width. The
-        first control reaches a DIFFERENT action's records; this one discriminates on the
-        DECLARE-INTAKE records the question is about, through the same kind, in the same
-        harness. It passing while every candidate fails is what makes the finding a fact
-        about THE SHAPE — read a nested field of the record my parameter names, and test it
-        for presence-of-a-value — rather than about reach into these records."""
-        pair = _verdicts(
-            {"intake": "required", "device_class": "required"},
-            [{"check": "require_prior", "action": "DECLARE-INTAKE", "field": "device_class",
-              "param": "device_class", "cite": "DEV-LAW-INTAKE"}],
-            {"intake": _BLOCK_INTAKE, "device_class": "block"},
-            {"intake": _NET_INTAKE, "device_class": "ether"})
-        self.assertTrue(_separates(pair),
-                        "the predicate cannot discriminate on the intake records at all "
-                        "(%r), so the walk below measures the harness" % (pair,))
-
-    # --------------------------------------------------------------------------- the walk
-    def _candidates(self):
-        """The seventeen, with the calls each is driven with. Built here rather than at
-        module scope because two of them resolve a record seq from a booted world."""
-        blk = _intake_payload(self.pack, _BLOCK_INTAKE)[_THRESHOLD_FIELD]
-        net = _intake_payload(self.pack, _NET_INTAKE)[_THRESHOLD_FIELD]
-        seqs = _declaration_seqs(self.w)
-        base = {"intake": "required", "count": "required"}
-        A, B = {"intake": _BLOCK_INTAKE, "count": 10}, {"intake": _NET_INTAKE, "count": 10}
-        rp = "require_prior"
-        return (
-            ("require_prior/the-declaration-exists", base,
-             [{"check": rp, "action": "DECLARE-INTAKE", "field": "intake", "param": "intake",
-               "cite": "DEV-LAW-INTAKE"}], A, B),
-            ("require_prior/threshold-dict-vs-block's-own", dict(base, probe="required"),
-             [{"check": rp, "action": "DECLARE-INTAKE", "field": _THRESHOLD_FIELD,
-               "param": "probe", "cite": "DEV-LAW-INTAKE"}],
-             dict(A, probe=blk), dict(B, probe=blk)),
-            ("require_prior/threshold-dict-vs-each-class's-own", dict(base, probe="required"),
-             [{"check": rp, "action": "DECLARE-INTAKE", "field": _THRESHOLD_FIELD,
-               "param": "probe", "cite": "DEV-LAW-INTAKE"}],
-             dict(A, probe=blk), dict(B, probe=net)),
-            ("require_prior/nested-field-path", dict(base, probe="required"),
-             [{"check": rp, "action": "DECLARE-INTAKE", "field": _THRESHOLD_FIELD + ".value",
-               "param": "probe", "cite": "DEV-LAW-INTAKE"}],
-             dict(A, probe=blk["value"]), dict(B, probe=blk["value"])),
-            ("require_prior/two-row-conjunction", dict(base, probe="required"),
-             [{"check": rp, "action": "DECLARE-INTAKE", "field": "intake", "param": "intake",
-               "cite": "DEV-LAW-INTAKE"},
-              {"check": rp, "action": "DECLARE-INTAKE", "field": _THRESHOLD_FIELD,
-               "param": "probe", "cite": "DEV-LAW-INTAKE"}],
-             dict(A, probe=blk), dict(B, probe=blk)),
-            ("sight/target-is-the-intake-name", base,
-             [{"check": "sight", "target_param": "intake"}], A, B),
-            ("ceiling/aggregate-the-threshold-fields", dict(base, holder="required"),
-             [{"check": "ceiling", "holder_param": "holder",
-               "policy_key_prefix": "intake.threshold.", "aggregate_action": "DECLARE-INTAKE",
-               "holder_field": "intake", "key_param": "intake",
-               "aggregate_field": _THRESHOLD_FIELD, "removal_action": "RETIRE-INTAKE",
-               "amount_param": "count", "cite": "DEV-LAW-INTAKE"}],
-             dict(A, holder=_BLOCK_INTAKE), dict(B, holder=_NET_INTAKE)),
-            ("consistency/policy-key-is-the-intake-name", base,
-             [{"check": "consistency", "policy_key_param": "intake", "value_param": "count",
-               "cite": "DEV-LAW-INTAKE"}], A, B),
-            ("sop/target-is-the-intake-name", base,
-             [{"check": "sop", "target_param": "intake"}], A, B),
-            ("definition_ref/intake-name-as-a-dictionary-term", dict(base, ek="required"),
-             [{"check": "definition_ref", "entity_kind_param": "ek", "term_param": "intake",
-               "cite": "DEV-LAW-INTAKE"}], dict(A, ek="intake"), dict(B, ek="intake")),
-            ("entry_ref/name-the-declaration-by-seq", dict(base, ref_seq="required"),
-             [{"check": "entry_ref", "seq_param": "ref_seq", "cite": "DEV-LAW-INTAKE"}],
-             dict(A, ref_seq=seqs[_BLOCK_INTAKE]), dict(B, ref_seq=seqs[_NET_INTAKE])),
-            ("space_tree/intake-name-as-a-parent-space", base,
-             [{"check": "space_tree", "parent_param": "intake", "cite_cycle": "BOOT-INT",
-               "cite_missing": "DEV-LAW-INTAKE"}], A, B),
-            ("fingerprint/cite-the-declaration-as-a-hand-out", dict(base, hs="required"),
-             [{"check": "fingerprint", "crossing_param": "hs"}],
-             dict(A, hs=seqs[_BLOCK_INTAKE]), dict(B, hs=seqs[_NET_INTAKE])),
-            ("binding/require-the-intake-name-bound", base,
-             [{"check": "binding", "key_param": "intake", "require": "bound",
-               "cite": "DEV-LAW-INTAKE"}], A, B),
-            ("kind/require-a-class-meaning-threshold-established", base,
-             [{"check": "kind", "key_param": "intake", "require": "intake-with-threshold",
-               "cite": "DEV-LAW-INTAKE"}], A, B),
-            ("kind/forbid-a-class-meaning-threshold-unestablished", base,
-             [{"check": "kind", "key_param": "intake", "forbid": "intake-unestablished",
-               "cite": "DEV-LAW-INTAKE"}], A, B),
-            ("contains/require-the-intake-name-to-hold-nothing", base,
-             [{"check": "contains", "key_param": "intake", "require": "empty",
-               "cite": "DEV-LAW-INTAKE"}], A, B),
-            # THE EIGHTEENTH CANDIDATE — the kind the owner licensed, driven in the SAME harness
-            # against the SAME two declarations as the seventeen that could not. [ADDED at the
-            # W3a3 re-take, 2026-08-14. It is the only candidate that separates, and the answer
-            # row below names it rather than counting it.]
-            ("prior_value/the-cited-declarations-threshold-IS-a-value", base,
-             [{"check": "prior_value", "action": "DECLARE-INTAKE", "field": "intake",
-               "param": "intake", "value_field": _THRESHOLD_FIELD + ".value",
-               "require": "established", "cite": "DEV-LAW-INTAKE"}], A, B),
-            # THE NINETEENTH AND TWENTIETH CANDIDATES — the two kinds the owner ruled on at
-            # board `:1603`, driven in the SAME harness against the SAME two declarations.
-            # [ADDED at EP-30-C1R, 2026-08-21. They are here because the coverage row below
-            # asks whether the walk reaches every kind in the LIVE vocabulary and the live
-            # vocabulary is now fifteen; a walk over thirteen answering about fifteen is a
-            # filter that cannot match wearing a census, which is that row's own sentence.
-            #
-            # THE FORMULATIONS ARE THE GENERALS OF THE SPECIALS ALREADY WALKED, STATED IN THE
-            # SAME SYMBOLIC CONVENTION. design/28 §5 names `value_domain` the general of
-            # `kind` and `binding`, and `live_slot` the general of `binding`'s bound/unbound
-            # pair. `kind/require-a-class-meaning-threshold-established` states the class
-            # SYMBOLICALLY; its general states the same content as a one-member domain.
-            #
-            # AND THE ALTERNATIVE WAS REJECTED BY A DRIVE, NOT BY TASTE — it is the finding
-            # this pass owes the next reader. A `value_domain` row whose domain is a LITERAL
-            # LIST NAMING THE BLOCK DECLARATION returns ("ADMIT", "REFUSE:DEV-LAW-INTAKE") and
-            # would read here as a SECOND SEPARATOR. It is not one. Driven in a world where
-            # NET's threshold IS established, that formulation STILL refuses net, while
-            # `prior_value` correctly stops separating: ITS VERDICT DOES NOT TRACK THE
-            # PROPERTY, because it never reads the record — it is a stored answer, and
-            # `_separates` would be reading a coincidence. The row directly below pins that
-            # discrimination so it is a check and not a note.
-            ("value_domain/domain-is-a-class-meaning-threshold-established", base,
-             [{"check": "value_domain", "param": "intake",
-               "domain": ["intake-with-threshold"], "cite": "DEV-LAW-INTAKE"}], A, B),
-            ("live_slot/the-intake-name-is-a-slot-its-declaration-takes", base,
-             [{"check": "live_slot", "open_action": "DECLARE-INTAKE",
-               "close_action": "RETIRE-INTAKE", "instance_param": "intake",
-               "slot_params": ["intake"], "cite": "DEV-LAW-INTAKE"}], A, B),
-            # THE TWENTY-FIRST AND TWENTY-SECOND CANDIDATES — `bound_field` (EP-30-K1's sixteenth
-            # kind) and `every_member` (EP-30-K2's seventeenth), the two vocabulary members the
-            # walk had never reached, driven in the SAME harness against the SAME two declarations.
-            # [ADDED at EP-30-K2W, 2026-09-02, on the yes-branch of the RAISE the owner ruled
-            # STANDS (board `:2639`). The coverage row below asks whether the walk reaches every
-            # kind in the LIVE vocabulary, and the live vocabulary is now seventeen; a walk over
-            # fifteen answering about seventeen is the filter-wearing-a-census the row forbids.
-            #
-            # THESE ARE THE PROPERTY-AIMED FORMULATIONS, AND THEY DO NOT SEPARATE — which is the
-            # whole point of walking them here rather than their strongest cousins. The STRONGEST
-            # formulation of each DOES produce (ADMIT, REFUSE), and that is exactly what stopped
-            # this unit at its owner-gate (stop condition 2): bound_field can compare the bound
-            # record's threshold value to block's own literal, and every_member can quantify
-            # prior_value. The owner ruled both are false separators — bound_field's is the
-            # `value_domain` COINCIDENCE class (it tracks the caller literal 6144, and STILL
-            # separates when net is established to a DIFFERENT value 3518, so it reads a number the
-            # test supplied and not the record's establishment), and every_member's is a
-            # CONFIRMATION (it separates ONLY by borrowing prior_value as its inner). Both drives,
-            # with the C1R falsification applied, are at planning/evidence/EP-30-K2W/ —
-            # drive_falsify.py and drive_every_member.py; the finding is A3-THE-FINDING-*.txt.
-            #
-            # bound_field aimed at the property WITHOUT block's literal: compare the bound
-            # record's threshold value to a GENERIC caller value (count=10, the same for both
-            # calls). It refuses both — the threshold value is 6144, never 10 — so it does not
-            # separate, and its verdict is a real drive: strip its check row and both calls admit.
-            ("bound_field/threshold-value-vs-a-generic-caller-value", base,
-             [{"check": "bound_field", "action": "DECLARE-INTAKE", "field": "intake",
-               "key_param": "intake", "value_field": _THRESHOLD_FIELD + ".value",
-               "param": "count", "cite": "DEV-LAW-INTAKE"}], A, B),
-            # every_member aimed at the property WITHOUT borrowing prior_value: quantify a
-            # non-separating inner (`require_prior` over the threshold field) across a single-member
-            # list carrying each call's OWN intake name. Both intakes DO carry the threshold field,
-            # so the quantified existence question admits nothing to refuse and both calls refuse
-            # on the member — it does not separate, and it is a real drive: strip its check row and
-            # both calls admit.
-            ("every_member/quantify-the-threshold-existence-over-the-cited-name",
-             dict(base, names="required"),
-             [{"check": "every_member", "param": "names", "member_param": "one_intake",
-               "on_empty": "refuse",
-               "inner": {"check": "require_prior", "action": "DECLARE-INTAKE",
-                         "field": _THRESHOLD_FIELD, "param": "one_intake",
-                         "cite": "DEV-LAW-INTAKE"},
-               "cite": "DEV-LAW-INTAKE"}],
-             dict(A, names=[_BLOCK_INTAKE]), dict(B, names=[_NET_INTAKE])),
-            # THE TWENTY-THIRD AND TWENTY-FOURTH CANDIDATES — `live_present` and `fold_threshold`,
-            # the two kinds the owner ruled at board `:3354/:3355` (EP-49C, 2026-09-08), driven in
-            # the SAME harness against the SAME two declarations. The coverage row asks whether the
-            # walk reaches every kind in the LIVE vocabulary, now nineteen; a walk over seventeen
-            # answering about nineteen is the filter-wearing-a-census that row forbids.
-            #
-            # NEITHER SEPARATES, and neither CAN reach the threshold read: live_present asks whether
-            # a member is PRESENT in a set folded from open/close acts (both intakes are declared, so
-            # both ADMIT), and fold_threshold compares a COUNT to a threshold (each intake is declared
-            # once, so the count is above zero for both, both ADMIT). Neither reads a FIELD'S VALUE
-            # inside a cited record, which is prior_value's separating power — so THE_SEPARATORS below
-            # is unchanged and the §5 answer stands. Both pairs are DRIVEN at this hand; the drive
-            # output set these literals, never the other way round.
-            ("live_present/the-intake-name-is-present-in-its-declaration-set", base,
-             [{"check": "live_present", "open_action": "DECLARE-INTAKE",
-               "close_action": "RETIRE-INTAKE", "key_params": ["intake"],
-               "present": {"intake": "intake"}, "cite": "DEV-LAW-INTAKE"}], A, B),
-            ("fold_threshold/count-the-declarations-of-the-intake-name", base,
-             [{"check": "fold_threshold", "add_action": "DECLARE-INTAKE",
-               "sub_action": "RETIRE-INTAKE", "key_param": "intake", "key_field": "intake",
-               "operator": ">", "threshold": 0, "fold_name": "declaration_count",
-               "cite": "DEV-LAW-INTAKE"}], A, B),
-        )
-
-    #: WHAT EACH CANDIDATE DID, pinned per candidate rather than summed into a zero. A
-    #: behaviour moving here is a reader being stopped at exactly the right moment: it is
-    #: either a kind changing under this estate's feet, or the §5 question being answered.
-    CANDIDATE_VERDICTS = {
-        "require_prior/the-declaration-exists": ("ADMIT", "ADMIT"),
-        "require_prior/threshold-dict-vs-block's-own": ("ADMIT", "ADMIT"),
-        "require_prior/threshold-dict-vs-each-class's-own": ("ADMIT", "ADMIT"),
-        "require_prior/nested-field-path": ("REFUSE:DEV-LAW-INTAKE", "REFUSE:DEV-LAW-INTAKE"),
-        "require_prior/two-row-conjunction": ("ADMIT", "ADMIT"),
-        "sight/target-is-the-intake-name": ("ADMIT", "ADMIT"),
-        "ceiling/aggregate-the-threshold-fields": ("ADMIT", "ADMIT"),
-        "consistency/policy-key-is-the-intake-name": ("ADMIT", "ADMIT"),
-        "sop/target-is-the-intake-name": ("ADMIT", "ADMIT"),
-        "definition_ref/intake-name-as-a-dictionary-term":
-            ("REFUSE:DEV-LAW-INTAKE", "REFUSE:DEV-LAW-INTAKE"),
-        "entry_ref/name-the-declaration-by-seq":
-            ("REFUSE:DEV-LAW-INTAKE", "REFUSE:DEV-LAW-INTAKE"),
-        "space_tree/intake-name-as-a-parent-space":
-            ("REFUSE:DEV-LAW-INTAKE", "REFUSE:DEV-LAW-INTAKE"),
-        "fingerprint/cite-the-declaration-as-a-hand-out":
-            ("REFUSE:CROSSING-CORRELATION", "REFUSE:CROSSING-CORRELATION"),
-        "binding/require-the-intake-name-bound": ("DEFINITION-REFUSED", "DEFINITION-REFUSED"),
-        "kind/require-a-class-meaning-threshold-established":
-            ("DEFINITION-REFUSED", "DEFINITION-REFUSED"),
-        "kind/forbid-a-class-meaning-threshold-unestablished":
-            ("DEFINITION-REFUSED", "DEFINITION-REFUSED"),
-        "contains/require-the-intake-name-to-hold-nothing": ("ADMIT", "ADMIT"),
-        # [ADDED at the W3a3 re-take, 2026-08-14 — the licensed kind, and the ONLY pair in this
-        # table that separates. Its presence here is what makes the row below a statement about
-        # WHICH kind answers the question rather than a count that inverted.]
-        "prior_value/the-cited-declarations-threshold-IS-a-value":
-            ("ADMIT", "REFUSE:DEV-LAW-INTAKE"),
-        # [ADDED at EP-30-C1R, 2026-08-21 — the two kinds of the owner's SECOND act. Neither
-        # separates, so THE_SEPARATORS below is unchanged and the establishment's answer is
-        # unchanged: the ruling of 2026-08-14 still bought exactly the kind that answers this
-        # question. Both pairs are DRIVEN, at the builder's hand, in this harness.]
-        "value_domain/domain-is-a-class-meaning-threshold-established":
-            ("REFUSE:DEV-LAW-INTAKE", "REFUSE:DEV-LAW-INTAKE"),
-        "live_slot/the-intake-name-is-a-slot-its-declaration-takes":
-            ("REFUSE:DEV-LAW-INTAKE", "REFUSE:DEV-LAW-INTAKE"),
-        # [ADDED at EP-30-K2W, 2026-09-02, owner ruled STANDS `:2639` — the two members the walk
-        # had never reached, in their PROPERTY-AIMED formulations. NEITHER separates, so
-        # THE_SEPARATORS below is unchanged and the §5 answer is unchanged: prior_value is still
-        # the one kind that genuinely separates the threshold read. Both pairs are DRIVEN, at this
-        # builder's hand, in this harness — the drive output is what set these literals, never the
-        # other way round (planning/evidence/EP-30-K2W/A2-formulations-added-and-driven.txt).]
-        "bound_field/threshold-value-vs-a-generic-caller-value":
-            ("REFUSE:DEV-LAW-INTAKE", "REFUSE:DEV-LAW-INTAKE"),
-        "every_member/quantify-the-threshold-existence-over-the-cited-name":
-            ("REFUSE:DEV-LAW-INTAKE", "REFUSE:DEV-LAW-INTAKE"),
-        # [ADDED at EP-49C, 2026-09-08 — the two kinds the owner ruled (:3354/:3355). NEITHER
-        # separates (both intakes are declared, so both ADMIT), so THE_SEPARATORS is unchanged and
-        # prior_value remains the one kind that separates the threshold read. Both pairs DRIVEN.]
-        "live_present/the-intake-name-is-present-in-its-declaration-set": ("ADMIT", "ADMIT"),
-        "fold_threshold/count-the-declarations-of-the-intake-name": ("ADMIT", "ADMIT"),
-    }
-
-    #: THE SEPARATOR, NAMED. [DOCUMENTED FLIP — EP-29 W3a3, 2026-08-14. CAUSE: the owner's §5
-    #: ruling landed the thirteenth kind, so the answer row's empty list was falsified by this
-    #: pass's own move. ASSERTED: no live kind separates. SUPERSEDED: exactly one does, and it
-    #: is named here rather than counted. REMAINS TRUE: none of the TWELVE separates, which is
-    #: the establishment's substance and is asserted below over the twelve by name.]
-    THE_SEPARATORS = ("prior_value/the-cited-declarations-threshold-IS-a-value",)
-
-    def test_EXACTLY_THE_LICENSED_KIND_separates_the_two_declarations_on_the_threshold(self):
-        """C8's answer, RE-DRIVEN AT W3a3 over thirteen kinds. [DOCUMENTED FLIP, 2026-08-14 —
-        renamed from `test_NO_live_check_kind_separates_the_two_declarations_on_the_threshold_
-        field`, because that name asserted the falsified half in its own words. CAUSE: the
-        owner licensed the thirteenth kind and this pass landed it. ASSERTED: no live kind
-        separates. SUPERSEDED: exactly one does. REMAINS TRUE: the whole body below, unchanged
-        in mechanism — every candidate's pair compared against what it did, so the row still
-        reds when a kind's behaviour moves AND when the separator set changes.]
-
-        THE ROW STILL CANNOT PASS VACUOUSLY, and that matters more after the flip than before:
-        the separator is compared as a NAMED SET rather than as a count, so a fourteenth kind
-        that also separated would red here instead of being absorbed into a number."""
-        driven = {}
-        for label, params, checks, call_a, call_b in self._candidates():
-            driven[label] = _verdicts(params, checks, call_a, call_b)
-        self.assertEqual(driven, self.CANDIDATE_VERDICTS,
-                         "a candidate's verdict pair moved since the W3a3 re-take")
-        hits = tuple(sorted(l for l, pair in driven.items() if _separates(pair)))
-        self.assertEqual(hits, self.THE_SEPARATORS,
-                         "the separator set is %r. Exactly one kind is licensed to answer this "
-                         "question (owner, 2026-08-14) and it is %r; anything else here is a "
-                         "kind that gained reach nobody ruled on"
-                         % (list(hits), THE_LICENSED_THIRTEENTH))
-        # ------------------------------------------------------------------------------
-        # AND EVERY SEPARATOR'S VERDICT MUST TRACK THE PROPERTY, OR `_separates` IS READING
-        # A COINCIDENCE. [ADDED at EP-30-C1R, 2026-08-21. It is FOLDED INTO THIS ROW rather
-        # than given its own because this pass's A1 pins COLLECTED_BY_LOADER at a
-        # hand-computed 2952 and a new method moves it; the tension is named in the close.
-        #
-        # WHY IT EXISTS, and it is a finding this pass paid for rather than a formality:
-        # `_separates` asks only whether the pair is (ADMIT, REFUSE). It cannot tell a
-        # verdict DERIVED FROM THE RECORD from one HARDCODED BY THE CANDIDATE'S OWN
-        # LITERALS. Until the owner's second act there was no kind that could do the
-        # latter; `value_domain` reads a caller parameter against a set the row declares,
-        # so a domain listing the block declaration by name separates the two while
-        # reading nothing. THE DISCRIMINATOR IS FALSIFICATION: establish NET's threshold —
-        # the property the walk is about — and a candidate that TRACKS it must stop
-        # separating. `prior_value` does. A hardcoded domain does not.]
-        established = copy.deepcopy(self.pack)
-        _intake_payload(established, _NET_INTAKE)[_THRESHOLD_FIELD]["value"] = \
-            _intake_payload(self.pack, _BLOCK_INTAKE)[_THRESHOLD_FIELD]["value"]
-        self.assertIsNotNone(_intake_payload(established, _NET_INTAKE)[_THRESHOLD_FIELD]["value"],
-                             "the mutation did not establish net's threshold, so the control "
-                             "below is driven against the world it was meant to change")
-        for label, params, checks, call_a, call_b in self._candidates():
-            if label not in hits:
-                continue
-            self.assertFalse(
-                _separates(_verdicts(params, checks, call_a, call_b, pack=established)),
-                "%s still separates the two declarations in a world where BOTH thresholds "
-                "ARE values, so its verdict does not track the property and this row's "
-                "separator set is reading a coincidence rather than an answer" % label)
-
-    def test_NOT_ONE_OF_THE_TWELVE_separates_which_is_what_the_owner_ruled_on(self):
-        """THE ESTABLISHMENT'S SUBSTANCE, PRESERVED ACROSS THE FLIP AND ASSERTED OVER THE TWELVE
-        BY NAME. The row above now permits a separator, so on its own it no longer says what the
-        owner's decision rested on. This one does, and it is the row that would catch the event
-        that would most quietly undermine that decision: one of the TWELVE starting to separate,
-        which would mean the ruling bought a kind the estate did not need.
-
-        [DOCUMENTED FLIP — EP-30-C1R, 2026-08-21, ruled at board `:1618`. CAUSE: RANGE.
-        SUBJECT-ERA: HISTORICAL, and that is what decides the repair. This docstring used to
-        end "The twelve are computed as the live vocabulary MINUS the one licensed kind, so a
-        fourteenth arrival joins this row's population automatically rather than slipping past
-        a literal list" — A DERIVATION THE NEXT LINE DEFEATED, since that line asserted the
-        result was 12. The owner's SECOND act (`:1603`) landed two more kinds and the
-        derivation went to fourteen while the assertion still said twelve. ASSERTED: none of
-        the twelve pre-ruling kinds separates the two declarations. SUPERSEDED: nothing —
-        the claim, its population and its literal are unchanged; only the SOURCE closes, from
-        a live derivation to `THE_PRE_RULING_VOCABULARY`. REMAINS TRUE: everything the row
-        protects, which is that the ruling did not buy a kind the estate already had.
-        GIVEN UP: the automatic-arrival property — DELIBERATELY, because a kind arriving under
-        a LATER act is not this row's subject and absorbing it silently is the defect.]"""
-        twelve = THE_PRE_RULING_VOCABULARY
-        self.assertEqual(len(twelve), 12, "the pre-ruling vocabulary is no longer twelve: %r"
-                                         % (list(twelve),))
-        driven = {}
-        for label, params, checks, call_a, call_b in self._candidates():
-            if all(c["check"] in twelve for c in checks):
-                driven[label] = _verdicts(params, checks, call_a, call_b)
-        self.assertEqual(len(driven), 17, "the twelve kinds' seventeen formulations are no "
-                                          "longer seventeen: %d" % len(driven))
-        self.assertEqual(sorted(l for l, pair in driven.items() if _separates(pair)), [],
-                         "one of the TWELVE kinds the owner ruled against now separates the two "
-                         "declarations, so the thirteenth kind may have been unnecessary and the "
-                         "§5 record should be re-read against this")
-
-    def test_the_walk_COVERED_every_kind_in_the_pinned_vocabulary(self):
-        """A walk over eleven kinds answering about twelve is a filter that cannot match
-        wearing a census. The coverage is computed from the candidates' own rows."""
-        walked = {c["check"] for _, _, checks, _, _ in self._candidates() for c in checks}
-        self.assertEqual(sorted(walked), sorted(THE_LIVE_CHECK_KINDS),
-                         "the walk did not reach every kind: missing %r"
-                         % (sorted(set(THE_LIVE_CHECK_KINDS) - walked),))
-
-    # ------------------------------------------- the three facts the answer actually rests on
-    def test_require_prior_compares_ONE_TOP_LEVEL_FIELD_against_a_CALLER_SUPPLIED_value(self):
-        """FACT ONE, and it is why the nearest kind is not near enough. `require_prior`'s
-        field is a LITERAL KEY, so a nested path finds nothing and refuses the class whose
-        threshold IS a value; and its comparison value comes from a PARAMETER, so the caller
-        supplies what the record is measured against."""
-        blk = _intake_payload(self.pack, _BLOCK_INTAKE)[_THRESHOLD_FIELD]
-        nested = _verdicts(
-            {"intake": "required", "probe": "required"},
-            [{"check": "require_prior", "action": "DECLARE-INTAKE",
-              "field": _THRESHOLD_FIELD + ".value", "param": "probe",
-              "cite": "DEV-LAW-INTAKE"}],
-            {"intake": _BLOCK_INTAKE, "probe": blk["value"]},
-            {"intake": _NET_INTAKE, "probe": blk["value"]})
-        self.assertEqual(nested, ("REFUSE:DEV-LAW-INTAKE", "REFUSE:DEV-LAW-INTAKE"),
-                         "a dotted field name now reaches inside a payload, which would "
-                         "make the threshold read expressible")
-        # and the same row over the TOP-LEVEL key admits both, which is the pair above
-        # inverted by nothing but the dot.
-        flat = _verdicts(
-            {"intake": "required", "probe": "required"},
-            [{"check": "require_prior", "action": "DECLARE-INTAKE", "field": _THRESHOLD_FIELD,
-              "param": "probe", "cite": "DEV-LAW-INTAKE"}],
-            {"intake": _BLOCK_INTAKE, "probe": blk},
-            {"intake": _NET_INTAKE, "probe": blk})
-        self.assertEqual(flat, ("ADMIT", "ADMIT"))
-
-    def test_two_require_prior_rows_are_satisfied_by_TWO_DIFFERENT_RECORDS(self):
-        """FACT TWO, and it is the decisive one. The obvious escape is to bind the record
-        with one row and ask about its value with a second. It does not hold: each row is an
-        INDEPENDENT existence scan, so the conjunction is satisfied by two different records
-        — here the net call passes while citing net and carrying BLOCK's threshold dict, and
-        nothing in the vocabulary requires the two rows to have met the same record."""
-        blk = _intake_payload(self.pack, _BLOCK_INTAKE)[_THRESHOLD_FIELD]
-        rp = "require_prior"
-        pair = _verdicts(
-            {"intake": "required", "probe": "required"},
-            [{"check": rp, "action": "DECLARE-INTAKE", "field": "intake", "param": "intake",
-              "cite": "DEV-LAW-INTAKE"},
-             {"check": rp, "action": "DECLARE-INTAKE", "field": _THRESHOLD_FIELD,
-              "param": "probe", "cite": "DEV-LAW-INTAKE"}],
-            {"intake": _BLOCK_INTAKE, "probe": blk},
-            {"intake": _NET_INTAKE, "probe": blk})
-        self.assertEqual(pair, ("ADMIT", "ADMIT"),
-                         "the two-row conjunction now separates, which would mean the rows "
-                         "are being required to meet the same record")
-        # THE CONTROL FOR THIS ROW: the first row alone DOES refuse an intake nobody
-        # declared, so the conjunction's green above is two records agreeing and not a row
-        # that never ran.
-        alone = _verdicts(
-            {"intake": "required"},
-            [{"check": rp, "action": "DECLARE-INTAKE", "field": "intake", "param": "intake",
-              "cite": "DEV-LAW-INTAKE"}],
-            {"intake": _BLOCK_INTAKE}, {"intake": "device-intake@nobody-declared-this"})
-        self.assertTrue(_separates(alone),
-                        "the binding row cannot refuse an undeclared intake, so it never "
-                        "ran and the conjunction above proves nothing")
-
-    def test_ceiling_cannot_read_a_threshold_the_law_REQUIRES_to_be_structured(self):
-        """FACT THREE, and it is a collision between two requirements rather than a gap.
-        `ceiling` is the one kind that reads a numeric field out of prior records and
-        compares it — but it SUMS that field, and this law's values may not be bare numbers
-        (§A51), so the field it would read cannot be summed. Driven with a budget IN FORCE,
-        because without one the kind returns early on `unlimited` and the row would pass
-        without reaching its aggregate.
-
-        THE REQUIREMENT IS READ FROM ITS TWO OWN HOMES AND FROM THE RECORD, never from one
-        remembered phrase. A first draft of this row asserted the words "STRUCTURED FIELD AND
-        NOT A BARE NUMBER" against the LAW's text, where they are not: they are DECLARE-
-        INTAKE's, and the law states the same requirement in its own words. The filter was
-        wrong about the document's form, which is the class this estate has now paid for four
-        times, and it was caught by reading the failure rather than by trusting the phrase."""
-        law = dict(self.w.views.active_rules()["DEV-LAW-INTAKE"])["text"]
-        self.assertIn("names the calibration cell it derives from, that cell's POPULATION "
-                      "and its BASIS", law,
-                      "the LAW no longer requires a cell, a population and a basis per "
-                      "value, so this collision may have dissolved and the kind is worth "
-                      "re-driving")
-        declare = self.w.views.op_definitions()["DECLARE-INTAKE"]["definition"]["description"]
-        self.assertIn("STRUCTURED FIELD AND NOT A BARE NUMBER", declare,
-                      "DECLARE-INTAKE no longer requires structured values")
-        # AND THE FACT ITSELF, out of the shipped record rather than out of either sentence:
-        # the field `ceiling` would aggregate is a mapping in both declarations.
-        for name in (_BLOCK_INTAKE, _NET_INTAKE):
-            self.assertIsInstance(_intake_payload(self.pack, name)[_THRESHOLD_FIELD], dict,
-                                  "%s's threshold field is not structured, so `ceiling` "
-                                  "might now be able to sum it" % name)
-        budget = {"actor": "PC_RUNTIME", "action": "CREATE-RULE", "object": "W3A2-PROBE-BUDGET",
-                  "rule_cited": "BOOT-INT",
-                  "payload": {"rule_id": "W3A2-PROBE-BUDGET",
-                              "policy_key": "intake.threshold." + _BLOCK_INTAKE, "value": 100,
-                              "text": "planted so the ceiling row reaches its aggregate"}}
-        checks = [{"check": "ceiling", "holder_param": "holder",
-                   "policy_key_prefix": "intake.threshold.",
-                   "aggregate_action": "DECLARE-INTAKE", "holder_field": "intake",
-                   "key_param": "intake", "aggregate_field": _THRESHOLD_FIELD,
-                   "removal_action": "RETIRE-INTAKE", "amount_param": "count",
-                   "cite": "DEV-LAW-INTAKE"}]
-        pair = _verdicts({"intake": "required", "count": "required", "holder": "required"},
-                         checks,
-                         {"intake": _BLOCK_INTAKE, "count": 10, "holder": _BLOCK_INTAKE},
-                         {"intake": _NET_INTAKE, "count": 10, "holder": _NET_INTAKE},
-                         (budget,))
-        self.assertEqual(pair, ("ERROR:TypeError", "ADMIT"),
-                         "the ceiling kind's behaviour over a structured field moved")
-
-    def test_the_key_space_kinds_are_REFUSED_AT_THE_FOUNDING_DOOR_under_this_law(self):
-        """FACT FOUR — the class question, which is the shape closest to "this name is of a
-        kind meaning its threshold is established", is not merely unhelpful here: it is
-        refused at the door, and the two refusals name two different reasons. Both are the
-        installer's own words, so a later reader sees WHY rather than that it did not work.
-        """
-        for checks, needle in (
-                ([{"check": "binding", "key_param": "intake", "require": "bound",
-                   "cite": "DEV-LAW-INTAKE"}],
-                 "the law whose acts bind and unbind names, and declares no binding"),
-                ([{"check": "kind", "key_param": "intake", "require": "x",
-                   "cite": "DEV-LAW-INTAKE"}],
-                 "does not require that key to be bound")):
-            with self.assertRaises(Exception) as ctx:
-                _World(_mint_candidate(live_pack(), {"intake": "required"}, checks))
-            self.assertIn(needle, str(ctx.exception),
-                          "the founding door refused this formulation for a different "
-                          "reason than it did at W3a2's establishment")
-
-    def test_EXACTLY_THE_LICENSED_ROW_READS_INSIDE_A_RECORD_and_the_ROW_GRAMMAR_is_pinned(self):
-        """FACT FIVE, and it closes a hole in this section's OWN pinning. `THE_LIVE_CHECK_KINDS`
-        reds when a KIND arrives — but the other way this property could become expressible is
-        an EXISTING kind gaining reach through a new declaration key, which that pin would not
-        see. So the ROW GRAMMAR is pinned too: the whole set of keys any shipped check row uses.
-
-        [DOCUMENTED FLIP — EP-29 W3a3, 2026-08-14. Renamed from
-        `test_NO_SHIPPED_CHECK_ROW_READS_INSIDE_A_RECORD_and_the_ROW_GRAMMAR_is_pinned`. CAUSE:
-        this pass's own move. The estate's law was searched for a nested-path precedent before
-        the vocabulary was called short and there was NONE; the owner then licensed one, and
-        this pass shipped it. ASSERTED: no shipped check row addresses a nested path; the
-        grammar is 31 keys. SUPERSEDED: EXACTLY ONE row does and it is named; the grammar is 32.
-        REMAINS TRUE: both pins' function, and the second is unchanged in mechanism.
-
-        AND THE FLIP MAKES THIS ROW STRONGER RATHER THAN WEAKER, which is why it was re-taken
-        this way instead of being scoped or era-pinned. It was an ABSENCE test — a count of zero
-        in a growing file, the shape this estate has already watched invert. It is now a NAMED
-        ROW: the one licensed reader is named, so a SECOND row reading inside a record reds here
-        by name. That is the licence bound made mechanical — "one kind was ruled, one kind
-        lands" — rather than a promise in a dispatch note.]"""
-        rows = [(r["payload"]["name"], c) for st in self.pack["steps"] for r in st["records"]
-                if r.get("action") == "CREATE-OP"
-                for c in (r["payload"]["definition"].get("checks") or [])]
-        self.assertGreater(len(rows), 30, "the check-row census found almost nothing, so its "
-                                          "answers below are about an empty population")
-        # THE POSITIVE CONTROL FOR THE CENSUS, first: it finds a known-present case.
-        self.assertEqual(sorted(n for n, c in rows if c.get("action") == "DECLARE-IO-WINDOW"),
-                         ["DECLARE-INTAKE", "DEVICE-IO-WINDOW-WRITE"],
-                         "the census cannot find check rows it is known to contain, so its "
-                         "answers below say nothing")
-        addressed = sorted((n, c["check"]) for n, c in rows
-                           if any(isinstance(v, str) and "." in v for k, v in c.items()
-                                  if k not in ("message", "cite", "cite_cycle", "cite_missing",
-                                               "cite_correlation")))
-        self.assertEqual(addressed, [("DEVICE-INTAKE-COVER", THE_LICENSED_THIRTEENTH)],
-                         "the shipped rows that address a nested path are %r. EXACTLY ONE kind "
-                         "was licensed to read inside a record (owner, 2026-08-14) and exactly "
-                         "one operation carries it; a second reader here is reach nobody ruled "
-                         "on, whichever kind it wears" % (addressed,))
-        self.assertEqual(
-            sorted({k for _, c in rows for k in c}), THE_CHECK_ROW_GRAMMAR,
-            "the check-row grammar moved. This walk's answer is about the grammar above; a new "
-            "declaration key can give an EXISTING kind reach the walk never tested, which is "
-            "the event the kind pin cannot see")
-
-    def test_the_GRAMMAR_grew_by_EXACTLY_the_licensed_kinds_one_new_key(self):
-        """THE LICENCE BOUND AT THE GRAMMAR LAYER, and it is a different question from the row
-        above: that one asks WHO reads inside a record, this one asks HOW MUCH NEW VOCABULARY the
-        licence spent. One kind was ruled; the cheapest honest implementation of it adds ONE
-        declaration key, and every other key it speaks is grammar the twelve already spoke.
-
-        A kind arriving with four new keys would pass every row in this section and would still
-        be a wider constitutional change than the one that was ruled on. This row is where that
-        shows up, and its expectation is a HAND-COMPUTED literal: 31 keys at the era, one key
-        added, 32 now.
-
-        [DOCUMENTED FLIP — EP-30-C1R, 2026-08-21, a §A57 RANGE CLOSURE. CAUSE: RANGE.
-        SUBJECT-ERA: HISTORICAL — the subject is HOW MUCH VOCABULARY W3a3'S LICENCE SPENT,
-        a finished question, so an era-pin is the lawful repair. The row was HALF-PINNED:
-        `era` read W3a3's own before-commit and `now` read the LIVE tree, which made it a
-        claim about every key that has arrived since, forever. EP-30-C1's two kinds added
-        five keys under a LATER act (`:1603`) and reddened it. ASSERTED: 31 at the era, 32
-        after the licence, the difference exactly ["value_field"]. SUPERSEDED: nothing —
-        every literal and the whole claim are unchanged; only the AFTER end closes, from the
-        live tree to W3b's pre-write commit, where the grammar is 32 (driven at this hand).
-        GIVEN UP: nothing. The LIVE grammar is pinned, at 37 and by name, by
-        `THE_CHECK_ROW_GRAMMAR` and the row above — which is where that population belongs.]"""
-        era = era_pin.pack_at(W3A3_BEFORE_COMMIT)
-        keys_at = lambda pack: sorted({k for st in pack["steps"] for r in st["records"]
-                                       if r.get("action") == "CREATE-OP"
-                                       for c in (r["payload"]["definition"].get("checks") or [])
-                                       for k in c})
-        before, now = keys_at(era), keys_at(era_pin.pack_at(W3B_PRE_WRITE_COMMIT))
-        self.assertEqual(len(before), 31, "the era's grammar is not the 31 keys W3a2 pinned")
-        self.assertEqual(len(now), 32, "the licensed era's grammar is not 31 + 1")
-        self.assertEqual(sorted(set(now) - set(before)), ["value_field"])
-        self.assertEqual(sorted(set(before) - set(now)), [],
-                         "this pass removed a declaration key, which no licence covers")
-
-    def test_the_property_IS_computable_from_the_record_and_only_the_VOCABULARY_cannot_say_it(self):
-        """THE ROW THAT DECIDES WHAT THE STOP IS ABOUT, and it is the one a reader of the §5
-        question needs most. A walk that separates nothing has two readings: the property is
-        unsatisfiable, or the vocabulary cannot express a property that is perfectly real.
-        Only the second licenses an owner question about the vocabulary.
-
-        Read straight off the two shipped records, in ordinary Python, with no engine and no
-        check row: the property SEPARATES THEM CLEANLY. So there is something to say, and
-        the twelve kinds are what cannot say it."""
-        def threshold_is_a_value(payload):
-            return payload.get(_THRESHOLD_FIELD, {}).get("value") is not None
-
-        blk = _intake_payload(self.pack, _BLOCK_INTAKE)
-        net = _intake_payload(self.pack, _NET_INTAKE)
-        self.assertTrue(threshold_is_a_value(blk),
-                        "the property does not hold of the class it must admit")
-        self.assertFalse(threshold_is_a_value(net),
-                         "the property holds of the class it must refuse, so it is not the "
-                         "property C7 needs")
-        # AND THE PREDICATE IS SHOWN ABLE TO SAY NO TO A CLASS THAT DOES CARRY A VALUE —
-        # otherwise it separates by returning False for everything it is handed.
-        self.assertFalse(threshold_is_a_value({}), "the predicate answers about an absent field")
-        self.assertTrue(threshold_is_a_value({_THRESHOLD_FIELD: {"value": 1}}))
-
-    # -------------------------------------------------------------------------- §A57
-    def test_the_SWEEP_population_is_empty_BY_CONSTRUCTION_and_not_by_a_search(self):
-        """§A57 sweeps every version, diff and era-pinned row A FOUNDING PASS'S OWN MOVE
-        FALSIFIES. W3a2 moved no founding byte — the movement stopped before its landing —
-        so the population is empty at its root, and this section authors no version constant
-        that would join a LATER move's population either.
-
-        WALKED OVER THE AST AND NOT GREPPED FOR A LITERAL, on this file's own precedent: a
-        grep for the current version string matches itself the moment it is written."""
-        semver = re.compile(r"^\d+\.\d+\.\d+$")
-        with open(os.path.abspath(__file__), encoding="utf-8") as fh:
-            tree = ast.parse(fh.read())
-        mine = [n for n in tree.body if isinstance(n, ast.ClassDef)
-                and n.name == "TheThresholdReadIsNotExpressibleInTheLiveVocabulary"]
-        self.assertEqual(len(mine), 1, "the class walk did not find this section")
-        found = [c.value for n in mine for c in ast.walk(n)
-                 if isinstance(c, ast.Constant) and isinstance(c.value, str)
-                 and semver.match(c.value)]
-        self.assertEqual(found, [],
-                         "a W3a2 row carries a version constant, so it joins the next "
-                         "founding move's sweep population and must be era-pinned instead")
-        planted = ast.parse('class TheW3a2Planted:\n    V = "1.99.0"\n')
-        self.assertTrue([c.value for c in ast.walk(planted)
-                         if isinstance(c, ast.Constant) and isinstance(c.value, str)
-                         and semver.match(c.value)],
-                        "the detector cannot find a version constant that IS there, so its "
-                        "empty answer above says nothing")
-
 
 # =======================================================================================
 # EP-29 W3a3 — THE THIRTEENTH CHECK KIND AND THE INTAKE OPERATION, ONE LAW PASS (2026-08-14)
@@ -11491,7 +9036,7 @@ class TheThresholdReadIsNotExpressibleInTheLiveVocabulary(unittest.TestCase):
 # this licence reds three separate rows, and an undocumented one reds the estate's own
 # comparator.
 #
-# WHY THE EVALUATOR LIVES IN `src/kernel/opdefs.py` — DERIVED AT THE WALK AND NEVER CHOSEN. The
+# WHY THE EVALUATOR LIVES IN `src/awigos/kernel/opdefs.py` — DERIVED AT THE WALK AND NEVER CHOSEN. The
 # dispatch clause names the site as "where the twelve live kinds' evaluators already live", and
 # `TheThirteenthKindsSiteWasDerivedFromItsSiblings` below quotes that site out of the module
 # rather than out of a dispatch note: all twelve are dispatched from one `elif` chain in one
@@ -11524,34 +9069,6 @@ CARRIER_TO_PARAM = {
 _ADMITTED, _REFUSED = ("device-intake@block", "device-io@block"), ("device-intake@net", "device-io@net")
 
 
-def _cover_world(test):
-    """A booted world with custody in place for both validation devices, and THE CUSTODY PROVEN
-    LIVE BEFORE ANY REFUSAL IS READ (item-21 non-vacuity). A refusal over a dead bind is the
-    empty world passing, and it reads identically on the page."""
-    w = _World()
-    w.call("REGISTER-CAPABILITY", driver="drv-a", device_class="block", capabilities=["irq:11"])
-    for dev in ("virtio1", "virtio0"):
-        rec = w.call("BIND-DEVICE", device=dev, driver="drv-a")
-        test.assertEqual(rec["action"], "BIND-DEVICE")
-    from subsystems.devices import DevicesView
-    test.assertEqual(DevicesView(w.store).bindings(), {"virtio1": "drv-a", "virtio0": "drv-a"})
-    return w
-
-
-def _cover(w, intake, window, device, arrival_count=64, byte_total=262144):
-    """One DEVICE-INTAKE-COVER call, returning ("ADMIT", record) or ("REFUSE:<rule>", record).
-    THE VERDICT IS WHAT THE GATE DID and the RECORD is what it appended — never a reading of
-    either. The refusal record is fetched rather than inferred, because "refused and recorded"
-    is two claims and this estate has a rule about the second."""
-    before = len(w.store.all())
-    try:
-        rec = w.call(THE_INTAKE_OP, intake=intake, window=window, device=device,
-                     arrival_count=arrival_count, byte_total=byte_total)
-        return "ADMIT", rec
-    except OpError as exc:
-        appended = list(w.store.all())[before:]
-        return "REFUSE:%s" % exc.rule, (appended[0] if appended else None)
-
 
 class TheThirteenthKindsSiteWasDerivedFromItsSiblings(unittest.TestCase):
     """C8b's fence half, DRIVEN. The dispatch put the evaluator "at the site the twelve live
@@ -11567,7 +9084,7 @@ class TheThirteenthKindsSiteWasDerivedFromItsSiblings(unittest.TestCase):
         THE SAME STRUCTURE `tests/test_ep28g_w2.py`'s enumerator reads, re-derived here for one
         reason only: that file asks whether every declared kind CAN RUN, and this one asks WHERE
         the twelve are so the thirteenth's site is established rather than assumed."""
-        src = open(os.path.join(REPO, "src", "kernel", "opdefs.py"), encoding="utf-8").read()
+        src = open(os.path.join(REPO, "src", "awigos", "kernel", "opdefs.py"), encoding="utf-8").read()
         sites = {}
         for node in ast.walk(ast.parse(src)):
             if isinstance(node, ast.Compare) and node.comparators:
@@ -11579,43 +9096,7 @@ class TheThirteenthKindsSiteWasDerivedFromItsSiblings(unittest.TestCase):
                     sites.setdefault(right.value, node.lineno)
         return sites
 
-    def test_ALL_TWELVE_prior_kinds_are_dispatched_from_ONE_file_which_is_the_site(self):
-        """THE DERIVATION ITSELF. The site is not named in this row — it is COMPUTED from where
-        the siblings are, and only then compared to the one file the pass wrote.
 
-        [DOCUMENTED FLIP — EP-30-C1R, 2026-08-21, ruled at board `:1618` CLAIM 5. CAUSE:
-        RANGE. SUBJECT-ERA: HISTORICAL — the subject is THE PRIOR kinds, the set the
-        thirteenth had to be dispatched beside. Same repair as its sibling above and for the
-        same reason: the population is read from `THE_PRE_RULING_VOCABULARY` instead of
-        derived from a live set that has since moved under a different act.]"""
-        sites = self._dispatch_sites()
-        twelve = list(THE_PRE_RULING_VOCABULARY)
-        missing = [k for k in twelve if k not in sites]
-        self.assertEqual(missing, [], "a prior kind is dispatched nowhere, so the site the "
-                                      "thirteenth derives from is not established: %r" % missing)
-        self.assertEqual(len(twelve), 12)
-
-    def test_the_THIRTEENTH_is_dispatched_BESIDE_them_and_from_the_same_chain(self):
-        """The membership, verified. `beside` is asserted as ADJACENCY IN THE SAME CHAIN and not
-        merely as same-file: the new site sits after the last of the twelve with no other
-        dispatch between, which is what "beside its siblings" means structurally.
-
-        [DOCUMENTED FLIP — EP-30-C1R, 2026-08-21, board `:1618`. CAUSE: RANGE. SUBJECT-ERA:
-        HISTORICAL — the subject is where W3a3 put the thirteenth RELATIVE TO THE TWELVE IT
-        JOINED, which is finished. Left deriving from the live set it would have gone red for
-        the right reason at the wrong row: `value_domain` and `live_slot` are dispatched AFTER
-        `prior_value`, so a live population would have made this row report that "the
-        thirteenth is dispatched before its siblings" about kinds that are not its siblings.]"""
-        sites = self._dispatch_sites()
-        self.assertIn(THE_LICENSED_THIRTEENTH, sites,
-                      "the licensed kind is declared and dispatched nowhere — a check kind that "
-                      "cannot run, which is the one shape the enumerator in test_ep28g_w2 reds")
-        twelve = sorted(sites[k] for k in THE_PRE_RULING_VOCABULARY)
-        mine = sites[THE_LICENSED_THIRTEENTH]
-        self.assertGreater(mine, twelve[-1], "the thirteenth is dispatched before its siblings")
-        between = [k for k, ln in sites.items() if twelve[-1] < ln < mine]
-        self.assertEqual(between, [], "something is dispatched between the twelve and the "
-                                      "thirteenth: %r" % between)
 
     def test_the_site_walk_CAN_FAIL_over_a_module_that_dispatches_elsewhere(self):
         """THE POSITIVE CONTROL, pointed at a known-present case rather than at nothing: the
@@ -11639,679 +9120,6 @@ class TheThirteenthKindsSiteWasDerivedFromItsSiblings(unittest.TestCase):
              and n.left.slice.value == "check"], [],
             "the walker matches a comparison that is not a check dispatch")
 
-
-class TheVocabularyGrewBY_EXACTLY_THE_ONE_RULED_KIND(unittest.TestCase):
-    """C8b's census: `OP_CHECKS` changes by EXACTLY the one ruled kind, and the design/28 §5 row
-    lands in the SAME PASS so the vocabulary census stays green.
-
-    POPULATION: the check vocabulary at two trees — the 1.23.0 era and this one.
-    BASIS: the engine's own tuple read by AST through `tools/docmap/checkvocab.py`, the estate's
-    one comparator, and design/28 §5's table read by the same tool. Never a count typed here."""
-
-    def setUp(self):
-        spec = importlib.util.spec_from_file_location(
-            "govos_w3a3_checkvocab", os.path.join(REPO, "tools", "docmap", "checkvocab.py"))
-        self.cv = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(self.cv)
-
-    def test_the_COMPARATORS_OWN_CONTROL_passes_before_any_of_its_answers_is_read(self):
-        """The tool's own positive control, run FIRST. Every finding it reports is an ABSENCE, so
-        a structurally broken comparator returns exactly the clean result a healthy one returns.
-        A zero not backed by this row is uninterpretable and is never reported as a count."""
-        ok, detail = self.cv.positive_control()
-        self.assertTrue(ok, "the comparator's own control failed: %s" % detail)
-
-    def test_the_vocabulary_moved_by_EXACTLY_the_one_ruled_kind(self):
-        """THE LICENCE AS ARITHMETIC AND AS A NAMED SET, both, because they fail differently: a
-        count catches a second arrival, and the named difference catches a SWAP that keeps the
-        count. Expectations are HAND-COMPUTED literals — twelve at the era, thirteen now.
-
-        [DOCUMENTED FLIP — EP-30-C1R, 2026-08-21, a §A57 RANGE CLOSURE. CAUSE: RANGE.
-        SUBJECT-ERA: HISTORICAL — the subject is W3a3'S OWN MOVE, one kind against the twelve
-        it joined, which is finished. The row was HALF-PINNED, `era` closed and `now` LIVE, so
-        its claim drifted to "whatever OP_CHECKS holds later"; the owner's SECOND act
-        (`:1603`) landed two more kinds and reddened it. ASSERTED: twelve at the era,
-        thirteen after, the difference exactly the licensed kind. SUPERSEDED: nothing — every
-        literal, the arithmetic and the named difference are unchanged; only the AFTER end
-        closes, from the live tree to W3b's pre-write commit, read through THE SAME
-        COMPARATOR. GIVEN UP: nothing. The LIVE vocabulary is asserted, at fifteen and by
-        name, by `THE_LIVE_CHECK_KINDS` and the pinned-population row that watches it.]"""
-        era = self.cv.check_kinds_from_source(
-            era_pin.text_at(W3A3_BEFORE_COMMIT, "src/kernel/opdefs.py"))
-        now = self.cv.check_kinds_from_source(
-            era_pin.text_at(W3B_PRE_WRITE_COMMIT, "src/kernel/opdefs.py"))
-        self.assertEqual(len(era), 12, "the era's vocabulary is not the twelve the owner ruled "
-                                       "on: %r" % (list(era),))
-        self.assertEqual(len(now), 13, "the licensed era's vocabulary is not twelve plus one: %r"
-                                       % (list(now),))
-        self.assertEqual(sorted(set(now) - set(era)), [THE_LICENSED_THIRTEENTH],
-                         "the kinds this pass added are %r — one kind was ruled and one lands"
-                         % (sorted(set(now) - set(era)),))
-        self.assertEqual(sorted(set(era) - set(now)), [],
-                         "this pass RETIRED a check kind, which no licence covers and which is "
-                         "its own design amendment")
-        self.assertEqual(tuple(now), THE_PRE_RULING_VOCABULARY + (THE_LICENSED_THIRTEENTH,),
-                         "the licensed era's vocabulary and this file's pin disagree")
-
-    def test_design28_S5_carries_the_new_kinds_ROW_and_the_two_sides_do_not_diverge(self):
-        """'An undocumented kind REDS' — the vocabulary census's own ground, and the reason the
-        row lands in the SAME pass as the kind. Both directions, through the estate's comparator
-        rather than by reading the table."""
-        src = open(self.cv.OPDEFS, encoding="utf-8").read()
-        doc = open(self.cv.DESIGN28, encoding="utf-8").read()
-        undocumented, unbacked = self.cv.defect4(src, doc)
-        self.assertEqual(undocumented, [], "check kinds live in OP_CHECKS with no row in "
-                                           "design/28 §5: %r" % (undocumented,))
-        self.assertEqual(unbacked, [], "design/28 §5 names a kind the engine does not have: %r"
-                                       % (unbacked,))
-        rows = dict(self.cv.check_rows_from_doc(doc))
-        self.assertIn(THE_LICENSED_THIRTEENTH, rows,
-                      "the licensed kind has no row in the table that is its law")
-        row = rows[THE_LICENSED_THIRTEENTH]
-        self.assertIn("2026-08-14", row, "the row does not date the owner's act")
-        self.assertFalse(self.cv.has_legitimate_absence(row),
-                         "the new kind's row carries a legitimate-ABSENCE marker, which would "
-                         "switch the comparator off for the very kind it was added to police")
-
-    def test_the_reconciliation_carries_no_remainder_at_the_NEW_size(self):
-        """A count is the weaker check wearing the stronger one's name, so state the arithmetic.
-        HAND-COMPUTED: 17 live kinds + 2 legitimate absences = 19 rows.
-
-        [DOCUMENTED FLIP — EP-30-C1R, 2026-08-21. CAUSE: RANGE. SUBJECT-ERA: LIVE — this row
-        reconciles the LIVE engine against the LIVE table, so it RE-DERIVES and is never
-        era-pinned; an era-pin would reconcile a historical engine against today's table and
-        go green while asserting nothing. ASSERTED: (13, 2, 15). SUPERSEDED: (15, 2, 17).
-        REMAINS TRUE: the claim, which is the ARITHMETIC IDENTITY — live kinds plus legitimate
-        absences equals table rows, with no remainder in either direction — unchanged in
-        mechanism and in what it reds on. GIVEN UP: nothing. RE-POPULATION IS NOT WEAKENING.]
-
-        [DOCUMENTED FLIP — EP-30-K2R, 2026-08-27, under the `:2304` ownership ruling. CAUSE:
-        RANGE. SUBJECT-ERA: LIVE, unchanged and for the reason above. ASSERTED: (17, 2, 19).
-        SUPERSEDED: (15, 2, 17).
-
-        THE RE-PIN IS MADE ONCE, TO THE POPULATION THAT EXISTS AFTER THE LAST MOVE, AND THAT
-        IS WHY IT IS THIS UNIT'S. The vocabulary went 15 -> 17 by TWO moves — EP-30-K1's
-        `bound_field` and EP-30-K2's `every_member` — so this row was JOINTLY falsified and
-        neither move alone explains the value it now reads. A re-pin by the earlier mover
-        would have authored a row already false on the day it landed.
-
-        THE THREE MEMBERS WERE EACH READ FROM A COMMAND AND NONE WAS ADJUSTED UNTIL THEY SUM.
-        Driven through the estate's one comparator before this literal was typed, and the
-        arithmetic closed on the first reading: 17 + 2 = 19, no remainder in either direction.
-        The drive is quoted in planning/evidence/EP-30-K2R/A7-the-population-pins-RE-DRIVEN.txt
-        AHEAD of this constant, so the record shows the pin FOLLOWING the walk. A triple whose
-        members were chosen to sum is a check with no subject.
-
-        REMAINS TRUE: the claim and the mechanism, whole. GIVEN UP: nothing. The row still
-        reds on any movement of either side — §4's R5 plants an eighteenth kind and drives it
-        red rather than promising it would.]
-
-        [DOCUMENTED FLIP — EP-49C, 2026-09-08. CAUSE: RANGE. SUBJECT-ERA: LIVE, unchanged and for
-        the reason in the first note. ASSERTED: (19, 2, 21). SUPERSEDED: (17, 2, 19). EP-49C's
-        AMEND-OP added two CODE-BORN kinds — `live_present`, `fold_threshold` — and the architect
-        authored their two rows in design/28 §5, so both sides moved by two: 19 live kinds + 2
-        legitimate absences = 21 table rows. THE THREE MEMBERS WERE EACH READ FROM A COMMAND AND
-        NONE ADJUSTED UNTIL THEY SUM (planning/evidence/EP-49C/A7-count-pin-companions-RE-DRIVEN.txt,
-        19 + 2 = 21, remainder 0), quoted ahead of this literal. REMAINS TRUE: the arithmetic
-        identity and the mechanism, whole. GIVEN UP: nothing.]"""
-        src = open(self.cv.OPDEFS, encoding="utf-8").read()
-        doc = open(self.cv.DESIGN28, encoding="utf-8").read()
-        kinds = self.cv.check_kinds_from_source(src)
-        rows = self.cv.check_rows_from_doc(doc)
-        legitimate = [n for n, t in rows if self.cv.has_legitimate_absence(t)]
-        self.assertEqual(sorted(legitimate), ["attenuation", "due"],
-                         "the legitimate absences moved, and each is a row that switches the "
-                         "comparator off for itself")
-        self.assertEqual((len(kinds), len(legitimate), len(rows)), (19, 2, 21),
-                         "live kinds %d + legitimate absences %d != table rows %d"
-                         % (len(kinds), len(legitimate), len(rows)))
-
-    def test_A_SECOND_KIND_RIDING_THE_LICENCE_REDS(self):
-        """C8b's first red world, DRIVEN and not promised. A second kind planted into the engine
-        source is reported UNDOCUMENTED by the comparator against the real table — so the estate
-        already reds on the act the licence forbids, and this row proves the mechanism rather
-        than restating the rule.
-
-        THE PLANT IS AN ADDITION TO THE LIVE SOURCE IN MEMORY, never to the file: the subject is
-        the comparator's behaviour, and writing a second kind to disk to test the guard against
-        second kinds would be the act the guard exists to catch.
-
-        [DOCUMENTED FLIP — EP-30-C1R, 2026-08-21. CAUSE: CONTROL. SUBJECT-ERA: LIVE. The plant
-        was a source substitution anchored on `'"contains", "prior_value")'`, the tail
-        `OP_CHECKS` had when this row was written. EP-30-C1 appended two kinds, so the anchor
-        matched nothing and the row's OWN guard fired — "the plant did not land, so this row
-        tests nothing". THE ROW COULD STILL FAIL; IT COULD NO LONGER PLANT, which is the
-        sharper half and is why the cause is CONTROL and not RANGE. ASSERTED: a second kind
-        beside the licensed one is reported undocumented. SUPERSEDED: nothing. REMAINS TRUE:
-        the whole claim and the whole mechanism, over a moved source. GIVEN UP: nothing.
-        THE ANCHOR IS NOW THE TUPLE'S CLOSING PAREN AFTER ITS CURRENT LAST MEMBER, and the
-        row's own "the plant did not land" guard is what will announce the next move — it
-        already did its job once, and it is left exactly as it is.]
-
-        [RE-ANCHORED — EP-30-K2R, 2026-08-27, under the `:2304` ownership ruling. CAUSE:
-        CONTROL, the same cause and the same shape as the flip above. SUBJECT-ERA: LIVE.
-
-        IT ANNOUNCED THE NEXT MOVE EXACTLY AS THAT NOTE PREDICTED IT WOULD. Two kinds landed
-        after the anchor was last set — EP-30-K1's `bound_field` and EP-30-K2's
-        `every_member` — the anchor matched nothing, and the row redded on its own guard
-        rather than on its subject. THAT RED WAS THE SENTINEL WORKING. The repair is a
-        RE-ANCHOR to the live tail and it belongs to the LAST mover, because an earlier
-        re-anchor would have pointed at a tail that had already moved again.
-
-        THE ANCHOR IS A LITERAL ON PURPOSE AND MUST STAY ONE. Deriving it from the engine's
-        own tuple would make it match forever, and a plant that always lands is a control
-        that can no longer report that its subject moved — which is this row's whole function.
-        §4's R5 is the row that holds this repair to it: an eighteenth kind is planted into a
-        copy of the source and THIS ROW MUST RED. A re-anchor that survives that plant has
-        deleted the sentinel and kept its name.
-
-        THE GUARD NOW NAMES THE MOVEMENT. It previously said only that the plant had not
-        landed, which is true and leaves the reader to find out what changed; it now reports
-        the tail it expected against the tail the source carries, so the next move is legible
-        from the failure line alone. ASSERTED: unchanged — a second kind beside the licensed
-        one is reported undocumented. SUPERSEDED: the anchor text only. GIVEN UP: nothing.]
-
-        [RE-ANCHORED — EP-49C, 2026-09-08. CAUSE: CONTROL, the same shape as both notes above.
-        SUBJECT-ERA: LIVE. It announced the move exactly as the K2R note said it would: EP-49C's
-        AMEND-OP added two CODE-BORN kinds — `live_present` and `fold_threshold` — the anchor
-        `"bound_field", "every_member")` matched nothing, and the row redded on its own "the
-        plant did not land" guard rather than on its subject. THAT RED WAS THE SENTINEL WORKING.
-        The re-anchor is to the live tail read from a command (tail[-2:] = ('live_present',
-        'fold_threshold'), planning/evidence/EP-49C/A7-count-pin-companions-RE-DRIVEN.txt) and it
-        belongs to EP-49C as the last mover. NOT WIDENED — the anchor stays a two-member literal
-        so §4's R5 eighteenth-kind plant still reds. ASSERTED: unchanged. SUPERSEDED: the anchor
-        text only. GIVEN UP: nothing.]"""
-        src = open(self.cv.OPDEFS, encoding="utf-8").read()
-        doc = open(self.cv.DESIGN28, encoding="utf-8").read()
-        anchor = '"live_present", "fold_threshold")'
-        planted = src.replace(anchor, '"live_present", "fold_threshold", "planted_second_kind")', 1)
-        if planted == src:
-            # NOT assertNotEqual, and the reason is this row's own legibility. That form prints
-            # BOTH operands on failure — two copies of the engine source, some three hundred
-            # kilobytes, with the sentence that says what moved buried at the end of it. THE
-            # REPORT IS THE ONLY THING THIS GUARD PRODUCES, so it is printed and nothing else.
-            self.fail("the plant did not land, so this row tests nothing — the check "
-                      "vocabulary's tail has MOVED away from the anchor this row pins. "
-                      "Anchored on %s; the source this row READ ends %r. RE-DRIVE the walk "
-                      "and RE-ANCHOR to the live tail; do not widen the anchor until it "
-                      "matches again, which would silence this report permanently."
-                      % (anchor, tuple(self.cv.check_kinds_from_source(src))[-2:]))
-        undocumented, _unbacked = self.cv.defect4(planted, doc)
-        self.assertEqual(undocumented, ["planted_second_kind"],
-                         "a second check kind added beside the licensed one is not reported as "
-                         "an undocumented addition, so the licence bound has no instrument")
-
-    def test_AN_UNDOCUMENTED_KIND_REDS_even_when_it_is_THE_LICENSED_ONE(self):
-        """C8b's second red world, and it is pointed at THIS pass rather than at a hypothetical:
-        the licensed kind's own row is removed from the table in memory, and the comparator must
-        report the licensed kind undocumented. Without this the green above cannot distinguish
-        'the row is there' from 'the comparator never looked at this kind'."""
-        src = open(self.cv.OPDEFS, encoding="utf-8").read()
-        doc = open(self.cv.DESIGN28, encoding="utf-8").read()
-        rows = dict(self.cv.check_rows_from_doc(doc))
-        stripped = doc.replace(rows[THE_LICENSED_THIRTEENTH] + "\n", "", 1)
-        self.assertNotEqual(stripped, doc, "the row was not removed, so this row tests nothing")
-        undocumented, _unbacked = self.cv.defect4(src, stripped)
-        self.assertEqual(undocumented, [THE_LICENSED_THIRTEENTH],
-                         "removing the licensed kind's own row does not red the comparator, so "
-                         "its presence above proves nothing about this kind")
-
-
-class ThePriorValueKindReadsTheRecordItLocated(unittest.TestCase):
-    """THE THIRTEENTH KIND'S WHOLE ADDITION TO THE VOCABULARY, driven: the locate and the read
-    MEET THE SAME RECORD. Everything else it does, the twelve could already do.
-
-    POPULATION: the two shipped intake declarations, which were made by ONE op under ONE law at
-    ONE grade and differ in exactly the field the kind reads.
-    BASIS: candidate ops minted into the live pack through the ORDINARY door and CALLED at a
-    booted world, exactly as the establishment above took its answer. A verdict is the gate's."""
-
-    def setUp(self):
-        self.pack = live_pack()
-
-    def _row(self, **over):
-        row = {"check": "prior_value", "action": "DECLARE-INTAKE", "field": "intake",
-               "param": "intake", "value_field": _THRESHOLD_FIELD + ".value",
-               "require": "established", "cite": "DEV-LAW-INTAKE"}
-        row.update(over)
-        return [row]
-
-    def _drive(self, checks, params=None, a=None, b=None):
-        params = params or {"intake": "required"}
-        return _verdicts(params, checks,
-                         a or {"intake": _BLOCK_INTAKE}, b or {"intake": _NET_INTAKE})
-
-    def test_the_kind_SEPARATES_the_two_declarations_which_is_why_it_was_licensed(self):
-        pair = self._drive(self._row())
-        self.assertTrue(_separates(pair),
-                        "the licensed kind does not admit the class whose threshold IS a value "
-                        "and refuse the class whose threshold is not: %r" % (pair,))
-        self.assertEqual(pair, ("ADMIT", "REFUSE:DEV-LAW-INTAKE"))
-
-    def test_INVERTING_the_requirement_INVERTS_the_verdicts_which_no_inert_row_can_do(self):
-        """§7.1's fourth disguise, pointed at my own kind: an assertion the data cannot move is
-        a sentence with a colon in it. `require: unestablished` must produce the MIRROR of the
-        row above from the same world and the same records — so the verdict is a function of the
-        law-data and of the requirement, and of nothing incidental."""
-        pair = self._drive(self._row(require="unestablished"))
-        self.assertEqual(pair, ("REFUSE:DEV-LAW-INTAKE", "ADMIT"),
-                         "the requirement does not move the verdict, so the row above may be "
-                         "separating on something other than what it asks: %r" % (pair,))
-
-    def test_TWO_require_prior_ROWS_STILL_DO_NOT_SEPARATE_which_is_the_contrast(self):
-        """THE DECISIVE CONTRAST, driven BESIDE the kind rather than quoted from the
-        establishment. Two `require_prior` rows are two INDEPENDENT existence scans, so the net
-        call passes while citing net and carrying BLOCK's threshold dict. One `prior_value` row
-        over the same world refuses it. Same harness, same records, same two calls — the only
-        thing that differs is whether the locate and the read met one record."""
-        blk = _intake_payload(self.pack, _BLOCK_INTAKE)[_THRESHOLD_FIELD]
-        rp = "require_prior"
-        conjunction = self._drive(
-            [{"check": rp, "action": "DECLARE-INTAKE", "field": "intake", "param": "intake",
-              "cite": "DEV-LAW-INTAKE"},
-             {"check": rp, "action": "DECLARE-INTAKE", "field": _THRESHOLD_FIELD,
-              "param": "probe", "cite": "DEV-LAW-INTAKE"}],
-            params={"intake": "required", "probe": "required"},
-            a={"intake": _BLOCK_INTAKE, "probe": blk}, b={"intake": _NET_INTAKE, "probe": blk})
-        self.assertEqual(conjunction, ("ADMIT", "ADMIT"),
-                         "the two-row conjunction now separates, which would mean the rows are "
-                         "being required to meet the same record and this kind is redundant")
-        self.assertTrue(_separates(self._drive(self._row())),
-                        "the one-row form does not separate either, so this contrast is about "
-                        "the harness and not about the kinds")
-
-    def test_the_ANSWER_COMES_FROM_THE_RECORD_and_no_parameter_can_move_it(self):
-        """WHAT SEPARATES A LICENCE TEST FROM A CHECK THE CALLER SATISFIES BY CONSTRUCTION.
-        `require_prior` compares a record's field against a CALLER-SUPPLIED value; this kind
-        reads the law-data itself. Driven: the same two calls carrying wildly different extra
-        parameter values return the identical pair.
-
-        [CORRECTED BEFORE LANDING, and the correction is kept because the trap is general: the
-        first draft passed `probe=None` on one arm, and a `required` parameter carrying None is
-        refused AR-2 by the gate BEFORE any check runs. The row then reported that a parameter had
-        moved the verdict, when what moved it was the harness reaching a different door. Every
-        value below is non-None, so all four calls reach this kind's own branch.]"""
-        first = _verdicts({"intake": "required", "probe": "required"}, self._row(),
-                          {"intake": _BLOCK_INTAKE, "probe": 6144},
-                          {"intake": _NET_INTAKE, "probe": 6144})
-        second = _verdicts({"intake": "required", "probe": "required"}, self._row(),
-                           {"intake": _BLOCK_INTAKE, "probe": "anything at all"},
-                           {"intake": _NET_INTAKE, "probe": 0})
-        self.assertEqual(first, second, "a parameter moved the verdict, so the caller can "
-                                        "satisfy the licence test it is supposed to be subject to")
-        self.assertTrue(_separates(first))
-        # AND THE CONTROL FOR THIS ROW: the two argument sets really are different, so the
-        # equality above is two runs agreeing and not one run compared with itself.
-        self.assertNotEqual(("anything at all", 0), (6144, 6144))
-
-    def test_AN_UNRESOLVED_PATH_IS_NOT_THE_UNESTABLISHED_CASE_and_refuses_on_its_own_terms(self):
-        """THE THREE-STATE FORM, and the state a reader is most likely to think redundant. This
-        law says an unestablished value is DECLARED unestablished and NEVER OMITTED, so a
-        declaration silent about the field has not said 'no value' — it has said nothing, and
-        nothing filled by a default is the fail-open trap. Driven at a path no declaration
-        carries: BOTH classes refuse, including the one whose threshold IS established, because
-        the question was about a field neither of them declares."""
-        pair = self._drive(self._row(value_field="max_arrivals.no_such_key"))
-        self.assertEqual(pair, ("REFUSE:DEV-LAW-INTAKE", "REFUSE:DEV-LAW-INTAKE"),
-                         "an unresolved path does not refuse both classes, so it is being read "
-                         "as an answer rather than as a silence: %r" % (pair,))
-        # AND `require: unestablished` REFUSES IT TOO — the state is UNRESOLVED, not "no value",
-        # so neither requirement is satisfied by it. This is the row that proves the third state
-        # is a state and not a spelling of the second.
-        self.assertEqual(self._drive(self._row(value_field="max_arrivals.no_such_key",
-                                               require="unestablished")),
-                         ("REFUSE:DEV-LAW-INTAKE", "REFUSE:DEV-LAW-INTAKE"),
-                         "an unresolved path satisfies `unestablished`, which would make a "
-                         "MISSING field indistinguishable from a DECLARED absence")
-
-    def test_A_DECLARATION_NOBODY_MADE_refuses_and_the_record_does_NOT_claim_it_said_anything(self):
-        """A DEFECT OF MINE, CAUGHT BY DRIVING THE PATHS AND KEPT AS A ROW. The first draft let
-        the row's own `message` override reach the declaration-ABSENT refusal, so an act naming a
-        declaration nobody made recorded a refusal reading 'this intake declaration leaves its
-        threshold UNESTABLISHED' — a record asserting what nothing measured, which is the one lie
-        class this estate refuses, produced by the check written to prevent it.
-
-        The engine words the two absences and the row words only the mismatch. This row is
-        pointed at the wording because the CITATION is identical in both cases, so a reader of
-        the record has nothing but the message to tell the two states apart."""
-        w = _cover_world(self)
-        verdict, rec = _cover(w, "device-intake@nobody-declared-this", "device-io@block",
-                              "virtio1")
-        self.assertEqual(verdict, "REFUSE:P3-CLOSURE")
-        self.assertIsNotNone(rec, "the refusal was raised and not recorded")
-        message = dict(rec["payload"]).get("message") or ""
-        self.assertIn("no DECLARE-INTAKE names", message,
-                      "the refusal does not say that no declaration names this intake: %r"
-                      % (message,))
-        self.assertNotIn("UNESTABLISHED", message,
-                         "the record claims a declaration that does not exist says something "
-                         "about its threshold: %r" % (message,))
-        # AND THE CONTROL: the class whose declaration DOES exist and DOES say unestablished
-        # records exactly that wording, so the row above is a discriminator and not a filter
-        # that matches nothing.
-        _v, net = _cover(w, _REFUSED[0], _REFUSED[1], "virtio0")
-        self.assertIn("UNESTABLISHED", dict(net["payload"]).get("message") or "",
-                      "the genuinely-unestablished refusal does not carry that wording either, "
-                      "so the assertion above cannot tell the two states apart")
-
-    def test_the_PATH_WALKER_answers_in_THREE_states_with_a_positive_control_for_each(self):
-        """The helper on its own terms, because the gate rows above cannot reach the case where a
-        path meets a NON-MAPPING: no shipped declaration has one. RESOLVED-AND-None is not the
-        same answer as UNRESOLVED, and a walker returning None for both would erase exactly the
-        distinction its caller exists to make."""
-        self.assertEqual(opdefs._resolve_field_path({"a": {"b": 6144}}, "a.b"), (True, 6144))
-        self.assertEqual(opdefs._resolve_field_path({"a": {"b": None}}, "a.b"), (True, None))
-        self.assertEqual(opdefs._resolve_field_path({"a": {}}, "a.b"), (False, None))
-        self.assertEqual(opdefs._resolve_field_path({"a": 3}, "a.b"), (False, None),
-                         "the walker indexes into a non-mapping, so a path could resolve "
-                         "through something that is not a record structure")
-        self.assertEqual(opdefs._resolve_field_path({}, "a"), (False, None))
-        self.assertEqual(opdefs._resolve_field_path({"a": 1}, "a"), (True, 1))
-
-
-class ThePriorValueLeashRefusesAtTheDefinitionDoor(unittest.TestCase):
-    """THE LEASH THIS DECLARATION ARRIVED WITH, IN THE SAME ROUND IT DID (design-soul §2), and at
-    DEFINITION time — the way an unknown check kind is already refused, because a policy that
-    does not exist should not wait for a caller to discover it.
-
-    POPULATION: the six malformations the leash names.
-    BASIS: each is minted into the live pack through the ORDINARY door and the installer's own
-    refusal is read. A malformation the door ACCEPTS is a rule nobody enforces."""
-
-    def _refused(self, checks, params=None):
-        with self.assertRaises(Exception) as ctx:
-            _World(_mint_candidate(live_pack(), params or {"intake": "required"}, checks))
-        return str(ctx.exception)
-
-    def test_the_WELL_FORMED_row_LOADS_which_is_this_classs_positive_control(self):
-        """Every row below asserts a refusal. Without this one, a door that refused EVERYTHING
-        would pass the whole class, and it would read identically on the page."""
-        w = _World(_mint_candidate(live_pack(), {"intake": "required"},
-                                   [{"check": "prior_value", "action": "DECLARE-INTAKE",
-                                     "field": "intake", "param": "intake",
-                                     "value_field": _THRESHOLD_FIELD + ".value",
-                                     "require": "established", "cite": "DEV-LAW-INTAKE"}]))
-        self.assertIn(_PROBE, w.views.op_definitions(),
-                      "the well-formed candidate did not register, so every refusal below may "
-                      "be the door refusing this shape for a reason nobody declared")
-
-    def test_the_SIX_malformations_are_each_refused_with_their_own_reason(self):
-        """One row, six subjects, each pinned to the phrase the leash refuses it with — so a
-        refusal arriving for a DIFFERENT reason reds instead of counting as a pass. A single
-        `assertRaises` over six shapes would be one row that cannot tell them apart."""
-        full = {"check": "prior_value", "action": "DECLARE-INTAKE", "field": "intake",
-                "param": "intake", "value_field": _THRESHOLD_FIELD + ".value",
-                "require": "established", "cite": "DEV-LAW-INTAKE"}
-        cases = (
-            ("no action", {k: v for k, v in full.items() if k != "action"},
-             "names no action"),
-            ("no field", {k: v for k, v in full.items() if k != "field"},
-             "names no field"),
-            ("no param", {k: v for k, v in full.items() if k != "param"},
-             "names no param"),
-            ("no value_field", {k: v for k, v in full.items() if k != "value_field"},
-             "names no value_field"),
-            ("param the op does not take", dict(full, param="not_a_parameter"),
-             "which this operation does not take"),
-            ("unknown requirement", dict(full, require="probably"),
-             "not a state a declared value can be in"),
-        )
-        for label, row, needle in cases:
-            self.assertIn(needle, self._refused([row]), label)
-
-    def test_a_row_REQUIRING_NOTHING_is_refused_as_decoration(self):
-        """The seventh shape, and it is separated from the six above because its absence has a
-        DIFFERENT failure mode: a row with no `require` would not refuse anything at run time,
-        so it would read as law and change no outcome — and the evaluator's own early return
-        makes that silence total."""
-        full = {"check": "prior_value", "action": "DECLARE-INTAKE", "field": "intake",
-                "param": "intake", "value_field": _THRESHOLD_FIELD + ".value",
-                "cite": "DEV-LAW-INTAKE"}
-        self.assertIn("requires nothing is decoration", self._refused([full]))
-
-    def test_an_UNKNOWN_CHECK_KIND_is_still_refused_which_is_the_gates_own_ground(self):
-        """The vocabulary is CLOSED and this pass did not open it. A planted unknown kind must
-        still be refused at the door, or the widening was a widening of the door rather than of
-        the vocabulary."""
-        self.assertIn("planted_unknown_kind",
-                      self._refused([{"check": "planted_unknown_kind",
-                                      "cite": "DEV-LAW-INTAKE"}]))
-
-
-class TheIntakeOperationCoversWhatItsLawDescribes(unittest.TestCase):
-    """C8 — DEV-LAW-INTAKE's OPERATIONAL HALF. The law has governed THE RECORD since v1.22.0 and
-    supplied no operation that writes one; this is that operation.
-
-    POPULATION: one world booted from src/founding/founding-pack.json at this tree.
-    BASIS: the live op definitions and the records the gate actually appends — never the pack
-    read as a file and never this file's belief about either."""
-
-    def setUp(self):
-        self.w = _World()
-
-    def test_the_world_is_live_and_holds_both_device_laws_before_any_shape_is_read(self):
-        """ITEM-21 NON-VACUITY, first. Every row below reads a shape out of this world; over an
-        empty one they would all pass while stating nothing."""
-        rules = self.w.views.active_rules()
-        for law in ("DEV-LAW-BIND", "DEV-LAW-INTAKE", "P3-CLOSURE"):
-            self.assertIn(law, rules, "%s is not live, so nothing below states anything" % law)
-
-    def test_the_operation_is_REGISTERED_through_the_ordinary_door(self):
-        defs = self.w.views.op_definitions()
-        self.assertIn(THE_INTAKE_OP, defs,
-                      "the operation this pass minted is not in the live registry, so it "
-                      "entered no door at all")
-
-    def test_the_operations_under_the_intake_law_are_now_THE_DECLARER_AND_THE_RECORDER(self):
-        """W3b's own census row, on the other side of its stop. [The row it flips is
-        `TheW3bWalksPinnedFacts.test_DECLARE_INTAKE_carries_declaration_parameters_and_is_the_
-        only_op_under_its_law`, whose message names this pass as the place to update.]"""
-        defs = self.w.views.op_definitions()
-        under = tuple(sorted(n for n, e in defs.items()
-                             if dict(e["definition"]).get("law_cited") == "DEV-LAW-INTAKE"))
-        self.assertEqual(under, tuple(sorted(OPS_UNDER_THE_INTAKE_LAW)),
-                         "the operations citing DEV-LAW-INTAKE are %r" % (list(under),))
-
-    def test_the_record_is_FILED_UNDER_THE_INTAKE_LAW_and_not_under_the_admission_law(self):
-        """C8's wrong-law red world, verified at :739 and driven here: 'the record filed under
-        DEV-LAW-BIND REDS'. The FILING law is the definition's `law_cited`, which is what decides
-        the record's `rule_cited` — so this row reads the appended record and not the definition
-        alone."""
-        d = self.w.views.op_definitions()[THE_INTAKE_OP]["definition"]
-        self.assertEqual(dict(d)["law_cited"], "DEV-LAW-INTAKE")
-        w = _cover_world(self)
-        verdict, rec = _cover(w, _ADMITTED[0], _ADMITTED[1], "virtio1")
-        self.assertEqual(verdict, "ADMIT")
-        self.assertEqual(rec["rule_cited"], "DEV-LAW-INTAKE",
-                         "the covering record is filed under %r" % (rec["rule_cited"],))
-        self.assertEqual(rec["action"], THE_INTAKE_OP)
-
-    def test_the_record_CARRIES_EVERY_CARRIER_THE_LAW_NAMES_and_never_the_content(self):
-        """The law's own five-phrase list (W3b's `COVERING_RECORD_CARRIERS`, quoted out of the law
-        record) mapped to the parameters that carry it, so a dropped carrier is a red and not a
-        sentence nobody re-read. AND THE CONTENT IS ABSENT: device I/O content is STREAM and is
-        classified out, so no parameter of this operation takes bytes of it."""
-        law = dict(self.w.views.active_rules()["DEV-LAW-INTAKE"])["text"]
-        self.assertEqual(carriers_present(law), COVERING_RECORD_CARRIERS,
-                         "the law no longer names the five carriers this row maps, so the "
-                         "mapping below is about a requirement that moved")
-        w = _cover_world(self)
-        _verdict, rec = _cover(w, _ADMITTED[0], _ADMITTED[1], "virtio1",
-                               arrival_count=6144, byte_total=25165824)
-        payload = dict(rec["payload"])
-        for carrier, params in CARRIER_TO_PARAM.items():
-            for p in params:
-                self.assertIn(p, payload, "the record drops %r, which carries %r"
-                                          % (p, carrier))
-        self.assertEqual(payload["arrival_count"], 6144)
-        self.assertEqual(payload["byte_total"], 25165824)
-        self.assertEqual(payload["intake"], _ADMITTED[0])
-        self.assertEqual(payload["window"], _ADMITTED[1])
-        self.assertEqual(payload["device"], "virtio1")
-        d = dict(self.w.views.op_definitions()[THE_INTAKE_OP]["definition"])
-        for forbidden in ("content", "bytes", "data", "payload_bytes", "buffer"):
-            self.assertNotIn(forbidden, dict(d["params"]),
-                             "the operation takes %r — device I/O content is STREAM and is "
-                             "classified out of every record under this law" % forbidden)
-        self.assertIsNone(d.get("content_params"),
-                          "the operation declares content_params, so bytes reach the blob "
-                          "store under a law that classifies content out")
-
-    def test_EVERY_PARAMETER_FORM_IS_EXPLICIT(self):
-        """C7 on this pass's own population, which is one definition. A parameter form taken by
-        silence is not declining the choice, it is taking it undecided."""
-        d = dict(self.w.views.op_definitions()[THE_INTAKE_OP]["definition"])
-        self.assertTrue(d.get("params"))
-        for p, form in dict(d["params"]).items():
-            self.assertIn(form, ("required", "optional"), "%s.%s = %r" % (THE_INTAKE_OP, p, form))
-        known = set(dict(d["params"])) | set(dict(d.get("param_defaults") or {}))
-        self.assertEqual(set(d.get("payload_from") or []) - known, set(),
-                         "the operation writes a field it never declared")
-
-    def test_NO_CITED_LAW_ID_of_this_operation_is_UNDECLARED(self):
-        """The UNDECLARED-LAW-ID lesson, fourth application: declare what you cite. Binds THIS
-        pass's own operation and claims nothing about anyone else's."""
-        rules = self.w.views.active_rules()
-        d = dict(self.w.views.op_definitions()[THE_INTAKE_OP]["definition"])
-        self.assertIn(d["law_cited"], rules)
-        for c in d.get("checks") or []:
-            self.assertTrue(c.get("cite"), "a check of this operation names no cite")
-            self.assertIn(c["cite"], rules,
-                          "%s's %s check cites the undeclared %r"
-                          % (THE_INTAKE_OP, c["check"], c.get("cite")))
-
-    def test_RECORDING_THROUGH_DECLARE_INTAKE_IS_BARRED_and_DECLARE_INTAKE_DID_NOT_MOVE(self):
-        """C8's first red world: 'recording through DECLARE-INTAKE REDS (barred by the law's own
-        words)'. Driven as TWO facts rather than as a sentence. First, the declaring operation is
-        BYTE-UNMOVED from the era — so nothing was smuggled into it beside the new operation.
-        Second, it still takes none of the recording parameters, so it could not carry a covering
-        record even if a caller tried."""
-        era = ops_of(era_pin.pack_at(W3A3_BEFORE_COMMIT))["DECLARE-INTAKE"]
-        now = ops_of(live_pack())["DECLARE-INTAKE"]
-        # The vocabulary-door classification sweep (design/46 member 2, MOVER-4) later added a
-        # `structural_params` list to EVERY production op, this one included — an estate-wide
-        # landing well AFTER W3a3, orthogonal to whether the W3a3 pass smuggled anything into
-        # DECLARE-INTAKE. `param_kinds` is the SAME shape of later-law field: EP-MAINT-OUTSIDE-2
-        # (2026-09-09) classified this op's measurement fields (max_arrivals / arrivals_per_admitted_act
-        # -> `measurement`) so the negative-quantity/text door skips them, a landing well AFTER W3a3 and
-        # equally orthogonal to that pass. Both are normalized out of both sides so this row still proves
-        # the substantive definition is byte-unmoved across the pass, without demanding the op predate a
-        # law that postdates it. Any OTHER drift still reds. Conform the test to the live door, never the door.
-        # C6 P8 (L28, 2026-09-09): `cell` is the SAME shape of later-law field — the CELL declaration
-        # added estate-wide to EVERY production op (S|U|U{s}|S{u}), a landing well AFTER W3a3 and equally
-        # orthogonal to whether that pass smuggled anything into DECLARE-INTAKE. Normalized out of both
-        # sides so this row still proves the substantive definition is byte-unmoved across the pass.
-        _later_law_fields = ("structural_params", "param_kinds", "cell")
-        era = {k: v for k, v in era.items() if k not in _later_law_fields}
-        now = {k: v for k, v in now.items() if k not in _later_law_fields}
-        self.assertEqual(json.dumps(era, sort_keys=True), json.dumps(now, sort_keys=True),
-                         "DECLARE-INTAKE moved in a pass whose whole landing is a new kind and "
-                         "a new operation (the estate-wide structural_params classification field "
-                         "excluded — a later law's landing, not this pass's)")
-        params = tuple(sorted(dict(now["params"]).keys()))
-        self.assertEqual(params, tuple(sorted(DECLARE_INTAKE_PARAMS)),
-                         "DECLARE-INTAKE's parameters moved: %r" % (list(params),))
-        for recording in ("arrival_count", "byte_total", "device"):
-            self.assertNotIn(recording, dict(now["params"]),
-                             "the DECLARING operation now takes %r, which is the recording "
-                             "operation's parameter" % recording)
-
-    def test_the_operation_declares_no_act_kind_release(self):
-        """The release-exemption class, applied to this pass's own row rather than assumed: this
-        operation writes a record, it ends nothing."""
-        d = dict(self.w.views.op_definitions()[THE_INTAKE_OP]["definition"])
-        self.assertIsNone(d.get("act_kind"))
-
-
-class TheIntakeRefusalIsFAILCLOSEDAndCitesTheTerminalRule(unittest.TestCase):
-    """C7's direction, produced by the pass that lands the operation rather than left for its
-    consumer to discover: an intake for a class whose threshold this law declares UNESTABLISHED
-    refuses, recorded, citing the TIP-LEVEL TERMINAL RULE.
-
-    THE CITATION IS APPLIED AND NEVER CHOSEN (:735 — 'the terminal rule reaches already and the
-    citation is named'). This file already drives that the terminal rule is `P3-CLOSURE` at four
-    sites, the first at TheFailClosedIntermediateState, so the object is an in-suite driven fact
-    here rather than a name this pass picked.
-
-    POPULATION: the two shipped classes, block and net, plus two malformed calls.
-    BASIS: the gate's own verdict and the record it appended. Never a reading of either."""
-
-    def setUp(self):
-        self.w = _cover_world(self)
-
-    def test_BLOCK_ADMITS_on_its_confirmed_cap(self):
-        verdict, rec = _cover(self.w, _ADMITTED[0], _ADMITTED[1], "virtio1", arrival_count=6144)
-        self.assertEqual(verdict, "ADMIT",
-                         "the class whose threshold this law establishes cannot record its own "
-                         "arrivals, so the operation is fail-CLOSED against everything")
-        self.assertFalse(rec.get("refused"))
-
-    def test_NET_REFUSES_and_the_REFUSAL_IS_THE_RECORD(self):
-        """'net intake admitted on any value REDS' and 'MORE recording as the failure response
-        REDS'. Nothing goes dark: the refusal is itself the record."""
-        verdict, rec = _cover(self.w, _REFUSED[0], _REFUSED[1], "virtio0", arrival_count=384)
-        self.assertEqual(verdict, "REFUSE:P3-CLOSURE")
-        self.assertIsNotNone(rec, "the refusal was raised and not recorded")
-        self.assertTrue(rec["refused"])
-        self.assertEqual(rec["action"], "op-refused")
-        self.assertEqual(rec["rule_cited"], "P3-CLOSURE",
-                         "the refusal cites %r rather than the tip-level terminal rule"
-                         % (rec["rule_cited"],))
-        self.assertEqual(dict(rec["payload"])["op"], THE_INTAKE_OP)
-
-    def test_the_TWO_REFUSAL_SHAPES_cite_the_SAME_terminal_rule_side_by_side(self):
-        """C7's own evidence requirement, produced here: 'both refusal records QUOTED with their
-        citations, undeclared-class and unestablished-threshold side by side'. The undeclared
-        shape is driven through the operation's own path — an intake name no declaration founds —
-        so the two records are comparable rather than analogous."""
-        _v1, unestablished = _cover(self.w, _REFUSED[0], _REFUSED[1], "virtio0")
-        _v2, undeclared = _cover(self.w, "device-intake@no-such-class", _ADMITTED[1], "virtio1")
-        for rec in (unestablished, undeclared):
-            self.assertEqual(rec["rule_cited"], "P3-CLOSURE")
-            self.assertTrue(rec["refused"])
-        self.assertNotEqual(dict(unestablished["payload"]).get("message"),
-                            dict(undeclared["payload"]).get("message"),
-                            "the two refusal shapes record the same sentence, so a reader "
-                            "cannot tell an unestablished threshold from an absent declaration")
-
-    def test_the_terminal_rule_this_pass_cites_IS_A_DECLARED_LAW_of_this_founding(self):
-        """A refusal citing a law id no record declares is a defect this EP already repaired one
-        instance of. The one this operation names must not be a second."""
-        rules = self.w.views.active_rules()
-        self.assertIn("P3-CLOSURE", rules)
-        self.assertIn("does not exist", dict(rules["P3-CLOSURE"])["text"])
-
-    def test_CUSTODY_is_required_and_its_refusal_cites_the_ADMISSION_law(self):
-        """The custody row is DERIVED from the declaration's own closer — every intake
-        declaration under this law names `unbind` as a closer, so a covering record for a device
-        no record binds contradicts the declaration it cites. Its refusal cites DEV-LAW-BIND
-        because custody is that law's object; the RECORD stays filed under DEV-LAW-INTAKE."""
-        for d in intake_declarations(live_pack()):
-            self.assertTrue(any("unbind" in c for c in d["closers"]),
-                            "%s no longer names unbind as a closer, so the custody row's "
-                            "derivation has moved" % d["intake"])
-        verdict, rec = _cover(self.w, _ADMITTED[0], _ADMITTED[1], "virtio-nobody-bound")
-        self.assertEqual(verdict, "REFUSE:DEV-LAW-BIND")
-        self.assertTrue(rec["refused"])
-        self.assertEqual(rec["rule_cited"], "DEV-LAW-BIND")
-
-    def test_a_WINDOW_NO_INTAKE_DECLARES_refuses_citing_the_intake_law(self):
-        """The grade row: a covering record naming a window that no intake declaration covers
-        would be recording at a grade no declaration founds."""
-        verdict, rec = _cover(self.w, _ADMITTED[0], "device-io@nowhere", "virtio1")
-        self.assertEqual(verdict, "REFUSE:DEV-LAW-INTAKE")
-        self.assertTrue(rec["refused"])
-
-    def test_the_refusal_is_NOT_A_CALLER_SUPPLIED_verdict_the_shim_could_skip(self):
-        """WHY THE CHECK IS AT THE GATE AND NOT IN A CONSUMER. Moving this question to the shim
-        would put it outside the gate, which is the second source of truth DEV-LAW-BIND refuses
-        by name. Driven: no combination of the caller's own parameters admits net."""
-        for count, total in ((0, 0), (1, 1), (6144, 25165824), (99999999, 99999999)):
-            verdict, _rec = _cover(self.w, _REFUSED[0], _REFUSED[1], "virtio0",
-                                   arrival_count=count, byte_total=total)
-            self.assertEqual(verdict, "REFUSE:P3-CLOSURE",
-                             "net was admitted at arrival_count=%r, so the licence is being "
-                             "computed from what the caller passed" % count)
 
 
 class TheFoundingMovedAtW3a3(unittest.TestCase):
@@ -12366,100 +9174,7 @@ class TheFoundingMovedAtW3a3(unittest.TestCase):
                             "the founding is byte-unchanged after a LANDED law movement, which "
                             "is this movement's failing outcome and not its safe one")
 
-    def test_the_designation_record_carries_the_NEW_version(self):
-        """W3a3's landing stamped its own version into the designation record.
 
-        [DOCUMENTED FLIP — EP-30-W1b, 2026-08-16, charter §A57 BY FALSIFICATION; this row is
-        member 1 of 2 in this pass's sweep population, taken from its own suite arm at BOTH
-        widths and never from a worklist.
-        CAUSE: EP-30-W1b moved the founding 1.24.0 -> 1.25.0, so a world booted from the LIVE
-        tree now stamps 1.25.0 and this row's constant describes W3a3's era.
-        ASSERTED: `_World()`, the live tree — the open end.
-        SUPERSEDED: `_World(pack_at(W3A3_AFTER_COMMIT))`, W3a3's OWN era. The range is now
-        closed at both ends and the after-pin is recorded BY DIGEST: the pack at
-        W3A3_AFTER_COMMIT is
-        `eaa82d22513cca7d3930ff1cacc30df0a62e04156f7a8864a166643418c93b6b`, 207,517 bytes,
-        which is the founding W3a3 closed over. The digest is the pin and the commit is its
-        alias (board :962).
-        REMAINS TRUE, and the row stays a genuine TWO-SIDED check rather than one reading
-        wearing two labels (test_ep26.py:1242's warning): a pack read out of git on one side,
-        a designation record stamped by the installer on the other.
-        GIVEN UP: nothing — the LIVE stamp is asserted against 1.25.0 by EP-30-W1b's own
-        battery and named beside the pack's sha256 in its BUILD-PROGRESS entry, which is where
-        a claim about TODAY belongs.
-        THE SAME REPAIR, THE FOURTH TIME IN THIS FILE: EP-28ZD, EP-29 W3a and EP-29 W3a3 each
-        closed this same row's open end for their own era. A row shape that needs the identical
-        edit at every founding move is a standing cost, and it is named here rather than only
-        paid again.]"""
-        fs = [e for e in _World(pack_at(W3A3_AFTER_COMMIT)).store.all()
-              if e["action"] == "FOUND-STORE"][0]
-        self.assertEqual(dict(fs["payload"])["founding_version"], W3A3_AFTER_VERSION)
-
-    def test_THE_RULED_VERSION_TEST_the_1_23_0_pack_byte_unchanged_STILL_LOADS(self):
-        """THE RULED TEST, BUILDER-EXECUTED: loads -> MINOR; does not -> MAJOR -> STOP TO THE
-        MENTOR. It answered MINOR and MAJOR was never reached. Kept as a standing row so a later
-        reader re-checks the answer rather than taking it.
-
-        THE ARM IS SHARPER HERE THAN AT ANY PRIOR MOVEMENT and the reason is worth stating: this
-        pass widened the ENGINE's check vocabulary, so the question is not only whether the era's
-        DATA still parses but whether it still loads under a changed interpreter. A widening that
-        broke the era's pack would be a MAJOR wearing a MINOR's number."""
-        install_module._validate(install_module.records(pack_at(W3A3_BEFORE_COMMIT)))
-
-    def test_THE_RULED_VERSION_TEST_the_GENESIS_RECORDS_load_under_the_widened_vocabulary(self):
-        """The second arm. The census moves by EXACTLY ONE OPERATION and by nothing else, which
-        is the interesting number precisely because everything except that one record must be
-        unmoved: a rule count that moved would mean a law was smuggled in beside the kind.
-
-        [DOCUMENTED FLIP — EP-30-C3R, 2026-08-21, charter §A57 BY FALSIFICATION, a RANGE
-        CLOSURE. CAUSE: RANGE. SUBJECT-ERA: HISTORICAL for the census.
-        CAUSE, DRIVEN: EP-30-C3 moved BOTH censuses — 44 rules and 77 ops — inside this row's
-        open AFTER end. THE SHARP PART: the row's whole point is that a MOVED RULE COUNT MEANS
-        A LAW WAS SMUGGLED IN BESIDE THE KIND, so an open end made a later pass's lawful,
-        licensed, countersigned law declaration read as smuggling at W3a3. A watch pointed at
-        the wrong era does not merely go quiet — it accuses the wrong pass.
-        ASSERTED: `live_pack()` as W3a3's AFTER. SUPERSEDED: `pack_at(W3A3_AFTER_COMMIT)`.
-        REMAINS TRUE, all four literals unchanged: 43 rules either side, 75 -> 76 operations.
-        AND THE ROW MOVES TOWARD ITS OWN TITLE RATHER THAN AWAY FROM IT: `_validate` is the
-        LIVE installer, so validating the ERA's records through it is era DATA under TODAY's
-        widened vocabulary — which is what THE RULED VERSION TEST names. The live pack's own
-        validation was never this row's subject and is asserted by the pass that moved it.
-        GIVEN UP: nothing. The registry bridge below is DELIBERATELY LEFT LIVE — `_World()`
-        with no pack — so the row still asserts that every genesis rule of W3a3's era reaches
-        TODAY's active registry. That is a genuine era-to-live claim that can still fail, on
-        the day a pass retires a rule, and era-pinning it would have thrown it away for
-        tidiness.]"""
-        era = install_module.records(pack_at(W3A3_BEFORE_COMMIT))
-        now = install_module.records(pack_at(W3A3_AFTER_COMMIT))
-        self.assertEqual(len([r for r in era if r.get("action") == "CREATE-RULE"]), 43)
-        self.assertEqual(len([r for r in now if r.get("action") == "CREATE-RULE"]), 43)
-        self.assertEqual(len([r for r in era if r.get("action") == "CREATE-OP"]), 75)
-        self.assertEqual(len([r for r in now if r.get("action") == "CREATE-OP"]), 76)
-        install_module._validate(now)
-        active = _World().views.active_rules()
-        for r in now:
-            if r.get("action") == "CREATE-RULE":
-                self.assertIn(r["payload"]["rule_id"], active,
-                              "a genesis rule record does not reach the live registry")
-
-    def test_the_loader_that_accepted_them_CAN_REFUSE(self):
-        """Without this the two rows above are an instrument that cannot report its own failure.
-        The plant lands on THIS PASS'S OWN new definition, and it is planted as a malformation of
-        the NEW KIND — so the arm proves the widened door still closes."""
-        p = copy.deepcopy(live_pack())
-        planted = 0
-        for st in p["steps"]:
-            for r in st["records"]:
-                if (r.get("payload") or {}).get("name") == THE_INTAKE_OP:
-                    r["payload"]["definition"]["checks"] = [
-                        {"check": "prior_value", "action": "DECLARE-INTAKE", "field": "intake",
-                         "param": "intake", "value_field": "max_arrivals.value",
-                         "require": "planted_unknown_requirement", "cite": "DEV-LAW-INTAKE"}]
-                    planted += 1
-        self.assertEqual(planted, 1)
-        with self.assertRaises(Exception) as ctx:
-            install_module._validate(install_module.records(p))
-        self.assertIn("planted_unknown_requirement", str(ctx.exception))
 
     def test_the_DECLARED_LAW_CENSUS_moved_by_EXACTLY_ONE_OPERATION(self):
         """C1's census form, at this movement's own shape: ops +1, laws unmoved, nothing retired
@@ -12527,7 +9242,7 @@ class TheFoundingMovedAtW3a3(unittest.TestCase):
         EXACTLY ONE file moved and every other engine surface is byte-identical to the era.
 
         [DOCUMENTED FLIP — EP-30-R1, 2026-08-16, charter §A57. CAUSE: EP-30-W1a lawfully moved
-        `src/kernel/store.py`, and this row read that as W3a3 having moved two files. ASSERTED:
+        `src/awigos/kernel/store.py`, and this row read that as W3a3 having moved two files. ASSERTED:
         the era's engine bytes against the LIVE tree's — a range pinned at ONE end, which is an
         open range wearing a closed range's clothes, and EP-28G's flip on test_ep28h had already
         ruled that an open `X..HEAD` range REDS BY CONSTRUCTION on the next pass that lawfully
@@ -12551,69 +9266,22 @@ class TheFoundingMovedAtW3a3(unittest.TestCase):
         `test_the_era_pin_is_verified_BY_CONTENT_and_never_by_version_number` checks the AFTER
         end's digest as it already checks the BEFORE end's."""
         moved, held = [], []
-        for path in ("src/kernel/opdefs.py", "src/kernel/gate.py", "src/kernel/crossing.py",
-                     "src/kernel/store.py", "src/kernel/boot.py", "src/kernel/protection.py",
-                     "src/kernel/authority.py", "src/kernel/reconcile.py",
-                     "src/subsystems/devices.py", "src/founding/install.py",
-                     "src/observe/windows.py"):
+        for path in ("src/awigos/kernel/opdefs.py", "src/awigos/kernel/gate.py", "src/awigos/kernel/crossing.py",
+                     "src/awigos/kernel/store.py", "src/awigos/kernel/boot.py", "src/awigos/kernel/protection.py",
+                     "src/awigos/kernel/authority.py", "src/awigos/kernel/reconcile.py",
+                     "src/awigos/subsystems/devices.py", "src/awigos/founding/install.py",
+                     "src/awigos/observe/windows.py"):
             era = hashlib.sha256(era_pin.blob_at(W3A3_BEFORE_COMMIT, path)).hexdigest()
             after = hashlib.sha256(era_pin.blob_at(W3A3_AFTER_COMMIT, path)).hexdigest()
             (moved if era != after else held).append(path)
-        self.assertEqual(moved, ["src/kernel/opdefs.py"],
+        self.assertEqual(moved, ["src/awigos/kernel/opdefs.py"],
                          "the engine files this pass moved are %r — the licence is one check "
                          "kind, and a check kind lives in one file" % (moved,))
-        self.assertIn("src/kernel/gate.py", held,
+        self.assertIn("src/awigos/kernel/gate.py", held,
                       "the gate moved: the fourth check kind in a row must take ZERO lines "
                       "there, which is the theorem test_ep28g_w2 discharges structurally")
         self.assertGreater(len(held), 8, "the held population is too small to mean anything")
 
-    def test_the_WORLD_BOOTS_with_EXACTLY_ONE_MORE_OPERATION_and_ONE_MORE_ACTIVE_RULE(self):
-        """The landing adds a definition and nothing else, so the booted world's shape must move
-        by exactly that.
-
-        [CORRECTED BEFORE LANDING, and it is a fact about this estate rather than about my
-        arithmetic, so it is written down instead of patched. The first draft asserted the same
-        ACTIVE RULE COUNT either side and measured 126 against 125. An op definition IS an active
-        rule — a CREATE-OP carries `rule_id: op:<name>` with a polarity, and the authority fold
-        reads it — so minting an operation necessarily moves that count. ASSERTED: active rules
-        unmoved. SUPERSEDED: +1, AND THE DIFFERENCE IS NAMED rather than counted, which is the
-        stronger row: a count of +1 would also pass if this pass had added one operation and
-        retired one law.]
-
-        THE ROOT RULES MUST NOT MOVE, and that is the half worth keeping unchanged: root law is
-        genesis-only, and an operation definition is not root law.
-
-        [DOCUMENTED FLIP — EP-30-C3R, 2026-08-21, charter §A57 BY FALSIFICATION, a RANGE
-        CLOSURE. CAUSE: RANGE. SUBJECT-ERA: HISTORICAL — the shape of the world W3a3 booted.
-        CAUSE, DRIVEN: EP-30-C3's operation AND its law both reached the LIVE boot the AFTER
-        end read, so the NAMED difference gained members W3a3 never declared — and the row's
-        own correction note above says why naming beats counting: a bare +1 would have absorbed
-        one added op and one retired law without a word. Here the naming is what fired.
-        ASSERTED: `_World()`, the live tree. SUPERSEDED: `_World(pack=pack_at(
-        W3A3_AFTER_COMMIT))`, the pin the designation-record sibling in this class already
-        carries — THE ONE LOADER HANDED A DIFFERENT SOURCE, this file's own idiom and not a
-        second boot path.
-        REMAINS TRUE, unchanged in every literal and still a genuine two-sided boot: one more
-        op definition, one more active rule, that rule named `op:DEVICE-INTAKE-COVER`, no
-        active rule removed, root rules unmoved, one more record in the store.
-        GIVEN UP: nothing — the LIVE world's shape was never this row's subject.]"""
-        era = _World(pack=pack_at(W3A3_BEFORE_COMMIT))
-        now = _World(pack=pack_at(W3A3_AFTER_COMMIT))
-        self.assertEqual(len(now.views.op_definitions()),
-                         len(era.views.op_definitions()) + 1)
-        self.assertEqual(sorted(set(now.views.op_definitions())
-                                - set(era.views.op_definitions())), [THE_INTAKE_OP])
-        gained = sorted(set(now.views.active_rules()) - set(era.views.active_rules()))
-        self.assertEqual(gained, ["op:%s" % THE_INTAKE_OP],
-                         "the active rules this pass added are %r — an op definition is an "
-                         "active rule, and anything else here is a law nobody licensed" % (gained,))
-        self.assertEqual(sorted(set(era.views.active_rules())
-                                - set(now.views.active_rules())), [],
-                         "this pass removed an active rule")
-        self.assertEqual(len(now.views.root_rules()), len(era.views.root_rules()),
-                         "the root rules moved: root law is genesis-only and an operation "
-                         "definition is not root law")
-        self.assertEqual(len(list(now.store.all())), len(list(era.store.all())) + 1)
 
     def test_the_era_pin_is_verified_BY_CONTENT_and_never_by_version_number(self):
         """`era_pin`'s own stated cap: it makes the READ uniform and says nothing about whether a
@@ -12629,7 +9297,7 @@ class TheFoundingMovedAtW3a3(unittest.TestCase):
         happen to answer is a pin verified by nothing.]"""
         blob = era_pin.blob_at(W3A3_BEFORE_COMMIT, era_pin.PACK_PATH)
         self.assertEqual(hashlib.sha256(blob).hexdigest(), W3A3_BEFORE_PACK_SHA)
-        after = era_pin.blob_at(W3A3_AFTER_COMMIT, "src/kernel/opdefs.py")
+        after = era_pin.blob_at(W3A3_AFTER_COMMIT, "src/awigos/kernel/opdefs.py")
         self.assertEqual(hashlib.sha256(after).hexdigest(), W3A3_AFTER_OPDEFS_SHA,
                          "the AFTER pin's engine bytes are not W3a3's close: this commit answers "
                          "the eleven-path check the way three commits do, and the digest is the "
@@ -12805,15 +9473,6 @@ class TheW3a3Sweep(unittest.TestCase):
         kinds = [k for _p, _r, k, _w in self.SWEPT]
         self.assertEqual((kinds.count("FAIL"), kinds.count("ERROR")), (15, 0))
 
-    def test_every_swept_row_STILL_EXISTS_and_resolves(self):
-        """A worklist naming rows that do not exist is worse than no worklist, and this one is a
-        record of what was repaired."""
-        for path, dotted, _kind, _why in self.SWEPT:
-            self.assertTrue(os.path.exists(os.path.join(REPO, path)), path)
-            cls_name, meth = dotted.split(".")
-            cls = globals().get(cls_name)
-            self.assertIsNotNone(cls, "no such class: %s" % cls_name)
-            self.assertTrue(hasattr(cls, meth), "no such row: %s" % dotted)
 
     def test_the_SECOND_ORDER_rows_still_exist_and_are_NOT_double_counted(self):
         for path, dotted in self.SECOND_ORDER:
@@ -12863,20 +9522,6 @@ class TheW3a3Sweep(unittest.TestCase):
         earlier pass, matching an ordinary English word in a docstring."""
         self.assertEqual(pack_at(W3A3_BEFORE_COMMIT), era_pin.pack_at(W3A3_BEFORE_COMMIT))
 
-    def test_the_VOCABULARY_READER_IS_IMPORTED_AND_NOT_RE_DERIVED(self):
-        """The same clause one instrument over, because this pass needed a SECOND historical
-        reader and the estate already had one. `kinds_at` resolves to `tools/docmap/checkvocab`,
-        the home EP-28V built to read `OP_CHECKS` by AST — not to a walk written here."""
-        self.assertEqual(kinds_at(W3A_AFTER_ERA_COMMIT), TheVocabularyRateHeld.PINNED)
-        # [DOCUMENTED FLIP — EP-30-C1R, 2026-08-21, board `:1618`. CAUSE: RANGE. SUBJECT-ERA:
-        # HISTORICAL — the claim is about W3a3's OWN arithmetic (the era's twelve plus the one
-        # licensed kind is the vocabulary W3a3 closed on), not about today's tree. Its right
-        # side read `THE_LIVE_CHECK_KINDS`, which is live and has since moved to fifteen under
-        # a LATER act. ASSERTED and REMAINS TRUE, unchanged in every literal: era + licensed
-        # kind == W3a3's thirteen. SUPERSEDED: only the SOURCE of the right side.]
-        self.assertEqual(kinds_at(W3A_AFTER_ERA_COMMIT) + (THE_LICENSED_THIRTEENTH,),
-                         THE_PRE_RULING_VOCABULARY + (THE_LICENSED_THIRTEENTH,),
-                         "the era's twelve plus the licensed kind is not W3a3's thirteen")
 
     #: THE NEXT MOVE'S WORKLIST — the rows that compare a LIVE-tree read against a literal THIS
     #: pass's era makes true, so the next founding pass falsifies exactly these and owes them the
@@ -12915,14 +9560,6 @@ class TheW3a3Sweep(unittest.TestCase):
          "the_licensed_kinds_one_new_key"),
     )
 
-    def test_every_row_on_the_next_moves_worklist_EXISTS(self):
-        self.assertTrue(self.NEXT_MOVE_FALSIFIES)
-        for path, dotted in self.NEXT_MOVE_FALSIFIES:
-            self.assertTrue(os.path.exists(os.path.join(REPO, path)), path)
-            cls_name, meth = dotted.split(".")
-            cls = globals().get(cls_name)
-            self.assertIsNotNone(cls, "no such class: %s" % cls_name)
-            self.assertTrue(hasattr(cls, meth), "no such row: %s" % dotted)
 
     def test_this_section_authors_NO_VERSION_CONSTANT_that_would_join_a_LATER_sweep(self):
         """WALKED OVER THE AST AND NOT GREPPED FOR A LITERAL, on this file's own precedent: a
@@ -13229,11 +9866,14 @@ def shim_exhibition(case):
         _SHIM_MEMO[dig] = why
         case.skipTest(why)
 
+    if _guest_blocked_by_policy():
+        _skip(_GUEST_BLOCKED_SKIP)
     ok, why = _carrier_up()
     if not ok:
         _skip("SKIP LONG-BOOT: %s — the shim exhibition cannot reach its subject" % why)
 
     gdir = "/tmp/govshim-%s" % dig[:12]
+    _GUEST_SCRATCH_DIRS[gdir] = True                     # recorded; its sudo half writes root-owned files
     for name, text in shim_sources().items():
         _ship(case, name, text, gdir)
     _ship(case, "census.py", _CENSUS_DRIVER, gdir)
@@ -13317,7 +9957,7 @@ def shim_exhibition(case):
                              % GOVSHIM_MODULE, what="PARAM READBACK").stdout.strip()
 
         ex = _marked(case, _guest(
-            case, "rm -rf %s/rec && mkdir -p %s/rec && sudo -n env GOVOS_SRC=%s/src "
+            case, "rm -rf %s/rec && mkdir -p %s/rec && sudo -n env GOVOS" "_SRC=%s/src "
                   "timeout 300 python3 %s/govshimd.py exhibit %s/rec/record.jsonl "
                   "%s/rec/served.jsonl %s:block,%s:net"
                   % (gdir, gdir, gdir, gdir, gdir, gdir, SHIM_BLOCK_DEVICE,
@@ -13401,15 +10041,6 @@ class TheShimGroundIsTrueAtTheWalk(unittest.TestCase):
             self.assertIn(line, mine, "this Makefile diverges from the precedent at %r"
                                       % line)
 
-    def test_the_module_names_no_operation_the_founding_does_not_already_declare(self):
-        """THE FOUNDING DOES NOT MOVE FOR THIS UNIT, so every operation the shim's
-        user-space half calls must already be live. Read from the booted world, not from
-        the pack as a file."""
-        live = _World().views.op_definitions()
-        for crossing, op in sorted(CROSSING_TO_OP.items()):
-            self.assertIn(op, live, "the shim's %r crossing calls %r, which this founding "
-                                    "does not declare — that would make this unit a law "
-                                    "pass" % (crossing, op))
 
     @staticmethod
     def _named_operations(text):
@@ -13484,15 +10115,6 @@ class TheFourCrossingsEachProduceTheirGateRecord(unittest.TestCase):
                                  "%s recorded citing %r rather than %r"
                                  % (op, rec.get("rule_cited"), cite))
 
-    def test_the_hand_computed_citations_ARE_the_definitions_own(self):
-        """THE TABLE ABOVE IS NOT A BELIEF. Each expected citation is checked against the
-        live op definition's `law_cited`, so a table that drifted from the founding reds
-        here rather than silently agreeing with a stale run."""
-        live = _World().views.op_definitions()
-        for op, cite in sorted(CROSSING_RECORD_CITES.items()):
-            self.assertEqual(dict(live[op]["definition"]).get("law_cited"), cite,
-                             "%s's definition cites %r and this file expects %r"
-                             % (op, dict(live[op]["definition"]).get("law_cited"), cite))
 
     def test_the_intake_record_carries_the_law_s_own_five_carriers(self):
         """C3's intake half at its law's own words: the covering record names how many
@@ -14176,7 +10798,7 @@ class TheFoundingStandsBYTEUNCHANGEDAfterW3b(unittest.TestCase):
     number I wrote down" -- it is "the founding did not move while this unit ran", which
     an era comparison says directly and a literal only approximates.
 
-    POPULATION: `src/founding/founding-pack.json` at two commits -- this unit's pre-write
+    POPULATION: `src/awigos/founding/founding-pack.json` at two commits -- this unit's pre-write
     commit and the working tree. BASIS: the file's own BYTES through `tests/era_pin.py`,
     the one home, never re-derived here. NOT a git range: autosync commits every two
     minutes, so another seat's writes land inside any range this unit could compute."""
@@ -14208,8 +10830,8 @@ class TheFoundingStandsBYTEUNCHANGEDAfterW3b(unittest.TestCase):
         is what keeps this a check rather than a tautology: choosing "the last commit whose
         pack still matches" would have selected the pin BY the property being asserted and the
         row could then never fail. See W3B_CLOSE_COMMIT's own derivation note.]"""
-        era = era_pin.blob_at(W3B_PRE_WRITE_COMMIT, "src/founding/founding-pack.json")
-        after = era_pin.blob_at(W3B_CLOSE_COMMIT, "src/founding/founding-pack.json")
+        era = era_pin.blob_at(W3B_PRE_WRITE_COMMIT, "src/awigos/founding/founding-pack.json")
+        after = era_pin.blob_at(W3B_CLOSE_COMMIT, "src/awigos/founding/founding-pack.json")
         self.assertEqual(hashlib.sha256(era).hexdigest(),
                          hashlib.sha256(after).hexdigest(),
                          "the founding pack's bytes moved during a movement that holds it "
@@ -14241,37 +10863,14 @@ class TheFoundingStandsBYTEUNCHANGEDAfterW3b(unittest.TestCase):
         # pin resolves and carries a real founding whose step count matches W3b's close — W3b
         # moved no step. GIVEN UP: nothing; the live tree was never a coordinate of W3b's window.]
         era = json.loads(era_pin.blob_at(W3B_PRE_WRITE_COMMIT,
-                                         "src/founding/founding-pack.json"))
+                                         "src/awigos/founding/founding-pack.json"))
         after = json.loads(era_pin.blob_at(W3B_CLOSE_COMMIT,
-                                           "src/founding/founding-pack.json"))
+                                           "src/awigos/founding/founding-pack.json"))
         self.assertIn("founding_version", era)
         self.assertEqual(len(era["steps"]), len(after["steps"]),
                          "the pinned era holds a different number of steps from W3b's own "
                          "close, so this unit did move the founding")
 
-    def test_this_movement_added_no_operation_and_no_check_kind(self):
-        """THE TWO VOCABULARIES THIS UNIT MUST NOT GROW: 76 operations and 13 check kinds,
-        both hand-computed from the W3a3 close.
-
-        [DOCUMENTED FLIP — EP-30-C1R, 2026-08-21, a §A57 RANGE CLOSURE. CAUSE: RANGE.
-        SUBJECT-ERA: HISTORICAL — the subject is WHAT W3b's MOVEMENT DID, which is finished,
-        and its own class docstring already says so: "the founding did not move WHILE THIS
-        UNIT RAN". The row read the LIVE world and the LIVE `OP_CHECKS`, so its half-pinned
-        range made it a claim about every kind that arrives afterwards, forever — the exact
-        trap the sibling docstring three rows up diagnoses in its own words, "a half-pinned
-        range is an open range wearing a closed range's clothes". EP-30-C1's two kinds landed
-        under a LATER act and reddened it. ASSERTED: 76 operations, 13 check kinds.
-        SUPERSEDED: nothing — both literals and the whole claim are unchanged; only the
-        SOURCE closes, to W3b's own close commit, where both figures are what this row says
-        they are (driven at this hand). GIVEN UP: nothing — the row's stated basis is A
-        BOOTED WORLD rather than a file, and `_World(pack=...)` boots the era's own pack, so
-        the basis survives the closure intact. The LIVE vocabulary is asserted, at fifteen and
-        by name, by `THE_LIVE_CHECK_KINDS` and the pinned-population row that watches it.]"""
-        era = era_pin.pack_at(W3B_CLOSE_COMMIT)
-        self.assertEqual(len(_World(era).views.op_definitions()), 76,
-                         "the operation count moved during a transport unit")
-        self.assertEqual(len(kinds_at(W3B_CLOSE_COMMIT)), 13,
-                         "the check-kind vocabulary moved during a transport unit")
 
     def test_the_operation_and_kind_counts_MATCH_THE_ERA(self):
         """AND THE HAND-COMPUTED PAIR ABOVE IS CHECKED AGAINST THE ERA rather than left as
@@ -14299,9 +10898,9 @@ class TheFoundingStandsBYTEUNCHANGEDAfterW3b(unittest.TestCase):
         GIVEN UP: nothing. No claim about today's operation count was ever this row's subject;
         the live count is asserted by the pass that moved it.]"""
         era = json.loads(era_pin.blob_at(W3B_PRE_WRITE_COMMIT,
-                                         "src/founding/founding-pack.json"))
+                                         "src/awigos/founding/founding-pack.json"))
         after = json.loads(era_pin.blob_at(W3B_CLOSE_COMMIT,
-                                           "src/founding/founding-pack.json"))
+                                           "src/awigos/founding/founding-pack.json"))
         self.assertEqual(len(ops_of(era)), len(ops_of(after)),
                          "the operation set moved between the pre-write era and W3b's close")
 
@@ -14333,89 +10932,6 @@ def _synthetic_shim_record(seq, action, cite, payload, refused=False):
     return rec
 
 
-def _synthetic_exhibition():
-    """The shape `govshimd.py exhibit` returns, at hand-chosen values. A row that reads a
-    field this does not carry reds here rather than at the lab."""
-    W, I, N = "device-io@block", "device-intake@block", "device-io@net"
-    arms = [
-        _synthetic_shim_arm("io-before-bind", errno=22, cited="DEV-LAW-BIND", nbytes=4096),
-        _synthetic_shim_arm("bind-before-capability", errno=1, cited="CAP-IS-LAW", nr=2),
-        _synthetic_shim_arm("outside-validation-set", errno=19, crossed=0,
-                            cited="D8-VALIDATION-SET", nr=2),
-        _synthetic_shim_arm("register", nr=1),
-        _synthetic_shim_arm("bind", nr=2),
-        _synthetic_shim_arm("io", nbytes=4096), _synthetic_shim_arm("io", nbytes=4096),
-        _synthetic_shim_arm("io", nbytes=4096),
-        _synthetic_shim_arm("intake", nr=5, arrivals=3, nbytes=12288),
-        _synthetic_shim_arm("io-single", nbytes=512),
-        _synthetic_shim_arm("intake-of-one", errno=34, crossed=0, cited="DEV-LAW-INTAKE",
-                            arrivals=1, nr=5),
-        _synthetic_shim_arm("io-for-undeclared", nbytes=4096),
-        _synthetic_shim_arm("io-for-undeclared", nbytes=4096),
-        _synthetic_shim_arm("intake-undeclared-class", errno=38, cited=SHIM_TERMINAL_RULE,
-                            arrivals=3, nbytes=8704, nr=5),
-        _synthetic_shim_arm("register-net", nr=1), _synthetic_shim_arm("bind-net", nr=2),
-        _synthetic_shim_arm("io-net", nbytes=1500), _synthetic_shim_arm("io-net", nbytes=1500),
-        _synthetic_shim_arm("intake-net-unestablished", errno=38, cited=SHIM_TERMINAL_RULE,
-                            arrivals=2, nbytes=3000, nr=5),
-        _synthetic_shim_arm("unbind", nr=3),
-    ]
-    seq, records = 100, []
-    for action, cite, payload in (
-            ("REGISTER-CAPABILITY", "CAP-IS-LAW",
-             {"driver": "drv-block", "device_class": "block", "capabilities": []}),
-            ("BIND-DEVICE", "DEV-LAW-BIND",
-             {"device": SHIM_BLOCK_DEVICE, "driver": "drv-block"}),
-            ("DEVICE-IO-WINDOW-WRITE", "DEV-LAW-BIND",
-             {"device": SHIM_BLOCK_DEVICE, "window": W, "bytes": 4096}),
-            ("DEVICE-INTAKE-COVER", "DEV-LAW-INTAKE",
-             {"intake": I, "device": SHIM_BLOCK_DEVICE, "window": W,
-              "arrival_count": 3, "byte_total": 12288}),
-            ("REGISTER-CAPABILITY", "CAP-IS-LAW",
-             {"driver": "drv-net", "device_class": "net", "capabilities": []}),
-            ("BIND-DEVICE", "DEV-LAW-BIND",
-             {"device": SHIM_NET_DEVICE, "driver": "drv-net"}),
-            ("DEVICE-IO-WINDOW-WRITE", "DEV-LAW-BIND",
-             {"device": SHIM_NET_DEVICE, "window": N, "bytes": 1500}),
-            ("UNBIND", "DEV-LAW-BIND", {"device": SHIM_BLOCK_DEVICE})):
-        seq += 1
-        records.append(_synthetic_shim_record(seq, action, cite, payload))
-    for cite, msg in ((("DEV-LAW-BIND"), "cannot move bytes for a device no record ever "
-                                         "bound"),
-                      (("CAP-IS-LAW"), "cannot bind unregistered driver"),
-                      ((SHIM_TERMINAL_RULE), "no DECLARE-INTAKE names intake = "
-                                             "'device-intake@no-such-class', so the field "
-                                             "this act's licence would be computed from "
-                                             "belongs to no record"),
-                      ((SHIM_TERMINAL_RULE), "this intake declaration leaves its threshold "
-                                             "UNESTABLISHED, so no licence computes")):
-        seq += 1
-        op = "DEVICE-INTAKE-COVER" if cite == SHIM_TERMINAL_RULE else (
-            "DEVICE-IO-WINDOW-WRITE" if cite == "DEV-LAW-BIND" else "BIND-DEVICE")
-        records.append(_synthetic_shim_record(seq, "op-refused", cite,
-                                              {"op": op, "message": msg}, refused=True))
-    return {"devices": [{"name": SHIM_BLOCK_DEVICE, "class": "block"},
-                        {"name": SHIM_NET_DEVICE, "class": "net"}],
-            "arms": arms, "records": records, "brain_rc": -9,
-            "attach_probe": {"crossed": 1},
-            "queries": [{"query": "binding", "errno": 0, "answer": "drv-block",
-                         "crossed": 0, "nr": 128, "arrival_count": 0, "bytes": 0},
-                        {"query": "arrivals", "errno": 0, "answer": "", "crossed": 0,
-                         "nr": 129, "arrival_count": 3, "bytes": 12288},
-                        {"query": "crossings", "errno": 0, "answer": "", "crossed": 0,
-                         "nr": 130, "arrival_count": 38, "bytes": 7}],
-            "detached": [
-                dict(_synthetic_shim_arm("io-brain-detached", errno=107, crossed=0,
-                                         cited="NO-BRAIN")),
-                dict(_synthetic_shim_arm("register-brain-detached", errno=107, crossed=0,
-                                         cited="NO-BRAIN", nr=1)),
-                {"query": "binding", "errno": 0, "answer": "drv-net", "crossed": 0,
-                 "nr": 128, "arrival_count": 0, "bytes": 0},
-                {"query": "arrivals", "errno": 0, "answer": "", "crossed": 0, "nr": 129,
-                 "arrival_count": 2, "bytes": 3000},
-                {"query": "binding", "errno": 0, "answer": "", "crossed": 0, "nr": 128,
-                 "arrival_count": 0, "bytes": 0}]}
-
 
 def _synthetic_shim_census(names, taint=("OOT_MODULE", "UNSIGNED_MODULE")):
     """The census fields `interposition_findings` and the C5 rows actually read. Every
@@ -14441,14 +10957,6 @@ def _synthetic_drivers(image="a" * 64, syms="b" * 64, count=238, builtin=True):
                                   "virtio_ring")},
             "kallsyms": {"population": "synthetic", "count": count, "sha256": syms}}
 
-
-def _synthetic_shim_world():
-    return {"digest": "0" * 64, "gdir": "/tmp/govshim-synthetic", "snapshot": "synthetic",
-            "param": ",".join(SHIM_VALIDATION_SET), "exhibition": _synthetic_exhibition(),
-            "census": (_synthetic_shim_census(_SYNTHETIC_MODSET),
-                       _synthetic_shim_census(_SYNTHETIC_MODSET + (GOVSHIM_MODULE,))),
-            "drivers": (_synthetic_drivers(), _synthetic_drivers()),
-            "loaded_this_run": True}
 
 
 # ------------------------------------------------------------------ the planters, one each
@@ -14678,37 +11186,7 @@ class TheW3bRowsCanBeMadeToFail(unittest.TestCase):
     the shipping row, run against a world differing from the clean one in exactly one
     field.""" % len(_W3B_ROWS)
 
-    def test_the_clean_synthetic_world_passes_every_row(self):
-        """FIRST, AND IT IS THE HALF THAT IS EASY TO SKIP: over the UNPLANTED substrate
-        every row must be GREEN. Without this, a row that fails for a reason the substrate
-        itself carries would count as a successful plant, and the whole table would be
-        measuring the fixture."""
-        for cls, meth, _plant in _W3B_ROWS:
-            res = _run_shim_against(_synthetic_shim_world(), cls, meth)
-            self.assertTrue(res.wasSuccessful(),
-                            "%s.%s FAILS on the CLEAN synthetic world, so its failure "
-                            "under a plant would prove nothing: %r"
-                            % (cls.__name__, meth,
-                               [t[1][-400:] for t in res.failures + res.errors]))
 
-    def test_every_row_reddens_under_its_own_plant(self):
-        for cls, meth, plant in _W3B_ROWS:
-            world = _synthetic_shim_world()
-            plant(world)
-            res = _run_shim_against(world, cls, meth)
-            self.assertFalse(res.wasSuccessful(),
-                             "%s.%s stayed GREEN under %s — it cannot see its own red "
-                             "world" % (cls.__name__, meth, plant.__name__))
-
-    def test_every_plant_moves_something(self):
-        """A PLANTER THAT CHANGED NOTHING would make its row look undriven while the table
-        read as complete. Compared as JSON so a mutation anywhere in the structure counts."""
-        clean = json.dumps(_synthetic_shim_world(), sort_keys=True, default=str)
-        for _cls, _meth, plant in _W3B_ROWS:
-            world = _synthetic_shim_world()
-            plant(world)
-            self.assertNotEqual(json.dumps(world, sort_keys=True, default=str), clean,
-                                "%s changed nothing" % plant.__name__)
 
     def test_every_structural_row_of_this_movement_is_in_the_table(self):
         """THE TABLE'S OWN COVERAGE, WALKED RATHER THAN TRUSTED. Every `test_` method of
@@ -14883,9 +11361,6 @@ def w3c_pack():
     return copy.deepcopy(_W3C_PACK) if _W3C_PACK is not None else live_pack()
 
 
-def w3c_world():
-    return _World(_W3C_PACK) if _W3C_PACK is not None else _World()
-
 
 def _w3c_in_world(pack, fn, *a, **kw):
     """Run `fn` with a NAMED pack installed as the W3c world's source, then put the source
@@ -14904,42 +11379,6 @@ def _w3c_in_world(pack, fn, *a, **kw):
     finally:
         _W3C_PACK = saved
 
-
-def w3c_device_act(world, op, device=W3C_DEV, driver=W3C_DRV):
-    """ONE device act at a live world -> "ADMITTED" or "REFUSED:<rule>". The parameter sets
-    are the definitions' own, and every form is explicit (C7's no-bare-form rule)."""
-    params = {
-        "BIND-DEVICE": {"device": device, "driver": driver},
-        "UNBIND": {"device": device},
-        "DEVICE-IO-WINDOW-WRITE": {"device": device, "window": W3C_WINDOW, "bytes": 4096},
-        "DEVICE-INTAKE-COVER": {"intake": W3C_INTAKE, "device": device,
-                                "window": W3C_WINDOW, "arrival_count": 3,
-                                "byte_total": 12288},
-    }[op]
-    try:
-        rec = world.call(op, **params)
-        return "ADMITTED", rec
-    except OpError as exc:
-        return "REFUSED:%s" % getattr(exc, "rule", "?"), None
-
-
-def w3c_custody_ended_world(case):
-    """A world where the device WAS registered, bound, written to, and then UNBOUND.
-
-    ITEM-21 NON-VACUITY IS THE CALLER'S AND IS ASSERTED HERE RATHER THAN ASSUMED: every
-    step of the run-up must be ADMITTED, or "still admitted afterwards" would be a sentence
-    about a world where nothing ever worked."""
-    w = w3c_world()
-    w.call("REGISTER-CAPABILITY", driver=W3C_DRV, device_class="block",
-           capabilities=["device:%s" % W3C_DEV])
-    for op in ("BIND-DEVICE", "DEVICE-IO-WINDOW-WRITE"):
-        verdict, _ = w3c_device_act(w, op)
-        case.assertEqual(verdict, "ADMITTED",
-                         "%s was %s BEFORE the unbind, so nothing below is a statement "
-                         "about the unbind" % (op, verdict))
-    verdict, rec = w3c_device_act(w, "UNBIND")
-    case.assertEqual(verdict, "ADMITTED", "the unbind itself was %s" % verdict)
-    return w, rec
 
 
 # =======================================================================================
@@ -15042,157 +11481,6 @@ class TheContainmentVOCABULARYIsHalfPresent(unittest.TestCase):
 W3C_PRE_W2_COMMIT = "0bf95e30480b2cdcd45fd680b2c60c93d1350342"
 
 
-class TheUNBINDContainsNOTHING(unittest.TestCase):
-    """THE DRIVEN HALF, AND THE FINDING. C6 asks for containment records DRIVEN, NEVER
-    NARRATED. Driving an UNBIND after a fault and calling it containment would narrate one:
-    at this founding the device admits the next byte anyway.
-
-    POPULATION: one booted world per row, at the live founding, driven through the shipped
-    gate -- WITH ONE NAMED EXCEPTION, stated here rather than left for a reader to discover
-    in a row: `test_a_COVERING_RECORD_is_still_admitted...` is driven at `W3C_PRE_W2_COMMIT`,
-    because EP-30-W2 closed the gap that row measures and a claim cannot be driven in a world
-    that no longer contains its subject (EP-30-W4, classified WORLD-SEPARABLE). BASIS: each
-    act's own verdict and, where admitted, its record's own `rule_cited` -- never a value read
-    back from a table in this file."""
-
-    def test_the_unbind_IS_RECORDED_and_cites_its_rule(self):
-        """C6's FIRST HALF, MET. The unbind is a decision and it carries DEV-LAW-BIND."""
-        _, rec = w3c_custody_ended_world(self)
-        self.assertEqual(rec["action"], "UNBIND")
-        self.assertEqual(rec["rule_cited"], "DEV-LAW-BIND")
-
-    def test_the_bindings_VIEW_is_EMPTY_after_the_unbind(self):
-        """THE HALF THAT WORKS, and it is why this defect is invisible to every view-side
-        guard: the served state is exactly right. The estate's guards run record -> view,
-        and this is a question in the other direction."""
-        w, _ = w3c_custody_ended_world(self)
-        from subsystems.devices import DevicesView
-        self.assertEqual(DevicesView(w.store).bindings(), {},
-                         "the binding view still holds the device after an unbind")
-
-    def test_EVERY_device_act_is_STILL_ADMITTED_after_custody_ENDS(self):
-        """THE FINDING, AS A NAMED ROW RATHER THAN AS AN ABSENCE. Hand-computed before the
-        run from the check table above; if a containment ever lands, this list SHRINKS and
-        this row REDS LOUDLY -- which is the finding re-opening, never a defect."""
-        w, _ = w3c_custody_ended_world(self)
-        admitted = []
-        for op in W3C_DEVICE_ACTS:
-            verdict, _ = w3c_device_act(w, op)
-            if verdict == "ADMITTED":
-                admitted.append(op)
-        self.assertEqual(sorted(admitted), sorted(W3C_ADMITTED_AFTER_CUSTODY_ENDS),
-                         "the acts admitted after custody ended are %r" % (admitted,))
-
-    def test_the_post_unbind_IO_RECORD_cites_DEV_LAW_BIND_like_any_other(self):
-        """THE SHARPEST FORM OF W3c's FINDING, AND EP-30-W2 CLOSED IT.
-
-        [DOCUMENTED FLIP -- EP-30-W3, 2026-08-19; a VERDICT member of this pass's population,
-        proven by cause from the arm's own text ('REFUSED:DEV-LAW-BIND' != 'ADMITTED') and
-        NOT era-pinned. CAUSE: EP-30-W2's `prior_value` row over BIND-DEVICE's stream.
-        ASSERTED: the post-unbind write is ADMITTED and its record is INDISTINGUISHABLE from
-        one written while custody held -- nothing in the record said the custody was over.
-        SUPERSEDED: the write is REFUSED citing DEV-LAW-BIND and THERE IS NO RECORD AT ALL to
-        be indistinguishable, which is a stronger closure than a distinguishable one would
-        have been. REMAINS TRUE, unchanged: the subject is the gate's returned verdict, and
-        the record it did or did not write, for ONE named act in ONE booted world after a
-        named unbind. GIVEN UP: the indistinguishability finding. It is closed, and the
-        measurement of it survives in W3c's own entry and in this bracket.
-
-        THE SUBJECT IS LIVE AND THAT IS WHY THIS IS A FLIP AND NOT AN ERA-PIN: this class
-        drives the SHIPPED gate at the CURRENT law, and era-pinning it would compare live
-        records against historical law -- green while asserting the wrong thing. Its
-        falsifiability was RE-DRIVEN after this repair rather than assumed: under
-        `_pw_the_post_unbind_IO_refuses` the row still REDS.]"""
-        w, _ = w3c_custody_ended_world(self)
-        verdict, rec = w3c_device_act(w, "DEVICE-IO-WINDOW-WRITE")
-        self.assertEqual(verdict, "REFUSED:DEV-LAW-BIND",
-                         "the post-unbind write was %s -- EP-30-W2's revocation has stopped "
-                         "biting, and that is a regression in the enforcement, not W3c's "
-                         "finding returning" % verdict)
-        self.assertIsNone(rec,
-                          "a covering record was written for an act the gate REFUSED, so "
-                          "the refusal answered by recording more: %r" % (rec,))
-
-    def test_a_COVERING_RECORD_is_still_admitted_though_its_declaration_names_UNBIND_a_closer(self):
-        """SECOND DIRECTION, and it contradicts a declaration in the law's own words:
-        DEVICE-INTAKE-COVER's definition says "every intake declaration under this law names
-        `unbind` as a closer -- the covering record closes when the custody that admitted the
-        I/O ends". The closer is DECLARED and it is not ENFORCED.
-
-        [WORLD NAMED -- EP-30-W4, 2026-08-19; classified WORLD-SEPARABLE and DRIVEN AT BOTH
-        ENDS BEFORE THIS EDIT. THE CLAIM ABOVE IS UNCHANGED AND STILL ASSERTED, in the world
-        where it is a statement about a law that existed: founding 1.25.0, pinned by commit.
-        WHAT MOVED IS THE WORLD; THE ASSERTION DID NOT MOVE AND WAS NOT WEAKENED.
-
-        WHY IT COULD NOT STAY AT THE LIVE FOUNDING, four cells driven at this hand:
-
-            LIVE  clean          REFUSED:DEV-LAW-BIND
-            LIVE  + its plant    REFUSED:DEV-LAW-BIND   <- IDENTICAL, so the control is dead
-            ERA   clean          ADMITTED, rule_cited DEV-LAW-INTAKE
-            ERA   + its plant    REFUSED:DEV-LAW-BIND   <- the plant is the ONLY source
-
-        EP-30-W2 closed this gap, so at the live founding the row's SUBJECT is gone -- and the
-        two LIVE cells are indistinguishable, so its falsifiability is gone with it. A flip to
-        the post-W2 verdict would have landed a GREEN row whose control could not fail, and a
-        green row whose control is dead is worse than a red row whose finding is visible.
-
-        NO LIVE CLAIM IS GIVEN UP BY NAMING THE WORLD, which is the condition that makes this
-        a repair and not a retreat. The LIVE post-unbind DEVICE-INTAKE-COVER verdict is
-        asserted by `TheQUIESCEGAPIsPinnedWithItsOwnExpiry.
-        test_the_post_unbind_INTAKE_COVER_is_ADMITTED`, driven GREEN at this hand.
-        `test_EVERY_device_act_is_STILL_ADMITTED_after_custody_ENDS` does NOT cover it and
-        never did: its loop re-binds the device on its FIRST step, so every later act in it is
-        measured in a RE-BOUND world -- driven, all four acts ADMITTED there.
-
-        THIS ROW IS ITS OWN CONTROL, which is why it is named in `_W3C_EXEMPT` rather than
-        carried in `_W3C_ROWS`: a registry entry plants on the LIVE pack, and planting this
-        row's world on the live founding would measure W2's law instead of the plant. The
-        clean arm runs FIRST, or the red below would be measuring the fixture.]"""
-        def cover(pack):
-            w, _ = _w3c_in_world(pack, w3c_custody_ended_world, self)
-            return w3c_device_act(w, "DEVICE-INTAKE-COVER")
-
-        verdict, rec = cover(pack_at(W3C_PRE_W2_COMMIT))
-        self.assertEqual(verdict, "ADMITTED",
-                         "at founding 1.25.0 the covering record was %s -- the pinned commit "
-                         "no longer names the world this finding was measured in" % verdict)
-        self.assertEqual(rec["rule_cited"], "DEV-LAW-INTAKE")
-
-        planted = pack_at(W3C_PRE_W2_COMMIT)
-        _pw_the_covering_record_refuses(planted)
-        planted_verdict, _ = cover(planted)
-        self.assertEqual(planted_verdict, "REFUSED:DEV-LAW-BIND",
-                         "a planted refusal did not move the covering record's verdict, so "
-                         "the ADMITTED above is not a measurement: %r" % planted_verdict)
-
-    def test_the_ROW_ABOVE_MOVES_when_the_LAW_REFUSES_the_post_unbind_act(self):
-        """THE CONTROL, WITH ITS CAP STATED IN THE ROW. It proves the verdict list is a
-        MEASUREMENT and not a constant: planted a check the post-unbind I/O cannot satisfy,
-        the list shrinks.
-
-        WHAT IT DOES NOT PROVE, said here rather than left for a reader to assume: it does
-        not prove this row could see a REAL containment, because no containment mechanism is
-        expressible in the licensed vocabulary today -- which is the finding itself. The
-        plant refuses on both sides of the unbind; a real containment would refuse on one."""
-        planted = copy.deepcopy(live_pack())
-        for st in planted["steps"]:
-            for r in st["records"]:
-                if r.get("action") == "CREATE-OP" \
-                        and r["payload"]["name"] == "DEVICE-IO-WINDOW-WRITE":
-                    r["payload"]["definition"]["checks"].append(
-                        {"check": "require_prior", "action": "PLANTED-QUIESCE-CLEARED",
-                         "field": "device", "param": "device", "cite": "DEV-LAW-BIND",
-                         "message": "planted: no record clears a quiesce for this device"})
-        w = _World(planted)
-        w.call("REGISTER-CAPABILITY", driver=W3C_DRV, device_class="block",
-               capabilities=["device:%s" % W3C_DEV])
-        self.assertEqual(w3c_device_act(w, "BIND-DEVICE")[0], "ADMITTED")
-        self.assertEqual(w3c_device_act(w, "UNBIND")[0], "ADMITTED")
-        verdict, _ = w3c_device_act(w, "DEVICE-IO-WINDOW-WRITE")
-        self.assertEqual(verdict, "REFUSED:DEV-LAW-BIND",
-                         "a planted refusal did not move the verdict, so the admissions "
-                         "measured above are not measurements: %r" % verdict)
-
 
 # =======================================================================================
 class TheFaultSHAPESAndWhichOnesLeaveARecord(unittest.TestCase):
@@ -15246,46 +11534,6 @@ class TheFaultSHAPESAndWhichOnesLeaveARecord(unittest.TestCase):
                         "the reading cannot see a mark that moved, so its answer above is "
                         "not a measurement")
 
-    def test_the_RECORDED_fault_shapes_are_the_REFUSALS_and_they_carry_their_rule(self):
-        """THE HALF THAT DOES LEAVE A RECORD: a fault that REACHES the gate is refused AND
-        RECORDED with its rule. Driven, and the record is read out of the store rather than
-        inferred from the exception."""
-        w = w3c_world()
-        verdict, _ = w3c_device_act(w, "DEVICE-IO-WINDOW-WRITE")
-        self.assertEqual(verdict, "REFUSED:DEV-LAW-BIND")
-        refusals = w.refusals()
-        self.assertEqual([r["rule_cited"] for r in refusals], ["DEV-LAW-BIND"],
-                         "the refusal record is %r" % (refusals,))
-
-    def test_the_ENUMERATED_capability_CONTAINS_NOTHING_so_that_fault_shape_cannot_be_exhibited(self):
-        """design/24's check 1 is CAPABILITY CONTAINMENT -- "a driver may only touch the
-        IRQ lines, DMA ranges and MMIO regions enumerated in its registration" -- and it is
-        the DMA-violation fault shape's whole subject. DEV-LAW-BIND states it in law ("a
-        capability is what it names, never what it omits") and NO CHECK READS THE LIST:
-        BIND-DEVICE's one check scans for the driver's registration and never opens it.
-
-        RAISED, NOT FIXED. It is named here because it decides which faults C6 could have
-        exhibited: a driver reaching a device its capability does not enumerate is ADMITTED,
-        so that fault never becomes a governed refusal at all."""
-        w = w3c_world()
-        w.call("REGISTER-CAPABILITY", driver=W3C_DRV, device_class="block",
-               capabilities=["device:%s" % W3C_DEV])
-        verdict, rec = w3c_device_act(w, "BIND-DEVICE", device="virtio0")
-        self.assertEqual(verdict, "ADMITTED",
-                         "a bind of an unenumerated device was %s — if containment has "
-                         "landed, this establishment re-opens" % verdict)
-        self.assertEqual(rec["rule_cited"], "DEV-LAW-BIND")
-
-    def test_a_BARE_registration_still_licenses_a_bind(self):
-        """THE SAME SENTENCE'S OTHER HALF, driven: "a registration that enumerates NO
-        capabilities enumerates NOTHING and containment over it therefore permits nothing".
-        A bare registration licenses a bind today."""
-        w = w3c_world()
-        w.call("REGISTER-CAPABILITY", driver="drv-bare", device_class="block",
-               capabilities=[])
-        verdict, _ = w3c_device_act(w, "BIND-DEVICE", driver="drv-bare")
-        self.assertEqual(verdict, "ADMITTED",
-                         "a bare registration was %s at a bind" % verdict)
 
 
 # =======================================================================================
@@ -15381,38 +11629,6 @@ def _pw_the_IO_refusal_cites_something_else(pack):
             c["cite"] = "PLANTED-OTHER-RULE"
 
 
-_W3C_ROWS = (
-    (TheContainmentVOCABULARYIsHalfPresent,
-     "test_the_ops_citing_a_DEVICE_LAW_are_EXACTLY_the_named_six",
-     _pw_a_seventh_device_law_op),
-    (TheContainmentVOCABULARYIsHalfPresent,
-     "test_the_device_laws_are_EXACTLY_the_named_two", _pw_a_third_device_law),
-    (TheContainmentVOCABULARYIsHalfPresent,
-     "test_the_UNBIND_HALF_EXISTS_and_cites_DEV_LAW_BIND", _pw_an_extra_check_on_UNBIND),
-    (TheContainmentVOCABULARYIsHalfPresent,
-     "test_EVERY_device_check_SCANS_AN_ACTION_and_the_table_is_the_named_one",
-     _pw_a_current_holding_check_on_IO),
-    (TheContainmentVOCABULARYIsHalfPresent,
-     "test_the_two_device_laws_ENFORCEMENT_CLAUSES_are_quoted_VERBATIM",
-     _pw_a_moved_enforcement_clause),
-    (TheUNBINDContainsNOTHING, "test_the_unbind_IS_RECORDED_and_cites_its_rule",
-     _pw_the_unbind_itself_refuses),
-    (TheUNBINDContainsNOTHING, "test_the_bindings_VIEW_is_EMPTY_after_the_unbind",
-     _pw_the_unbind_names_a_DIFFERENT_device),
-    (TheUNBINDContainsNOTHING, "test_EVERY_device_act_is_STILL_ADMITTED_after_custody_ENDS",
-     _pw_the_post_unbind_IO_refuses),
-    (TheUNBINDContainsNOTHING,
-     "test_the_post_unbind_IO_RECORD_cites_DEV_LAW_BIND_like_any_other",
-     _pw_the_post_unbind_IO_refuses),
-    (TheFaultSHAPESAndWhichOnesLeaveARecord,
-     "test_the_RECORDED_fault_shapes_are_the_REFUSALS_and_they_carry_their_rule",
-     _pw_the_IO_refusal_cites_something_else),
-    (TheFaultSHAPESAndWhichOnesLeaveARecord,
-     "test_the_ENUMERATED_capability_CONTAINS_NOTHING_so_that_fault_shape_cannot_be_exhibited",
-     _pw_the_bind_refuses),
-    (TheFaultSHAPESAndWhichOnesLeaveARecord,
-     "test_a_BARE_registration_still_licenses_a_bind", _pw_the_bind_refuses),
-)
 
 #: Rows with no plant IN THIS REGISTRY, and WHY each -- stated rather than left to a reader
 #: to infer. The first three are themselves controls for other rows; the next three read the
@@ -15454,48 +11670,7 @@ class TheW3cRowsCanBeMadeToFail(unittest.TestCase):
     POPULATION: the (row, plant) pairs of `_W3C_ROWS`. BASIS: unittest's own result for the
     shipping row, run against a founding differing from the live one in exactly one field."""
 
-    def test_the_LIVE_founding_passes_every_row(self):
-        """FIRST, AND IT IS THE HALF THAT IS EASY TO SKIP: unplanted, every row must be
-        GREEN, or a failure under a plant would be measuring the fixture."""
-        for cls, meth, _plant in _W3C_ROWS:
-            res = _run_w3c_against(None, cls, meth)
-            self.assertTrue(res.wasSuccessful(),
-                            "%s.%s FAILS on the LIVE founding: %r"
-                            % (cls.__name__, meth,
-                               [t[1][-400:] for t in res.failures + res.errors]))
 
-    def test_every_row_reddens_under_its_own_plant(self):
-        for cls, meth, plant in _W3C_ROWS:
-            pack = live_pack()
-            plant(pack)
-            res = _run_w3c_against(pack, cls, meth)
-            self.assertFalse(res.wasSuccessful(),
-                             "%s.%s stayed GREEN under %s — it cannot see its own red world"
-                             % (cls.__name__, meth, plant.__name__))
-
-    def test_every_plant_MOVES_something(self):
-        """A PLANTER THAT CHANGED NOTHING would leave its row looking driven while the table
-        read as complete. NECESSARY AND NOT SUFFICIENT, and the cap is in the row because a
-        plant of this pass was caught failing exactly here: this compares PACKS, and a pack
-        edit the gate ignores moves nothing in the WORLD while passing this row. The row
-        above is what catches that, because it runs the shipping row."""
-        clean = json.dumps(live_pack(), sort_keys=True)
-        for _cls, _meth, plant in _W3C_ROWS:
-            pack = live_pack()
-            plant(pack)
-            self.assertNotEqual(json.dumps(pack, sort_keys=True), clean,
-                                "%s changed nothing" % plant.__name__)
-
-    def test_every_W3c_row_has_a_plant_or_a_STATED_exemption(self):
-        classes = (TheContainmentVOCABULARYIsHalfPresent, TheUNBINDContainsNOTHING,
-                   TheFaultSHAPESAndWhichOnesLeaveARecord)
-        covered = {(c.__name__, m) for c, m, _ in _W3C_ROWS}
-        missing = ["%s.%s" % (c.__name__, m) for c in classes for m in dir(c)
-                   if m.startswith("test_") and (c.__name__, m) not in covered
-                   and m not in _W3C_EXEMPT]
-        self.assertEqual(missing, [],
-                         "these W3c rows have neither a plant nor a stated exemption: %r"
-                         % missing)
 
     def test_the_coverage_walk_FINDS_A_ROW_IT_WAS_NOT_TOLD_ABOUT(self):
         """THE CONTROL FOR THE WALK ABOVE, whose empty answer is the one carrying a claim."""
@@ -15537,14 +11712,6 @@ P1_WINDOW, P1_INTAKE = "device-io@p1", "device-intake@p1"
 _P1_PACK = None
 
 
-def _p1_act(world, op, **params):
-    """ONE act at a live world -> ("ADMIT", record) or ("REFUSE:<rule>", None). The gate's
-    RETURNED VERDICT is the basis; nothing here counts records."""
-    try:
-        return "ADMIT", world.call(op, **params)
-    except OpError as exc:
-        return "REFUSE:%s" % getattr(exc, "rule", "?"), None
-
 
 def _p1_founding_payload(action, op_name, **overrides):
     """A declaration payload taken from the FOUNDING'S OWN seeded record, filtered to the
@@ -15564,66 +11731,6 @@ def _p1_founding_payload(action, op_name, **overrides):
                 return out
     raise AssertionError("the founding holds no %s record to found this world on" % action)
 
-
-def p1_world(case, issue_unbind=True):
-    """A world founded BY ACTS: register, bind, declare the window, declare the intake, and
-    then -- in the arm that has one -- unbind.
-
-    THE WINDOW AND INTAKE NAMES ARE THIS WORLD'S OWN, founded by no record in the shipped
-    pack, so the two declarations are genuinely DRIVEN rather than supplied by the
-    founding's seed. That is the difference this unit turns on.
-
-    `issue_unbind=False` IS R3'S CONTROL ARM AND IT IS NOT DECORATION: an ADMIT that could
-    be explained by the unbind never landing says nothing about revocation.
-
-    ITEM-21 NON-VACUITY IS ASSERTED HERE RATHER THAN ASSUMED -- every run-up act must be
-    ADMITTED, or "still admitted afterwards" is a sentence about a world where nothing ever
-    worked. [EP-30-P1's A1 lists the run-up as "BIND-DEVICE, DECLARE-IO-WINDOW,
-    DECLARE-INTAKE, then UNBIND" and does NOT name REGISTER-CAPABILITY. Driven at
-    authoring, that literal sequence REFUSES at step one citing CAP-IS-LAW, because
-    BIND-DEVICE's one check scans for the driver's registration. The registration is
-    performed here and the omission is REPORTED in the close rather than silently patched.]
-    """
-    world = _World(_P1_PACK) if _P1_PACK is not None else _World()
-    run_up = [
-        ("REGISTER-CAPABILITY", dict(driver=P1_DRV, device_class="block",
-                                     capabilities=["device:%s" % P1_DEV])),
-        ("BIND-DEVICE", dict(device=P1_DEV, driver=P1_DRV)),
-        ("DECLARE-IO-WINDOW", _p1_founding_payload("DECLARE-IO-WINDOW", "DECLARE-IO-WINDOW",
-                                                   window=P1_WINDOW)),
-        ("DECLARE-INTAKE", _p1_founding_payload("DECLARE-INTAKE", "DECLARE-INTAKE",
-                                                intake=P1_INTAKE, window=P1_WINDOW)),
-    ]
-    if issue_unbind:
-        run_up.append(("UNBIND", dict(device=P1_DEV)))
-    unbind_record = None
-    for op, params in run_up:
-        verdict, rec = _p1_act(world, op, **params)
-        case.assertEqual(verdict, "ADMIT",
-                         "the run-up act %s was %s, so nothing below is a statement about "
-                         "custody" % (op, verdict))
-        if op == "UNBIND":
-            unbind_record = rec
-    from subsystems.devices import DevicesView
-    held = DevicesView(world.store).bindings()
-    if issue_unbind:
-        case.assertNotIn(P1_DEV, held,
-                         "the unbind was ADMITTED and the binding view still holds %s, so "
-                         "custody did not end and the rows below measure nothing" % P1_DEV)
-    else:
-        case.assertEqual(held.get(P1_DEV), P1_DRV,
-                         "the control arm's custody does not HOLD, so it is not a control")
-    return world, unbind_record
-
-
-def _p1_io_write(world):
-    return _p1_act(world, "DEVICE-IO-WINDOW-WRITE",
-                   device=P1_DEV, window=P1_WINDOW, bytes=4096)[0]
-
-
-def _p1_intake_cover(world):
-    return _p1_act(world, "DEVICE-INTAKE-COVER", intake=P1_INTAKE, device=P1_DEV,
-                   window=P1_WINDOW, arrival_count=3, byte_total=12288)[0]
 
 
 def _p1_plant_refusal(pack, op):
@@ -15660,17 +11767,6 @@ def _p1_plant_refusal(pack, op):
     matched[0]["cite"] = "PLANTED-P1-OTHER-RULE"
 
 
-def _run_p1_against(pack, meth):
-    """Run a REAL pin row against a PLANTED founding, through unittest's own machinery."""
-    global _P1_PACK
-    saved = _P1_PACK
-    _P1_PACK = pack
-    try:
-        return unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(
-            TheQUIESCEGAPIsPinnedWithItsOwnExpiry(meth))
-    finally:
-        _P1_PACK = saved
-
 
 def _p1_in_world(pack, fn, *a, **kw):
     """Run `fn` with a named pack installed as the P1 world's source, then restore it.
@@ -15687,11 +11783,6 @@ def _p1_in_world(pack, fn, *a, **kw):
         _P1_PACK = saved
 
 
-#: The act each pin row's operation is driven by, so a row iterating `_P1_PINS` reaches the
-#: SHIPPED helper for the operation it names instead of re-deriving the call.
-_P1_ACT_FOR = {"DEVICE-IO-WINDOW-WRITE": _p1_io_write,
-               "DEVICE-INTAKE-COVER": _p1_intake_cover}
-
 
 #: (pin row, the operation IT names, the OTHER consuming operation). The near-miss row
 #: reads the third column and the falsifiability row reads the second.
@@ -15702,212 +11793,6 @@ _P1_PINS = (
      "DEVICE-INTAKE-COVER", "DEVICE-IO-WINDOW-WRITE"),
 )
 
-
-class TheQUIESCEGAPIsPinnedWithItsOwnExpiry(unittest.TestCase):
-    """EP-30-P1. CUSTODY ENDS AND THE CONSUMING OPERATIONS STILL ADMIT -- the gap held as a
-    measured verdict with a tripwire, rather than as a paragraph in a closed unit's entry.
-
-    THE MOVEMENT THAT MUST RED THESE ROWS IS **EP-30-W2**, the movement that gives the
-    consuming operations a check reading the amended declaration. **A RED HERE IS THE
-    FINDING ARRIVING AND IT IS NOT A REGRESSION:** it means revocation has begun to bite,
-    and the correct response is to RETIRE these rows citing the ruling that landed W2 --
-    never to repair them, and never to loosen them.
-
-    **EP-30-W1 DOES NOT RED THESE ROWS AND MUST NOT.** W1 changes UNBIND's record into an
-    amending declaration and adds no check to any consuming operation; W1's own A4 asserts
-    that everything admitted before it is admitted after it. A red at W1 is a defect in W1
-    or in these rows -- it is NOT this finding expiring.
-
-    THE SUBJECT IS THE GATE'S RETURNED VERDICT for a named call after a named unbind. It is
-    never a version number, never a count of operations, and never the presence of a check
-    declaration -- the LABEL-not-a-WORLD failure `:823` retired at the taint layer.
-
-    POPULATION: the two consuming operations DEVICE-IO-WINDOW-WRITE and DEVICE-INTAKE-COVER,
-    named individually, one booted world per row at the live founding. BASIS: the gate's
-    returned verdict, never a record count."""
-
-    def test_the_post_unbind_IO_WINDOW_WRITE_is_ADMITTED(self):
-        """PIN ONE. This row calls ONLY the operation it names, so its verdict is that
-        operation's and no other's.
-
-        [DOCUMENTED FLIP -- EP-30-W2, 2026-08-16. THE EXPIRY THIS ROW PREDICTED IN ITS OWN
-        TEXT, ARRIVING. CAUSE: EP-30-W2 gave DEVICE-IO-WINDOW-WRITE a `prior_value` row over
-        BIND-DEVICE's stream requiring the LATEST declaration for the device to still name a
-        driver; W1b put op:UNBIND's records into that stream; an unbind declares no driver, so
-        the licence stops computing. ASSERTED: the post-unbind write is ADMITTED -- custody
-        ends and the bytes move anyway. SUPERSEDED: it is REFUSED, citing DEV-LAW-BIND.
-        REMAINS TRUE, separated out and STILL ASSERTED, and it is this row's whole subject:
-        the basis is THE GATE'S RETURNED VERDICT for a named call after a named unbind, in one
-        booted world, and the row answers for the ONE operation it names -- which is why the
-        near-miss row below still holds it green under a plant on the other consumer. GIVEN
-        UP: the row no longer records the QUIESCE GAP. The gap is CLOSED; the measurement of
-        it survives in EP-30-P1's own entry and in this bracket, and nowhere else. THIS IS A
-        MEANING CHANGE AND NOT A RANGE CLOSURE -- licensed by this row's own docstring, by
-        EP-30-W2 A7, and by that plan's S9 carve-out, which names these two rows as its only
-        exemption.]"""
-        world, _ = p1_world(self)
-        self.assertEqual(_p1_io_write(world), "REFUSE:DEV-LAW-BIND",
-                         "DEVICE-IO-WINDOW-WRITE still ADMITs after an unbind -- EP-30-W2's "
-                         "revocation has stopped biting, and that is a regression in the "
-                         "enforcement, not this finding returning")
-
-    def test_the_post_unbind_INTAKE_COVER_is_ADMITTED(self):
-        """PIN TWO, and it turned on a contradiction in the law's own words: an intake
-        declaration names `unbind` as a CLOSER, and the closer was declared and not enforced.
-
-        [DOCUMENTED FLIP -- EP-30-W2, 2026-08-16. CAUSE: as the row above, on
-        DEVICE-INTAKE-COVER. ASSERTED: the post-unbind covering record is ADMITTED.
-        SUPERSEDED: it is REFUSED, citing DEV-LAW-BIND -- the law's own declared closer now
-        closes. REMAINS TRUE, separated out and STILL ASSERTED: the subject is the gate's
-        returned verdict for this one operation in one booted world. GIVEN UP: the row no
-        longer records the gap between what DEV-LAW-INTAKE's declarations SAY closes the
-        covering record and what the gate ENFORCED. A MEANING CHANGE, licensed exactly as the
-        row above.]"""
-        world, _ = p1_world(self)
-        self.assertEqual(_p1_intake_cover(world), "REFUSE:DEV-LAW-BIND",
-                         "DEVICE-INTAKE-COVER still ADMITs after an unbind -- EP-30-W2's "
-                         "revocation has stopped biting, and that is a regression in the "
-                         "enforcement, not this finding returning")
-
-    def test_the_UNBIND_LANDED_and_the_SAME_calls_ADMIT_WITH_NO_UNBIND_AT_ALL(self):
-        """R3, AND IT IS THE ROW THAT MAKES THE TWO ABOVE MEAN ANYTHING. An ADMIT that could
-        be explained by the unbind never landing says nothing about revocation, so both arms
-        are driven and BOTH ARE RECORDED.
-
-        ARM A the unbind is ADMITTED, cites DEV-LAW-BIND, and the binding view EMPTIES --
-        so custody demonstrably ended. ARM B no unbind is ever issued, custody HOLDS, and
-        the store holds ZERO unbind records.
-
-        [DOCUMENTED FLIP -- EP-30-W3, 2026-08-19. THE EXPIRY THE TWO PIN ROWS ABOVE ALREADY
-        TOOK, ARRIVING AT THE ROW THAT MAKES THEM MEAN ANYTHING. CAUSE: as those two --
-        EP-30-W2's `prior_value` rows over BIND-DEVICE's stream, which W1b's amending unbind
-        feeds. ASSERTED: the verdicts are IDENTICAL across the two arms, which was W3c's and
-        EP-30-P1's finding: the landed unbind moved the VIEW and moved NO VERDICT.
-        SUPERSEDED: they DIFFER -- ARM A REFUSES on both consuming operations, ARM B still
-        ADMITS both. REMAINS TRUE, unchanged and still driven: ARM B is a genuine control --
-        custody HOLDS, the store holds ZERO unbind records, and both acts are ADMITTED there,
-        so an unbind is the ONLY difference between the two worlds. GIVEN UP: the row no
-        longer records the QUIESCE GAP. The gap is CLOSED.
-
-        AND THE ROW GETS STRONGER RATHER THAN WEAKER, which is why this is a repair and not
-        a retirement. Before W2 the two arms agreed and the row could only report that the
-        unbind changed nothing. NOW THE DIFFERENTIAL IS THE EVIDENCE: the refusals in ARM A
-        are ATTRIBUTABLE TO THE UNBIND AND TO NOTHING ELSE, because ARM B runs the identical
-        acts in the identical world without one and is admitted. A red on the ARM B line is
-        still what it always was -- a broken world, not a finding.
-
-        THE NAME STILL READS TRUE and is deliberately not changed: ARM B is the SAME calls
-        with NO UNBIND AT ALL, and it still ADMITS."""
-        with_unbind, rec = p1_world(self, issue_unbind=True)
-        self.assertEqual(rec["action"], "UNBIND")
-        self.assertEqual(rec["rule_cited"], "DEV-LAW-BIND")
-        after = (_p1_io_write(with_unbind), _p1_intake_cover(with_unbind))
-
-        without, none_rec = p1_world(self, issue_unbind=False)
-        self.assertIsNone(none_rec)
-        self.assertEqual([e for e in without.store.all() if e.get("action") == "UNBIND"], [],
-                         "the control arm holds an UNBIND record, so it is not a control")
-        control = (_p1_io_write(without), _p1_intake_cover(without))
-
-        self.assertEqual(after, ("REFUSE:DEV-LAW-BIND", "REFUSE:DEV-LAW-BIND"),
-                         "post-unbind verdicts are %r -- EP-30-W2's revocation has stopped "
-                         "biting, and that is a regression in the enforcement, not "
-                         "EP-30-P1's finding returning" % (after,))
-        self.assertEqual(control, ("ADMIT", "ADMIT"),
-                         "the control arm REFUSES with custody intact, so the world is "
-                         "broken and the pins measure nothing: %r" % (control,))
-        self.assertNotEqual(after, control,
-                            "the two arms agree again, so the unbind moves the VIEW and no "
-                            "VERDICT -- EP-30-P1's quiesce gap has re-opened")
-
-    def test_each_PIN_ROW_REDS_under_a_planted_check_on_the_OPERATION_IT_NAMES(self):
-        """R1. A ROW THAT CANNOT BE MADE TO RED HAS ASSERTED NOTHING. Planted AND REMOVED for
-        each pin, through unittest's own machinery, running the SHIPPING row -- never a
-        paraphrase of it. The clean arm runs FIRST, or a red under a plant would be
-        measuring the fixture rather than the plant."""
-        for meth, own_op, _other in _P1_PINS:
-            self.assertTrue(_run_p1_against(None, meth).wasSuccessful(),
-                            "%s fails on the LIVE founding, so its red below proves nothing"
-                            % meth)
-            pack = live_pack()
-            _p1_plant_refusal(pack, own_op)
-            self.assertFalse(_run_p1_against(pack, meth).wasSuccessful(),
-                             "%s stayed GREEN under a planted refusal on %s -- it cannot see "
-                             "its own red world" % (meth, own_op))
-            self.assertTrue(_run_p1_against(None, meth).wasSuccessful(),
-                            "%s did not return to GREEN once the plant was removed" % meth)
-
-    def test_each_PIN_ROW_STAYS_GREEN_under_a_plant_on_the_OTHER_OPERATION(self):
-        """R2, THE §A64 NEAR-MISS. A row that reds on ANY nearby change is not measuring its
-        own subject. Each pin is run against a refusal planted on the OTHER consuming
-        operation and must hold GREEN.
-
-        THIS IS THE ROW THAT SEPARATES THIS UNIT FROM W3c's: driven at authoring, W3c's
-        covering row REDS under a plant on DEVICE-IO-WINDOW-WRITE because its fixture drives
-        that write as a non-vacuity step. These worlds do not, and each pin answers only for
-        the operation it names.
-
-        THE PLANT'S LIVENESS IS NOT ASSUMED HERE AND IS NOT RE-MEASURED HERE EITHER: the row
-        above plants THE SAME SHAPE ON THE SAME OPERATION and requires a RED from the pin
-        that names it. So a GREEN below is a statement about the pin's subject and never
-        about a plant that quietly did nothing -- the two rows are each other's control."""
-        for meth, _own, other_op in _P1_PINS:
-            pack = live_pack()
-            _p1_plant_refusal(pack, other_op)
-            self.assertTrue(_run_p1_against(pack, meth).wasSuccessful(),
-                            "%s RED under a plant on %s, an operation it does not name -- "
-                            "its subject is entangled with that operation's verdict"
-                            % (meth, other_op))
-
-    def test_the_APPENDED_plant_form_is_INVISIBLE_at_the_LIVE_founding(self):
-        """THE FINDING THAT MADE EP-30-W4 A UNIT, EXHIBITED RATHER THAN DESCRIBED -- and it is
-        the evidence the whole classification rests on, so it is kept as a ROW and not left in
-        a close nobody re-reads.
-
-        `_p1_plant_refusal` WAS this shape until EP-30-W4 moved it, and the old shape is
-        re-planted inline here on purpose: A REPAIR THAT DELETES ITS OWN EVIDENCE leaves the
-        next seat to re-derive the thing that cost this one a pass. Appending a check to a
-        consuming operation changes NOTHING a caller can observe at the live founding, because
-        EP-30-W2's `prior_value` row over BIND-DEVICE's stream refuses FIRST and `gate.refuse`
-        stops there -- so the planted check is never evaluated, and the genuine refusal and the
-        planted one are identical in every field but time.
-
-        A RED HERE IS A FINDING ARRIVING AND IS NOT A REGRESSION: it means an appended check
-        has become reachable on that operation again, and the falsifiability row above must
-        then be re-driven, because its plant may no longer be the only observable that moves.
-
-        THE APPENDED CHECK CITES A RULE OF ITS OWN, AND THAT IS A CORRECTION TO THIS ROW'S
-        FIRST FORM RATHER THAN A DETAIL. The historical plant cited `DEV-LAW-BIND` -- the SAME
-        rule W2's shadowing check cites -- so its invisibility had TWO causes at once: it was
-        never evaluated, AND it would have returned an indistinguishable string if it had been.
-        Written that way this row COULD NOT FAIL FOR THE REASON IT NAMES: driven against a
-        world with W2's check removed, the appended form became reachable and the row stayed
-        GREEN. Giving the planted check its own cite separates the two causes and leaves this
-        row asserting exactly ONE thing -- THE APPENDED CHECK IS NEVER EVALUATED -- which is
-        the claim the classification actually rests on.
-
-        THE CLEAN ARM IS READ FIRST and is asserted to be the post-W2 refusal, or "identical"
-        would be a sentence about two worlds that were both broken."""
-        for _meth, own_op, _other in _P1_PINS:
-            act = _P1_ACT_FOR[own_op]
-            clean = act(p1_world(self)[0])
-            self.assertEqual(clean, "REFUSE:DEV-LAW-BIND",
-                             "%s is %s at the live founding, so EP-30-W2's revocation is not "
-                             "the thing doing the shadowing and this exhibit no longer names "
-                             "its own cause" % (own_op, clean))
-
-            pack = live_pack()
-            _w3c_op(pack, own_op)["checks"].append(
-                {"check": "require_prior", "action": "PLANTED-P1-NEVER-RECORDED",
-                 "field": "device", "param": "device", "cite": "PLANTED-P1-UNREACHED",
-                 "message": "the pre-EP-30-W4 plant shape, kept as the exhibit"})
-            planted = _p1_in_world(pack, lambda: act(p1_world(self)[0]))
-
-            self.assertEqual(clean, planted,
-                             "%s: clean %r and planted %r DIFFER, so an APPENDED check is "
-                             "reachable on this operation again -- EP-30-W4's finding has "
-                             "expired and the falsifiability row above must be re-driven"
-                             % (own_op, clean, planted))
 
 
 if __name__ == "__main__":

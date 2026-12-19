@@ -1,0 +1,1 @@
+the shortest route over the open roads: the module reach gives each place its distance from the start, the nearest not yet fixed place first and ties in slot order, and the module path-back walks back from the goal to the first place in slot order whose distance and the road's length make up the goal's; no route is an answer, not a refusal

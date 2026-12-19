@@ -1,0 +1,1 @@
+c_make_kind=@entry c_make_holder=@the-sheet c_make_geom='EM c_make_fields=[@col,@row,@holds,@shape,@vk,@vv,@reads,@nm,@ord,@toks] c_make_values=[s_cx,s_cy,s_content,s_shape,s_vk,s_vv,s_readstr,s_nm,p_ord,s_toks_str]

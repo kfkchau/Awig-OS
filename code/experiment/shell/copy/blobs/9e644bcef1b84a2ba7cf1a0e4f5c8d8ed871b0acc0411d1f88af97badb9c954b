@@ -1,0 +1,1 @@
+{"distinction":"A01","dots":["observed","asserted"],"kind":"injective values","note":"the dots keep v0.20's names; a class's value is written by PLACEMENT, inside the OS = observed, outside it = asserted (the owner :9500)","source":"design/79 v0.35 section 6 and the ledger v0.20 row A01","term":"observed or asserted"}

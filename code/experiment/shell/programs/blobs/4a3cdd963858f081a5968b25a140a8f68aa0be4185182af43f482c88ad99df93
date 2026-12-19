@@ -1,0 +1,1 @@
+tick {t_n} = you at {t_x} {t_y}, speed {t_vx} {t_vy}{t_ev}

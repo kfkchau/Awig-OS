@@ -1,11 +1,11 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test-tooling · OS-architecture
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test-tooling · OS-architecture
 # vocabulary (the record-tree ROOT /rec, served as a listable directory by the body's finder). NON-GOAL:
 # no offensive capability — it lists OUR OWN served record tree on OUR OWN kernel body and asserts the
 # root's immediate children are the union of the archive's top-level dirs and the record disk's top-level
 # names. Validate by building/reading, never by attack. Full declaration: SCOPE-STATEMENT.md.
 """C7-MAINT-5B (A2) — the /rec ROOT lists (the finder root-listing prover, run ON THE BODY).
 
-Run on the body via the ledger run stack (GOVOS_RUNMOD=test_c7_maint_5b_recroot). CPython's importlib
+Run on the body via the ledger run stack (AWIGOS_RUNMOD=test_c7_maint_5b_recroot). CPython's importlib
 LISTS each sys.path entry once per import; /rec is on the path (enclosure.c, landed), so a package import
 of `tests.<x>` needs os.listdir('/rec') to return the top-level names. Before this slice the record-tree
 ROOT did not stat/list as a directory (serve_tree_is_dir returned 0 for the empty root path), so

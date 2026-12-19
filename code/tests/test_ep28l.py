@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: conformance-harness ·
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: conformance-harness ·
 # Vocabulary is OS-architecture per OS textbooks and the seL4/gVisor literature.
 # NON-GOAL: no offensive capability of any kind. Full declaration: SCOPE-STATEMENT.md.
 """EP-28L — the baseline load proves its subject non-empty, and a zero-file
@@ -29,7 +29,7 @@ WORLD (§A39), and the variable each row depends on, named rather than proxied.
     copying the committed `host-local` capture where a pin must stand. No row
     writes to a committed directory.
   * The three rows that drive `runner.capture` INHERIT one condition they do not
-    create: `/tmp/govos-conformance/host-local` must be absent or empty, because
+    create: `/tmp/awigos-conformance/host-local` must be absent or empty, because
     `establish_scratch` refuses a dirty scratch by design (§11.2b's second half).
     The harness creates and tears that directory down inside each call, so the
     rows leave it as they found it — but a previous crashed run that left files

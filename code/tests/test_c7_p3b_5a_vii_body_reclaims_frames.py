@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test-tooling · OS-architecture
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test-tooling · OS-architecture
 # vocabulary (a freestanding kernel body reclaiming a physical memory frame when a program unmaps the page
 # it owns, so heavy map-and-unmap churn no longer exhausts the frame pool, with the sealed-image FIXED-overlay
 # shared-frame path preserved so the dynamic loader's mapping is never corrupted). NON-GOAL: no offensive
@@ -12,7 +12,7 @@
 
 Currently (5a-vi body): serve_munmap unmaps a page's virtual address but never returns the physical frame to
 the allocator ("frames leak -- no OOM"). With 5a-vi's A1 lifting the open-file ceiling, test_ep26's 77 heavy
-tests run in full and exhaust the 256 MiB frame pool, redding by MemoryError at src/founding/install.py:74
+tests run in full and exhaust the 256 MiB frame pool, redding by MemoryError at src/awigos/founding/install.py:74
 (the FOURTH AXIS that stopped 5a-vi). After this plan: serve_munmap frees each physical frame it OWNS
 (PTE-guarded: PRESENT and USER before the unmap — precision 1) so serve_mmap reuses them and the pool
 sustains the churn; the sealed-image FIXED-overlay shared-frame path is preserved (a FIXED overlay reuses the
@@ -22,9 +22,16 @@ frame under THAT SAME page, never a second address, so no reserved/shared frame 
       frames at BOTH sites — serve_munmap on an explicit unmap AND serve_brk on a shrinking break (EXTEND,
       board :4377) — and serve_mmap / the growing break reuse them. THE TWO RECLAIM SITES ARE PROVEN BY TWO
       DIFFERENT PROVERS, each chosen because it STRESSES its site (L19, a plant that can fail):
-        · BRK-DOWN site: test_ep26 (its peak is break/heap-set) — PLANT_BRK_DOWN_LEAK restores the pre-fix
-          break act at BOTH folded sites (no shrink-free AND an unguarded grow that orphans) -> the pool
-          drains and test_ep26 reds by a real MemoryError.
+        · BRK-DOWN site: a MEASURED break grow/shrink churn prover, NOT test_ep26 (RE-HOMED by
+          C7-MAINT-5A-VII-BRK-PLANT-REHOME) — PLANT_BRK_DOWN_LEAK restores the pre-fix break act at BOTH
+          folded sites (no shrink-free AND an unguarded grow that orphans). At 5a-vii's close that plant
+          drained the pool under test_ep26 (4x MemoryError); measured on the body since, test_ep26's own
+          break churn fell (48 -> 29 shrinks, 14,696 -> 7,689 frames orphaned under the plant) below the
+          pool's headroom, so the plant left it green (a check that cannot fail — planning/evidence/
+          C7-MAINT-5A-VII-BRK-PLANT-REHOME/). The plant is homed on c7_maint_5a_vii_brk_churn_prover.c (an
+          ordinary real-libc program, 512 MiB of real brk grow/shrink churn that checks its own churn went
+          through the break) instead: with the reclaim it completes, without it the pool drains and the
+          program OOMs by a real mechanism (see TestBrkDownReclaimStressedByMeasuredChurnProver).
         · MUNMAP site: a MEASURED map-and-unmap churn prover, NOT test_ep26 — a native strace census of the
           whole estate suite (planning/evidence/C7-P3b-5a-vii-.../munmap-census.txt) found the heaviest
           in-process ledger munmap at ~30 MiB, far below the 256 MiB pool, so disabling the munmap reclaim
@@ -69,7 +76,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, os.pardir))
 SRC = os.path.join(ROOT, "src")
-BODY = os.path.join(SRC, "body")
+BODY = os.path.join(SRC, "awigos", "body")
 SERVE_C = os.path.join(BODY, "serve.c")
 sys.path.insert(0, SRC)
 
@@ -86,7 +93,14 @@ DYN_PROVER_FIXTURE = os.path.join(HERE, "c7_p3b_4d_prover_dynamic.c")
 # plant reds by REAL aliasing corruption (INERT on the 4d prover — see TestA2SharedFramePathPreserved).
 CHURN_PROVER_FIXTURE = os.path.join(HERE, "c7_p3b_5a_vii_mmap_churn_prover.c")
 
-RUN_MODULE = "test_ep26"   # the HEAVIEST module (77 tests) — the real prover for A1's BRK-DOWN site
+# the MEASURED brk-down prover (C7-MAINT-5A-VII-BRK-PLANT-REHOME): an ordinary gcc -O2 -pthread -no-pie glibc
+# program whose large malloc/free churn stays on the main heap (mmap threshold above the buffer, a small trim
+# threshold), so every round is a real brk grow + a real brk shrink, 512 MiB in all — twice the 256 MiB pool.
+# Measured on the body, today's test_ep26 orphans 7,689 frames under the brk plant against ~12,800 frames of
+# headroom, so the plant left it green (L19); the brk plant is homed HERE (the munmap prover's precedent).
+BRK_CHURN_PROVER_FIXTURE = os.path.join(HERE, "c7_maint_5a_vii_brk_churn_prover.c")
+
+RUN_MODULE = "test_ep26"   # the HEAVIEST module (77 tests) — A1's green witness: both reclaims hold on it
 
 
 # ── off-body A4 (runs everywhere) — the fence stayed edit-in-place; the invariants stand ───────────────
@@ -114,7 +128,7 @@ class TestA4FenceAndInvariants(unittest.TestCase):
         self.assertIn("if (owned) { pmm_free(f); }", brk, "the owned break frame is returned to the allocator")
         self.assertIn("if ((pte & 0x1ull) && (pte & 0x4ull)) { continue; }", brk,
                       "the growing side KEEPS a present+user page (precision 1) — never orphans its frame")
-        self.assertIn("PLANT_BRK_DOWN_LEAK", brk, "A1's brk-down leak plant (real: MemoryError) is present")
+        self.assertIn("PLANT_BRK_DOWN_LEAK", brk, "A1's brk-down leak plant (real: the brk churn prover OOMs) is present")
 
     def test_the_brk_down_leak_plant_restores_the_pre_fix_act_at_both_sites(self):
         # precision (L19): the grow-guard alone caps the pool by REUSE, so a shrink-only plant could not
@@ -125,6 +139,22 @@ class TestA4FenceAndInvariants(unittest.TestCase):
         self.assertEqual(brk.count("#if !defined(PLANT_BRK_DOWN_LEAK)"), 2,
                          "the plant gates BOTH fix-sites (the shrink-free loop AND the growing-side guard)")
 
+    def test_the_brk_churn_prover_churns_the_break_past_the_pool(self):
+        # C7-MAINT-5A-VII-BRK-PLANT-REHOME: the brk plant's home must out-churn the 256 MiB pool, or the plant
+        # is a check that cannot fail again (L19). Read off the fixture itself: ROUNDS * CHUNK > the pool, the
+        # buffer stays under the mmap threshold (so it is break-served) and the trim threshold is small (so a
+        # free lowers the break), and the program counts its own grow/shrink rounds off sbrk(0).
+        with open(BRK_CHURN_PROVER_FIXTURE) as f:
+            src = f.read()
+        chunk = int(re.search(r"#define CHUNK\s+\((\d+)u \* 1024u \* 1024u\)", src).group(1))
+        rounds = int(re.search(r"#define ROUNDS\s+(\d+)", src).group(1))
+        mmap_thr = int(re.search(r"mallopt\(M_MMAP_THRESHOLD, (\d+) \* 1024 \* 1024\)", src).group(1))
+        self.assertGreaterEqual(chunk * rounds, 2 * 256, "the break churn is at least twice the 256 MiB pool")
+        self.assertLess(chunk, mmap_thr, "the buffer is under the mmap threshold, so malloc grows the break")
+        self.assertIn("mallopt(M_TRIM_THRESHOLD, 128 * 1024);", src, "a free trims the heap top: a brk shrink")
+        self.assertIn("sbrk(0)", src, "the program checks its own churn went through the break")
+        self.assertIn("BRKCHURN-NOT-BRK", src, "a churn that bypassed the break reports itself, never green")
+
     def test_no_pmm_ownership_record_added_pmm_c_untouched_by_this_unit(self):
         # precision 1: no per-frame ownership record is needed; the edit is serve.c-only. pmm.c keeps its
         # bitmap alloc/free (a plain double-free stays a silent no-op — the reason the A2 plant is a live-free)
@@ -134,8 +164,8 @@ class TestA4FenceAndInvariants(unittest.TestCase):
                       "pmm_free is a bit-test (a double-free is silent — precision 2)")
 
     def test_founding_unchanged_1_55_0_and_act_kinds_twelve(self):
-        pack = open(os.path.join(SRC, "founding", "founding-pack.json")).read()
-        self.assertIn('"founding_version": "1.55.0"', pack, "no founding bump (A4)")
+        pack = open(os.path.join(SRC, "awigos", "founding", "founding-pack.json")).read()
+        self.assertIn('"founding_version": "1.85.0"', pack, "no founding bump (A4)")  # C9-P5a re-pin (was 1.82.0)  # C9-P5b re-pin (was 1.83.0)  # C9-P9f re-pin (was 1.84.0)
 
 
 # ── the nested-guest bridge (isolated per-unit scratch; every boot the guest's nested qemu, serialized) ──
@@ -144,6 +174,10 @@ _SSH = ["<SSH-INVOCATION>", "-i", _KEY, "-o", "StrictHostKeyChecking=no",
         "-o", "UserKnownHostsFile=/dev/null", "-o", "ConnectTimeout=15", "-o", "BatchMode=yes",
         "<GUEST>"]
 _WD = "/tmp/p3b5avii-accept"   # ISOLATED per-unit scratch (host-side path on the guest), nothing collides
+_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))   # tests/: the shared body-boot guard
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+import body_boot_guard as _bbg  # noqa: E402  one body boot at a time; cleanup stops only its own
 # -m 256 == the PMM cap; -rtc base=utc for the epoch clock. Serialized: one nested qemu at a time.
 _QEMU_LEDGER = "qemu-system-x86_64 -cpu qemu64 -display none -no-reboot -m 256 -rtc base=utc"
 _QEMU_DYN = "qemu-system-x86_64 -cpu max -serial stdio -display none -no-reboot -m 256 -rtc base=utc"
@@ -177,18 +211,21 @@ def _seed():
         subprocess.run(_SSH + ["cat > %s/prover.c" % _WD], input=f.read(), capture_output=True, timeout=60, check=True)
     with open(CHURN_PROVER_FIXTURE, "rb") as f:
         subprocess.run(_SSH + ["cat > %s/churn.c" % _WD], input=f.read(), capture_output=True, timeout=60, check=True)
+    with open(BRK_CHURN_PROVER_FIXTURE, "rb") as f:
+        subprocess.run(_SSH + ["cat > %s/brkchurn.c" % _WD], input=f.read(), capture_output=True, timeout=60,
+                       check=True)
     _SEEDED["done"] = True
 
 
 def _kill_boots():
-    subprocess.run(_SSH + ["pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true"], capture_output=True, timeout=20)
+    subprocess.run(_SSH + [_bbg.kill_own_under(_WD)], capture_output=True, timeout=20)
 
 
 # ── A1: the LEDGER build (whole-stdlib sealed image as an -initrd MODULE) running test_ep26 on the body ──
 def _build_ledger(tag, fault=""):
     _seed()
     out = "%s/out-%s" % (_WD, tag)
-    b = subprocess.run(_SSH + ["cd %s/src && LEDGER=1 bash body/build.sh body %s %s" % (_WD, out, fault)],
+    b = subprocess.run(_SSH + ["cd %s/src/awigos && LEDGER=1 bash body/build.sh body %s %s" % (_WD, out, fault)],
                        capture_output=True, timeout=360)
     if b.returncode != 0:
         raise AssertionError("guest LEDGER build failed: " + b.stderr.decode(errors="replace"))
@@ -200,7 +237,7 @@ def _build_ledger(tag, fault=""):
 def _mkdisk_tree(tag):
     img = "%s/disk-%s.img" % (_WD, tag)
     m = subprocess.run(
-        _SSH + ["cd %s && GOVOS_TREE=1 GOVOS_RUNMOD=%s PYTHONPATH=%s/src python3 src/body/mkdisk.py %s"
+        _SSH + ["cd %s && AWIGOS_TREE=1 AWIGOS_RUNMOD=%s PYTHONPATH=%s/src python3 src/awigos/body/mkdisk.py %s"
                 % (_WD, RUN_MODULE, _WD, img)],
         capture_output=True, timeout=180)
     if m.returncode != 0:
@@ -208,23 +245,25 @@ def _mkdisk_tree(tag):
     return img
 
 
-def _boot_ledger(out, img, tag, wait_s=1200):
+# ceiling DERIVED (archi :6236 (a)): C9-MAINT-2 Q2 run 2, ep26 1788 s elapsed (planning/evidence/C9-MAINT-2-THE-GUEST-TIMING-AND-MEMORY-REDS-SPIKE/Q2-timing.txt:22); 1788 x 2 = 3576 -> 3600 s
+def _boot_ledger(out, img, tag, wait_s=3600):
     """Boot the body in a NESTED qemu (sealed image as -initrd MODULE, `img` an IDE disk), DETACHED with
     serial to a file, then POLL until BODY-HALT. wait_s is a CEILING, not a fixed wait — the poll returns the
     instant BODY-HALT appears; a high ceiling only guards a genuinely slow run. test_ep26 GREEN now runs all
     77 heavy tests to completion under TCG (with the leak it aborted early at ~test 70 by MemoryError, so it
     was faster), so the ceiling is generous. Serialized — one nested qemu at a time; the body halts (never
-    reboots), pkill'd after the read."""
+    reboots), its OWN qemu stopped (by pid) after the read."""
     ser = "%s/serial-%s.txt" % (_WD, tag)
     run = "%s/run-%s.sh" % (_WD, tag)
-    body = ("#!/bin/bash\npkill -9 -f 'qemu-system.*body.img' 2>/dev/null\nrm -f %s\n"
-            "%s -serial file:%s -kernel %s/body.img -initrd %s/sealed.img "
+    pf = "%s/qemu-%s.pid" % (_WD, tag)   # this boot's OWN pidfile: cleanup stops this pid only
+    body = ("#!/bin/bash\nrm -f %s\n"
+            "exec %s -pidfile %s -serial file:%s -kernel %s/body.img -initrd %s/sealed.img "
             "-drive file=%s,format=raw,if=ide,index=0 </dev/null >/dev/null 2>&1\n"
-            % (ser, _QEMU_LEDGER, ser, out, out, img))
-    launch = ("cat > %s <<'EOS'\n%sEOS\nchmod +x %s; "
-              "setsid timeout --signal=TERM %d %s >/dev/null 2>&1 & sleep 1; echo launched"
-              % (run, body, run, wait_s + 60, run))
+            % (ser, _QEMU_LEDGER, pf, ser, out, out, img))
+    launch = ("cat > %s <<'EOS'\n%sEOS\nchmod +x %s; " % (run, body, run)
+              + _bbg.launch_locked(run, wait_s + 60, pf))
     subprocess.run(_SSH + [launch], capture_output=True, timeout=30)
+    _bbg.await_start(_SSH, pf)   # the ceiling starts once THIS boot holds the lock and has started
     deadline = time.time() + wait_s
     while time.time() < deadline:
         r = subprocess.run(_SSH + ["grep -q BODY-HALT %s 2>/dev/null && echo HALTED || true" % ser],
@@ -232,7 +271,7 @@ def _boot_ledger(out, img, tag, wait_s=1200):
         if b"HALTED" in r.stdout:
             break
         time.sleep(3)
-    r = subprocess.run(_SSH + ["cat %s 2>/dev/null; pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true" % ser],
+    r = subprocess.run(_SSH + ["cat %s 2>/dev/null; %s" % (ser, _bbg.kill_own(pf))],
                        capture_output=True, timeout=40)
     return r.stdout.decode(errors="replace").replace("\r", "")
 
@@ -249,7 +288,7 @@ def _ledger_serial(tag, fault=""):
 def _build_dyn(tag, fault="", prover="prover.c"):
     _seed()
     out = "%s/out-%s" % (_WD, tag)
-    b = subprocess.run(_SSH + ["cd %s && DYN_PROVER_SRC=%s/%s bash src/body/build.sh src/body %s %s"
+    b = subprocess.run(_SSH + ["cd %s && DYN_PROVER_SRC=%s/%s bash src/awigos/body/build.sh src/awigos/body %s %s"
                                % (_WD, _WD, prover, out, fault)],
                        capture_output=True, timeout=360)
     if b.returncode != 0:
@@ -261,7 +300,7 @@ def _build_dyn(tag, fault="", prover="prover.c"):
 
 def _mkdisk_plain(tag):
     img = "%s/disk-%s.img" % (_WD, tag)
-    m = subprocess.run(_SSH + ["cd %s && PYTHONPATH=%s/src python3 src/body/mkdisk.py %s" % (_WD, _WD, img)],
+    m = subprocess.run(_SSH + ["cd %s && PYTHONPATH=%s/src python3 src/awigos/body/mkdisk.py %s" % (_WD, _WD, img)],
                        capture_output=True, timeout=90)
     if m.returncode != 0:
         raise AssertionError("guest mkdisk failed: " + m.stderr.decode(errors="replace"))
@@ -275,18 +314,19 @@ def _boot_dyn(out, img, wait_s=600):
     canonical base and it boots past 'VMM: paging enabled' to the dynamic floor instead of triple-faulting).
     DETACHED with serial to a file, then POLL until BODY-HALT (return the instant it appears; wait_s is a
     CEILING, not a fixed wait — a heavy churn prover returns at completion, a light 4d prover in seconds).
-    Serialized — one nested qemu at a time; the body halts (never reboots), pkill'd after the read."""
+    Serialized — one nested qemu at a time; the body halts (never reboots), its OWN qemu stopped (by pid) after the read."""
     tag = os.path.basename(out)
     ser = "%s/serial-%s.txt" % (_WD, tag)
     run = "%s/run-%s.sh" % (_WD, tag)
-    body = ("#!/bin/bash\npkill -9 -f 'qemu-system.*body.img' 2>/dev/null\nrm -f %s\n"
-            "%s -serial file:%s -kernel %s/body.img -initrd %s/sealed.img "
+    pf = "%s/qemu-%s.pid" % (_WD, tag)   # this boot's OWN pidfile: cleanup stops this pid only
+    body = ("#!/bin/bash\nrm -f %s\n"
+            "exec %s -pidfile %s -serial file:%s -kernel %s/body.img -initrd %s/sealed.img "
             "-drive file=%s,format=raw,if=ide,index=0 </dev/null >/dev/null 2>&1\n"
-            % (ser, _QEMU_DYN_FILE, ser, out, out, img))
-    launch = ("cat > %s <<'EOS'\n%sEOS\nchmod +x %s; "
-              "setsid timeout --signal=TERM %d %s >/dev/null 2>&1 & sleep 1; echo launched"
-              % (run, body, run, wait_s + 60, run))
+            % (ser, _QEMU_DYN_FILE, pf, ser, out, out, img))
+    launch = ("cat > %s <<'EOS'\n%sEOS\nchmod +x %s; " % (run, body, run)
+              + _bbg.launch_locked(run, wait_s + 60, pf))
     subprocess.run(_SSH + [launch], capture_output=True, timeout=30)
+    _bbg.await_start(_SSH, pf)   # the ceiling starts once THIS boot holds the lock and has started
     deadline = time.time() + wait_s
     while time.time() < deadline:
         r = subprocess.run(_SSH + ["grep -q BODY-HALT %s 2>/dev/null && echo HALTED || true" % ser],
@@ -294,7 +334,7 @@ def _boot_dyn(out, img, wait_s=600):
         if b"HALTED" in r.stdout:
             break
         time.sleep(3)
-    r = subprocess.run(_SSH + ["cat %s 2>/dev/null; pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true" % ser],
+    r = subprocess.run(_SSH + ["cat %s 2>/dev/null; %s" % (ser, _bbg.kill_own(pf))],
                        capture_output=True, timeout=40)
     return r.stdout.decode(errors="replace").replace("\r", "")
 
@@ -310,6 +350,8 @@ def _dyn_serial(tag, fault="", prover="prover.c"):
 def tearDownModule():
     if GUEST:
         _kill_boots()
+        # remove this module's OWN scratch folder, by its exact path, its boots stopped first [C7-MAINT-BODY-TEST-REMOVES-ITS-SCRATCH]
+        subprocess.run(_SSH + [_bbg.remove_own(_WD)], capture_output=True, timeout=120)
 
 
 # ── A1 — test_ep26 green on the body; the leak plant reds it by MemoryError ─────────────────────────────
@@ -328,18 +370,15 @@ class TestA1HeaviestModuleGreenOnBody(unittest.TestCase):
     # munmap plant moved to TestMunmapReclaimStressedByMeasuredChurnProver below, on a prover whose
     # map-and-unmap churn was MEASURED to exceed the 256 MiB pool. test_ep26 keeps the BRK-DOWN plant only.
 
-    def test_the_brk_down_leak_plant_reds_the_real_run_by_memoryerror(self):
-        # EXTEND (board :4377): the SECOND reclaim site is load-bearing — with the munmap reclaim intact but
-        # the brk-DOWN reclaim disabled (the pre-fix break act, both folded sites restored), the grow/shrink
-        # churn of CPython's 77 kernel builds drains the pool exactly as the pre-EXTEND body did.
-        serial = _ledger_serial("brkleak", fault="PLANT_BRK_DOWN_LEAK")
-        self.assertIn("BODY-HALT", serial, "even a red run reaches BODY-HALT (a completed run)")
-        self.assertIn("MemoryError", serial,
-                      "the brk-down leak plant exhausts the 256 MiB pool — a REAL MemoryError, not a flag:\n"
-                      + serial[-2500:])
-        self.assertRegex(serial, r"LEDGER-RESULT FAILED ran=77 failures=0 errors=[1-9]",
-                         "the real run fails with errors (the MemoryError axis) — the brk reclaim is load-bearing")
-        self.assertIn("LEDGER-EXIT-STATUS: 0x00000001", serial, "the REAL exit status is 1 (red)")
+    # NOTE (C7-MAINT-5A-VII-BRK-PLANT-REHOME): the BRK-DOWN plant is no longer homed here either. MEASURED on
+    # the body (planning/evidence/C7-MAINT-5A-VII-BRK-PLANT-REHOME/, read-only counters on a scratch body):
+    # under PLANT_BRK_DOWN_LEAK the plant still disables the reclaim (every shrunk page stays mapped and the
+    # next grow orphans it), but today's test_ep26 shrinks its break 29 times (7,991 pages) where the
+    # 5a-vii-close tree shrank it 48 times (14,825 pages), so the plant orphans 7,689 frames (~30 MiB) against
+    # a green low-water of 0x3205 (12,805 frames, ~50 MiB): the run completes 77 OK, low-water 0x13f7. The
+    # 5a-vii-close tree on the same guest still drains the pool (0x2f, 4x MemoryError) — the prover's churn
+    # moved, not the pool and not the plant. The brk plant moved to TestBrkDownReclaimStressedByMeasuredChurn
+    # Prover below, on a prover whose break churn is 512 MiB, twice the pool.
 
     def test_the_frame_pool_high_water_is_measured_before_and_after(self):
         serial = _ledger_serial("green")
@@ -389,6 +428,47 @@ class TestMunmapReclaimStressedByMeasuredChurnProver(unittest.TestCase):
                       + plant[-2000:])
         self.assertNotIn("MMAPCHURN-DONE", plant,
                          "the leak run must NOT complete the churn — the munmap reclaim is load-bearing")
+
+
+# ── A1 (brk-down site) — the brk-down reclaim on a MEASURED break grow/shrink churn prover (real-libc, L19) ─
+@unittest.skipUnless(GUEST, "SKIP BODY-BOOT: the brk churn prover needs the pinned guest + nested qemu over SSH -p 2222")
+class TestBrkDownReclaimStressedByMeasuredChurnProver(unittest.TestCase):
+    """The brk-down-reclaim plant, RE-HOMED BY MEASUREMENT (C7-MAINT-5A-VII-BRK-PLANT-REHOME, never assertion,
+    L19). On test_ep26 the plant stopped failing: measured on the body, today's test_ep26 orphans 7,689 frames
+    under PLANT_BRK_DOWN_LEAK against 12,805 frames of green headroom (the 5a-vii-close tree orphaned 14,696
+    and drained the pool), so disabling the reclaim left it green. The prover is instead an ordinary
+    real-libc program (c7_maint_5a_vii_brk_churn_prover.c, the P3b-4d DYNAMIC build path, the munmap prover's
+    precedent) whose large malloc/free churn stays on the main heap: each round the malloc grows the break by
+    an 8 MiB buffer and the free lowers it again (glibc's trim, a negative sbrk), 512 MiB in all. With the
+    reclaim the shrink frees the frames and the next grow reuses them, so it completes; with the plant every
+    round orphans a buffer's frames, the pool drains, and malloc returns NULL — a real out-of-memory, never a
+    body-side flag. The program checks off sbrk(0) that each round grew AND shrank the break, so a green run
+    cannot pass by some other allocation path (BRKCHURN-NOT-BRK)."""
+
+    def test_the_brk_churn_prover_completes_with_the_brk_down_reclaim(self):
+        serial = _dyn_serial("brkchurn-green", prover="brkchurn.c")
+        self.assertIn("FLOOR3-SEAL: OK", serial, "the brk churn prover's sealed image digest-checked")
+        self.assertIn("BRKCHURN-START", serial, "the brk churn prover reached main through the real linker")
+        self.assertIn("BRKCHURN-DONE churned_mib=512 brk_grew=64 brk_shrank=64", serial,
+                      "the brk-down reclaim returned each shrunk buffer's frames, so 512 MiB of break churn "
+                      "completed on the 256 MiB pool, every round a real grow AND shrink — a check that CAN "
+                      "pass:\n" + serial[-2000:])
+        self.assertNotIn("BRKCHURN-OOM", serial, "the pool sustained the churn — no exhaustion")
+        self.assertNotIn("BRKCHURN-NOT-BRK", serial, "the churn went through the break (the site under test)")
+
+    def test_the_brk_down_leak_plant_ooms_the_brk_churn_prover(self):
+        clean = _dyn_serial("brkchurn-green", prover="brkchurn.c")
+        self.assertIn("BRKCHURN-DONE", clean, "clean: the churn completes (the check CAN pass)")
+        plant = _dyn_serial("brkchurn-leak", fault="PLANT_BRK_DOWN_LEAK", prover="brkchurn.c")
+        # with the brk-down reclaim disabled at both folded sites, every shrunk buffer stays mapped and the next
+        # grow maps fresh frames over it, orphaning the old; the 256 MiB pool drains, the break cannot grow,
+        # glibc's mmap fallback cannot be backed either, and malloc returns NULL — a REAL out-of-memory (L19).
+        self.assertIn("BRKCHURN-START", plant, "the prover still reached main (the plant is only the reclaim)")
+        self.assertRegex(plant, r"BRKCHURN-OOM round=\d+ churned_mib=\d+",
+                         "the brk-down leak drained the pool — the brk churn prover OOMs by a real "
+                         "mechanism:\n" + plant[-2000:])
+        self.assertNotIn("BRKCHURN-DONE", plant,
+                         "the leak run must NOT complete the churn — the brk-down reclaim is load-bearing")
 
 
 # ── A2 — the dynamic prover green (shared-frame path preserved); the live-free plant corrupts it ────────

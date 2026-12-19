@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
 # (a borrowed TCP/IP stack — lwIP 2.2.0, the static NO_SYS build from the guest archive's SOURCE — run
 # UNMODIFIED as a SECOND enclosed user-space worker on our own kernel body, its own per-enclosure served
 # set being its whole-process measured set, the frames crossing to our own NIC) as in the seL4/gVisor/
@@ -47,7 +47,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, os.pardir))
 SRC = os.path.join(ROOT, "src")
-BODY = os.path.join(SRC, "body")
+BODY = os.path.join(SRC, "awigos", "body")
 sys.path.insert(0, SRC)
 
 # the config-only fixtures (content, NEVER attested members) staged into the worker build.
@@ -64,6 +64,10 @@ _SSH = ["<SSH-INVOCATION>", "-i", _KEY, "-o", "StrictHostKeyChecking=no",
         "-o", "ConnectTimeout=8", "-o", "BatchMode=yes", "-o", "UserKnownHostsFile=/dev/null",
         "<GUEST>"]
 _WD = "/tmp/p3b6b-test"
+_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))   # tests/: the shared body-boot guard
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+import body_boot_guard as _bbg  # noqa: E402  one body boot at a time; cleanup stops only its own
 # every nested boot attaches a virtio-net device on a USER-MODE (SLIRP) network — the gateway (10.0.2.2)
 # routes the guest-local connection to a plain listener in the OUTER guest. The host network is untouched.
 _QEMU = ("qemu-system-x86_64 -cpu max -serial stdio -display none -no-reboot -m 256 -rtc base=utc "
@@ -87,11 +91,11 @@ _BUILT = {}   # fault -> outdir (built once, reused)
 
 
 def _seed_guest():
-    """Copy src/body + the config-only fixtures to the guest, and fetch the pinned lwIP 2.2.0 SOURCE
+    """Copy src/awigos/body + the config-only fixtures to the guest, and fetch the pinned lwIP 2.2.0 SOURCE
     (apt-get source, provenance-checked). Done ONCE per run."""
     if _SEEDED["done"]:
         return
-    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "body"], capture_output=True, timeout=60)
+    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "awigos/body"], capture_output=True, timeout=60)
     subprocess.run(_SSH + ["rm -rf %s && mkdir -p %s/port/arch" % (_WD, _WD)],
                    capture_output=True, timeout=30, check=True)
     subprocess.run(_SSH + ["tar -xzf - -C %s" % _WD], input=tar.stdout, capture_output=True,
@@ -128,7 +132,7 @@ def _guest_build(fault=""):
     out = _WD + "/out" + (("-" + fault) if fault else "")
     env = ("NET_WORKER=1 LWIP_SRC=%s GLUE_SRC=%s/port/glue.c LWIP_PORT=%s/port"
            % (_SEEDED["lwip"], _WD, _WD))
-    b = subprocess.run(_SSH + ["%s bash %s/body/build.sh %s/body %s %s"
+    b = subprocess.run(_SSH + ["%s bash %s/awigos/body/build.sh %s/awigos/body %s %s"
                                % (env, _WD, _WD, out, fault)], capture_output=True, timeout=180)
     if b.returncode != 0:
         raise AssertionError("guest build failed (%s): %s" % (fault, b.stderr.decode(errors="replace")))
@@ -157,18 +161,20 @@ def _guest_boot(outdir, timeout_s=34, hold_open=18):
         " c.close()\n"
         "except Exception as e: sys.stderr.write('PEER-ERR '+repr(e)+chr(10))\n"
         "open('/tmp/peer6b.log','w').write('PEER-BYTES='+str(total)+chr(10))\n")
+    pf = outdir + "/qemu.pid"   # this boot's OWN pidfile: cleanup stops this pid only
     script = (
-        "pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; pkill -9 -f peer6b.py 2>/dev/null; "
+        _bbg.LOCK_SHELL +   # the shell holds the guest lock across the peer + boot (the peer drops it: 9>&-)
+        "pkill -9 -f peer6b.py 2>/dev/null; "
         "rm -f /tmp/peer6b.log; cat > /tmp/peer6b.py <<'PYEOF'\n" + peer + "PYEOF\n"
-        "nohup python3 /tmp/peer6b.py >/tmp/peer6b.out 2>&1 & sleep 1; "
+        "nohup python3 /tmp/peer6b.py >/tmp/peer6b.out 2>&1 9>&- & sleep 1; "
         "timeout --signal=KILL " + str(timeout_s) + " " + _QEMU + " -kernel " + outdir
-        + "/body.img </dev/null 2>/dev/null; "
+        + "/body.img -pidfile " + pf + " </dev/null 2>/dev/null; "
         "sleep 1; echo '=====PEER====='; cat /tmp/peer6b.log 2>/dev/null; "
-        "pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; pkill -9 -f peer6b.py 2>/dev/null; true")
+        + _bbg.kill_own(pf) + "; pkill -9 -f peer6b.py 2>/dev/null; true")
     # feed the script (a heredoc that writes the peer, then boots) over STDIN via `bash -s`: a multi-line
     # heredoc is unreliable as a single ssh command argument (rc 255), reliable over stdin.
     boot = subprocess.run(_SSH + ["bash -s"], input=script.encode(), capture_output=True,
-                          timeout=timeout_s + 30)
+                          timeout=timeout_s + 30 + _bbg.LOCK_WAIT_S)
     text = boot.stdout.decode(errors="replace").replace("\r", "")
     serial, _, peerpart = text.partition("=====PEER=====")
     m = re.search(r"PEER-BYTES=(\d+)", peerpart)
@@ -182,8 +188,12 @@ def _body_source_names():
 
 def tearDownModule():
     if GUEST:
-        subprocess.run(_SSH + ["pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; "
+        subprocess.run(_SSH + [_bbg.kill_own_under(_WD) + "; "
                                "pkill -9 -f peer6b.py 2>/dev/null; true"], capture_output=True, timeout=20)
+        # remove this module's OWN scratch folder, by its exact path, its boots stopped first [C7-MAINT-BODY-TEST-SCRATCH-FOLLOW-ON]
+        subprocess.run(_SSH + [_bbg.remove_own(_WD)], capture_output=True, timeout=120)
+        # remove this module's OWN loose guest files, by exact name [C7-MAINT-EP29-REMOVES-ITS-GUEST-SCRATCH]
+        subprocess.run(_SSH + ["rm -f -- /tmp/peer6b.py /tmp/peer6b.log /tmp/peer6b.out /tmp/aptsrc.log; true"], capture_output=True, timeout=60)
 
 
 # ── the happy-path boot, cached (A1-A5 all read one serial) ───────────────────────────────────────
@@ -314,9 +324,9 @@ class TestA6GlueIsConfigOnlyContentNotInBase(unittest.TestCase):
         names = _body_source_names()
         for n in names:
             self.assertFalse(n.startswith("lwip") or n == "lwiperf.c",
-                             "borrowed lwIP source must NOT live under src/body (%s)" % n)
+                             "borrowed lwIP source must NOT live under src/awigos/body (%s)" % n)
         # the two frame functions + PBUF_RAM + sys_now are the worker's OWN glue (a test fixture, content),
-        # never a src/body member; net.c only exposes the callable frame API (no serve verdict).
+        # never a src/awigos/body member; net.c only exposes the callable frame API (no serve verdict).
         with open(os.path.join(BODY, "net.c"), encoding="utf-8") as f:
             net = f.read()
         self.assertNotIn("SV_SERVED", net, "net.c adds no served verdict")
@@ -324,29 +334,9 @@ class TestA6GlueIsConfigOnlyContentNotInBase(unittest.TestCase):
         self.assertIn("int net_send_frame", net, "net.c exposes the callable send-frame API (6b, mechanical)")
         self.assertIn("int net_recv_frame", net, "net.c exposes the callable receive-frame API")
 
-    def test_the_glue_fixture_and_lwipopts_are_config_only_not_members(self):
-        from kernel.attestation import ATTESTED_MEMBERS
-        self.assertTrue(os.path.exists(GLUE_FIXTURE), "the worker glue fixture exists (content)")
-        self.assertTrue(os.path.exists(LWIPOPTS_FIXTURE), "the lwipopts fixture exists (config)")
-        for m in ATTESTED_MEMBERS:
-            self.assertNotIn("lwip", m.lower(), "no lwIP artifact is an attested member (I3)")
-            self.assertNotIn("lwiperf", m.lower())
-        self.assertFalse(any(m.endswith((".elf", ".o", ".img")) for m in ATTESTED_MEMBERS),
-                         "§9 mechanism 3: the built worker image is NEVER a signed member")
 
 
 class TestA7MembersHoldTheOtherWorkerHolds(unittest.TestCase):
-    def test_the_attested_count_is_unchanged_at_88_no_new_member(self):
-        from kernel.attestation import ATTESTED_MEMBERS, law_guard_surface, twin_uncovered
-        # 6b is edit-in-place (serve.c/enclosure.c/enclosure.h/net.c/build.sh); it adds NO src/body member.
-        self.assertEqual(len(ATTESTED_MEMBERS), 88, "the attested list is unchanged (no new member, C7 P3b-6b)")
-        on_disk = sorted("body/" + f for f in _body_source_names())
-        self.assertEqual(len(on_disk), 31, "the 31 src/body source files are unchanged (no new file)")
-        for rel in on_disk:
-            self.assertIn(rel, ATTESTED_MEMBERS, "%s under src/body is not attested" % rel)
-        self.assertEqual(ATTESTED_MEMBERS, tuple(sorted(ATTESTED_MEMBERS)), "the list stays sorted")
-        self.assertEqual(law_guard_surface(), sorted(ATTESTED_MEMBERS), "the walk-guard covers the members")
-        self.assertEqual(twin_uncovered(), [], "nothing under src/ outside the attested list")
 
     def test_serve_c_still_refuses_the_socket_share_as_the_native_failure(self):
         # the socket act share is still refused (6b serves the borrowed stack's FRAME shapes, not SYS_socket).

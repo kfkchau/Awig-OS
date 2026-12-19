@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test-tooling · OS-architecture
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test-tooling · OS-architecture
 # vocabulary (a path finder that resolves a go-up component and refuses an escape; a file's identity
 # number as a property of the FILE; a write on a descriptor the body does not know answering the real
 # bad-handle error). NON-GOAL: no offensive capability — it drives OUR OWN body's filesystem shim on
@@ -28,11 +28,11 @@ import shutil
 import tempfile
 import unittest
 
-# ON THE BODY the whole gov-os tree is served under /rec/ (the 5b ledger archive); OFF the body it is
+# ON THE BODY the whole Awig OS tree is served under /rec/ (the 5b ledger archive); OFF the body it is
 # not, so these body-shim probes skip (the estate's off-body runner stays green).
 ON_BODY = os.path.isdir("/rec/tests") and os.path.isdir("/rec/src")
 
-_SIGNER = "/rec/src/kernel/signer.py"                      # a file KNOWN to be served in the tree archive
+_SIGNER = "/rec/src/awigos/kernel/signer.py"                      # a file KNOWN to be served in the tree archive
 
 
 @unittest.skipUnless(ON_BODY, "the body-shim corrections are provable only under the on-body 5b run")
@@ -45,12 +45,12 @@ class TestServeCorrections(unittest.TestCase):
             self.assertTrue(fh.read(4))
         # a LEGIT go-up that stays inside the tree resolves to the same file (CPython reaches signer.py
         # exactly this way: os.path.dirname(__file__) == /rec/tests, joined with '..')
-        with open("/rec/tests/../src/kernel/signer.py", "rb") as fh:
+        with open("/rec/tests/../src/awigos/kernel/signer.py", "rb") as fh:
             self.assertTrue(fh.read(4))
         # an ESCAPE above the served tree is refused (PLANT_FINDER_NO_ESCAPE clamps it -> this resolves
-        # to the SERVED src/kernel/signer.py and the open succeeds, redding this assertion)
+        # to the SERVED src/awigos/kernel/signer.py and the open succeeds, redding this assertion)
         with self.assertRaises(OSError):
-            open("/rec/../src/kernel/signer.py", "rb").close()
+            open("/rec/../src/awigos/kernel/signer.py", "rb").close()
 
     # ---- A2 — stat identity is a property of the FILE -------------------------------------------
     def test_a2_stat_identity_is_a_property_of_the_file(self):

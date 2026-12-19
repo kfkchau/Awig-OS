@@ -1,11 +1,11 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: build-tooling · machine register.
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: build-tooling · machine register.
 # The four-number benchmark drivers' shared helpers (C7 P8): locate the repo, put the measurement
 # functions on the path, and read/write the evidence tree. Measurement only (A6): reads acts that
 # already exist and writes figures out; changes no core. Full declaration: SCOPE-STATEMENT.md.
 """Shared plumbing for the C7 P8 benchmark drivers.
 
 The MEASUREMENT logic lives in tests/test_c7_p8_numbers.py (so the identical code runs on BOTH
-performers — on the Linux carrier here, and on gov-os's own core via LEDGER mode). This module only
+performers — on the Linux carrier here, and on Awig OS's own core via LEDGER mode). This module only
 locates that code, and reads/writes the evidence directory the digest consumes.
 """
 

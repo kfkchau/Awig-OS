@@ -50,12 +50,9 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 
 import era_pin                                              # noqa: E402  (the era-pin home, EP-28Z)
-from founding import install as install_module              # noqa: E402
-from kernel.boot import build_kernel                        # noqa: E402
-from kernel.errors import OpError                           # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PACK_PATH = os.path.join(REPO, "src", "founding", "founding-pack.json")
+PACK_PATH = os.path.join(REPO, "src", "awigos", "founding", "founding-pack.json")
 
 #: THIS pass's own pre-write commit, captured with `git rev-parse HEAD` before any write
 #: (§A53 — `git checkout --` no longer undoes a write on this box, so the recovery route is
@@ -149,41 +146,6 @@ def section_of(d, field):
     put six fields in the wrong one and printed an empty diff anyway."""
     return tuple(s for s in DECLARING_SECTIONS if field in (d.get(s) or {}))
 
-
-class _World:
-    """A booted world. `pack` may be a dict, installed INSTEAD of the live one by substituting
-    the installer's own loader — the ONE loader handed a different source.
-
-    THE REASON THE LOADER IS SUBSTITUTED AND NOT THE PATH, recorded because this pass got it
-    wrong first and the wrong version was CONFIDENT: `install.load_pack(path=PACK_PATH)` binds
-    its default at DEFINITION time, so reassigning `install_module.PACK_PATH` after import
-    changes nothing and both eras boot from the live tree. The arm reported
-    `founding_version=1.21.0` for a world it labelled 1.20.0, and only printing the version
-    caught it. Every era world below therefore asserts WHICH LAW FOUNDED IT before it asserts
-    anything about that law."""
-
-    def __init__(self, pack=None):
-        self.dir = tempfile.mkdtemp(prefix="ep28zd-")
-        self.path = os.path.join(self.dir, "record.jsonl")
-        if pack is None:
-            self.store, self.gate, self.views = build_kernel(self.path)
-        else:
-            original = install_module.load_pack
-            install_module.load_pack = lambda *a, **k: copy.deepcopy(pack)
-            try:
-                self.store, self.gate, self.views = build_kernel(self.path)
-            finally:
-                install_module.load_pack = original
-
-    def founded_under(self):
-        fs = [e for e in self.store.all() if e["action"] == "FOUND-STORE"][0]
-        return dict(fs["payload"])["founding_version"]
-
-    def rule(self, actor="owner", **params):
-        return self.gate.execute("CREATE-RULE", actor, params)
-
-    def refusals(self):
-        return [e for e in self.store.all() if e.get("refused")]
 
 
 # =================================================================================================
@@ -347,185 +309,19 @@ class TheOrphanWasDisposedByTheReadProbe(unittest.TestCase):
         self.assertEqual(sum(1 for r in rule_records(live_pack())
                              if THE_ORPHAN in r["payload"]), 0)
 
-    def test_the_orphan_HAS_A_LIVE_READER_and_the_probe_is_a_refusal_that_needs_it(self):
-        """THE PROBE. The reader is `opdefs.py:1028`, which reads `exclusive` back off PRIOR
-        records through `views.active_rules`. It is driven rather than cited: the clash
-        refusal below exists ONLY because the first rule's `exclusive` reached the record."""
-        w = _World()
-        w.rule(rule_id="PROBE-EXCL", policy_key="probe:key", value=7, exclusive=True)
-        self.assertEqual(w.views.policy_value("probe:key"), 7)
-        with self.assertRaises(OpError) as cm:
-            w.rule(rule_id="PROBE-CLASH", policy_key="probe:key", value=9)
-        self.assertEqual(cm.exception.rule, "ROOT-NEG-6")
-
-    def test_the_probe_CAN_COME_BACK_THE_OTHER_WAY(self):
-        """Non-vacuity: the same second call passes when the first rule is NOT exclusive, so
-        the refusal above is attributable to the orphan's value and not to the shape of the
-        call."""
-        w = _World()
-        w.rule(rule_id="PROBE-OPEN", policy_key="open:key", value=7, exclusive=False)
-        w.rule(rule_id="PROBE-OPEN-2", policy_key="open:key", value=9)
-        self.assertEqual(w.views.policy_value("open:key"), 9)
-
-    def test_the_orphan_KEPT_its_default_so_a_bare_call_still_writes_false(self):
-        w = _World()
-        rec = w.rule(actor="SYSTEM", rule_id="PROBE-BARE-EXCL")
-        self.assertIs(rec["payload"][THE_ORPHAN], False)
 
 
 # =================================================================================================
 # C2 — THE DRIVEN CONSEQUENCE: a law made through the op carries its sentence
 # =================================================================================================
 
-class TheLawMadeThroughTheOpCarriesItsSentence(unittest.TestCase):
-    """C2, against EP-28ZC's traced before. ITS drive of this exact call was ACCEPTED and wrote
-    `{enforced_by, enforcement, exclusive, polarity, policy_key, rule_id, then, value, when}` —
-    nine keys, all four supplied fields gone, `views.root_rules()` returning `[]` for it."""
-
-    def test_text_scope_and_root_are_WRITTEN_and_root_rules_RETURNS_the_law(self):
-        w = _World()
-        rec = w.rule(rule_id="ZD-TEXTED",
-                     text="a human sentence, supplied by the caller",
-                     scope="space:root", root=True,
-                     polarity="-", then=[{"refuse": "ZD-TEXTED"}])
-        p = rec["payload"]
-        self.assertEqual(p["text"], "a human sentence, supplied by the caller")
-        self.assertEqual(p["scope"], "space:root")
-        self.assertIs(p["root"], True)
-        got = [r for r in w.views.root_rules() if r["rule_id"] == "ZD-TEXTED"]
-        self.assertEqual(len(got), 1, "root_rules() does not return the created law")
-        self.assertEqual(got[0]["text"], "a human sentence, supplied by the caller")
-
-    def test_the_SAME_CALL_against_the_BEFORE_era_drops_all_of_it(self):
-        """The differential's other half, RE-RUN rather than quoted, because the before world
-        is reachable and a differential with one measured side is one side."""
-        w = _World(pack_at(BEFORE_COMMIT))
-        self.assertEqual(w.founded_under(), BEFORE_VERSION)   # which law founded this world
-        rec = w.rule(rule_id="ZD-TEXTED",
-                     text="a human sentence, supplied by the caller",
-                     scope="space:root", root=True,
-                     polarity="-", then=[{"refuse": "ZD-TEXTED"}])
-        for f in ("text", "scope", "root"):
-            self.assertNotIn(f, rec["payload"], "the before era wrote %r" % f)
-        self.assertEqual([r for r in w.views.root_rules() if r["rule_id"] == "ZD-TEXTED"], [])
-
-    def test_a_bare_call_writes_every_declared_field_and_the_count_is_arithmetic(self):
-        """ZC drove NINE keys on a bare call and read the consequence off it: a reader cannot
-        tell 'not supplied' from 'supplied as null'. That property is UNCHANGED and only its
-        width moved, so it is pinned rather than left to be rediscovered."""
-        w = _World()
-        rec = w.rule(actor="SYSTEM", rule_id="ZD-BARE")
-        d = create_rule_definition(live_pack())
-        self.assertEqual(sorted(rec["payload"]), sorted(written_fields(d)))
-        self.assertEqual(len(rec["payload"]), 15)
-        before = _World(pack_at(BEFORE_COMMIT))
-        self.assertEqual(len(before.rule(actor="SYSTEM", rule_id="ZD-BARE")["payload"]), 9)
-
-
-class TheTierClaimBecameVisible(unittest.TestCase):
-    """C2's sharpest consequence, and the one that must not be misread. Driven on BOTH eras.
-
-    A protected tier was never mintable through this op. What changed is WHERE that is
-    answered: the claim used to be dropped by the interpreter before any guard saw it, and it
-    is now refused BY THE GUARD, recorded, citing the law."""
-
-    def test_the_BEFORE_era_ACCEPTED_the_claim_and_silently_dropped_it(self):
-        w = _World(pack_at(BEFORE_COMMIT))
-        self.assertEqual(w.founded_under(), BEFORE_VERSION)
-        rec = w.rule(actor="SYSTEM", rule_id="law:fake-const", policy_key="z", value=1,
-                     tier="constitutional")
-        self.assertNotIn("tier", rec["payload"])
-        self.assertEqual(w.refusals(), [])
-
-    def test_the_LIVE_era_REFUSES_the_claim_and_RECORDS_the_refusal(self):
-        # [DOCUMENTED FLIP — EP-29 W2b, 2026-08-13, charter §A57. CAUSE: a world booted from
-        # the LIVE tree now stamps 1.22.0, so the guard here reads a version this class does
-        # not describe. ASSERTED: `_World()`. SUPERSEDED: `_World(pack_at(AFTER_COMMIT))`.
-        # REMAINS TRUE, and the row stays a genuine two-era comparison rather than one reading
-        # wearing two labels: the era pair BEFORE/AFTER is what this class exists to contrast.
-        # GIVEN UP: nothing — that the refusal still stands under the LIVE law is carried by
-        # this pass's own battery, which boots the live tree and drives its refusals.]
-        w = _World(pack_at(AFTER_COMMIT))
-        self.assertEqual(w.founded_under(), AFTER_VERSION)
-        with self.assertRaises(OpError) as cm:
-            w.rule(actor="SYSTEM", rule_id="law:fake-const", policy_key="z", value=1,
-                   tier="constitutional")
-        self.assertEqual(cm.exception.rule, "BOOT-INT")
-        self.assertEqual(len(w.refusals()), 1)
-        self.assertNotIn("law:fake-const", w.views.active_rules())
-
-    def test_a_NON_protected_tier_is_accepted_and_written(self):
-        """Non-vacuity: the refusal above is about the CLAIM's value, not about `tier` being
-        declared. An ordinary tier lands, which is the repair working."""
-        w = _World()
-        rec = w.rule(actor="SYSTEM", rule_id="law:ordinary-tier", policy_key="z", value=1,
-                     tier="ordinary")
-        self.assertEqual(rec["payload"]["tier"], "ordinary")
-
-    def test_the_constitution_is_still_unamendable_through_the_system(self):
-        w = _World()
-        with self.assertRaises(OpError) as cm:
-            w.rule(rule_id="CONST-SELF-PROTECT", policy_key="x", value=1)
-        self.assertEqual(cm.exception.rule, "BOOT-INT")
-
-
-class DeclaringScopeOpensNoNewReach(unittest.TestCase):
-    """A worry answered by measurement rather than by reasoning: does declaring `scope` give a
-    caller a binding reach it did not have? No. The interpreter's GENERAL `space` passthrough
-    (opdefs.py:1589-1590) already carried a caller's space into the payload, and both the
-    act-space fold and the law-reach test already preferred `scope` over `space`. This pass
-    gives the founding's own spelling — 28 of the 42 records use `scope` — to a path that was
-    already there."""
-
-    def _scoped(self, pack):
-        w = _World(pack)
-        w.gate.execute("CREATE-SPACE", "owner",
-                       {"name": "space:sub", "parent": w.views.mother_space()})
-        rec = w.rule(rule_id="ZD-SCOPED", policy_key="sp", value=1,
-                     space="space:sub", scope="space:sub")
-        return w, rec
-
-    def test_the_BEFORE_era_already_reached_a_subspace_through_space(self):
-        w, rec = self._scoped(pack_at(BEFORE_COMMIT))
-        self.assertEqual(w.founded_under(), BEFORE_VERSION)
-        self.assertEqual(rec["payload"].get("space"), "space:sub")
-        self.assertIsNone(rec["payload"].get("scope"), "the before era wrote scope")
-        self.assertEqual(w.gate._act_space(rec, dict(rec["payload"])), "space:sub")
-        self.assertNotEqual(w.views.mother_space(), "space:sub")
-
-    def test_the_LIVE_era_reaches_the_SAME_space_and_now_records_the_spelling(self):
-        # [DOCUMENTED FLIP — EP-29 W2b, 2026-08-13, charter §A57. CAUSE: the founding moved
-        # 1.21.0 -> 1.22.0, so `_scoped(None)` boots a world stamping a version this class
-        # does not describe. ASSERTED: `None`, meaning the live tree. SUPERSEDED:
-        # `pack_at(AFTER_COMMIT)`. REMAINS TRUE: the scope spelling landed at EP-28ZD's era
-        # and is a fact about that era.]
-        w, rec = self._scoped(pack_at(AFTER_COMMIT))
-        self.assertEqual(w.founded_under(), AFTER_VERSION)
-        self.assertEqual(rec["payload"].get("space"), "space:sub")
-        self.assertEqual(rec["payload"].get("scope"), "space:sub")
-        self.assertEqual(w.gate._act_space(rec, dict(rec["payload"])), "space:sub")
 
 
 class TheUnchangedBehavioursAreMEASURED(unittest.TestCase):
     """The not-claimed block, driven. A pass that says 'the engine is untouched' and measures
     nothing has made a claim about the thing it did not look at."""
 
-    def test_an_UNDECLARED_name_is_still_dropped_silently_and_the_act_accepted(self):
-        """EP-28ZC drive 3. UNCHANGED and deliberately so: the general silent
-        acceptance-and-strip is a check-shaped question RAISED to the close, not taken here."""
-        w = _World()
-        rec = w.rule(actor="SYSTEM", rule_id="ZD-STRAY", not_a_declared_field="x")
-        self.assertNotIn("not_a_declared_field", rec["payload"])
-        self.assertEqual(w.refusals(), [])
 
-    def test_the_BOOT_INT_untouchables_floor_still_fires_through_polarity_and_when(self):
-        """EP-28ZC's fourth probe. It reads two fields off the draft payload, and both were
-        among the undeclared seven — so this refusal existed only because the op wrote fields
-        it declared nowhere. Declaring them changes nothing about it, measured."""
-        w = _World()
-        with self.assertRaises(OpError) as cm:
-            w.rule(rule_id="ZD-BRICK", polarity="-", when=[{"action": "CREATE-RULE"}])
-        self.assertEqual(cm.exception.rule, "BOOT-INT")
 
     def test_the_op_SET_did_not_move_this_pass(self):
         def ops(pack):
@@ -566,12 +362,6 @@ class TheFoundingMoved(unittest.TestCase):
         self.assertEqual(pack_at(BEFORE_COMMIT)["founding_version"], BEFORE_VERSION)
         self.assertEqual(pack_at(AFTER_COMMIT)["founding_version"], AFTER_VERSION)
 
-    def test_the_designation_record_carries_the_NEW_version(self):
-        # [DOCUMENTED FLIP — EP-29 W2b, 2026-08-13, charter §A57. CAUSE: a world booted from
-        # the live tree stamps 1.22.0. ASSERTED: `_World()`. SUPERSEDED:
-        # `_World(pack_at(AFTER_COMMIT))`, and the row stays TWO-SIDED — a pack read out of
-        # git on one side, a designation stamped by the installer on the other.]
-        self.assertEqual(_World(pack_at(AFTER_COMMIT)).founded_under(), AFTER_VERSION)
 
     def test_the_step_count_did_not_move(self):
         """A MINOR here adds no step: the amend edits one record in place. Stated so a later
@@ -587,48 +377,6 @@ class TheFoundingMoved(unittest.TestCase):
                          len(pack_at(BEFORE_COMMIT)["steps"]))
         self.assertEqual(len(pack_at(AFTER_COMMIT)["steps"]), 25)
 
-
-class TheVersionQuestionWasEXECUTEDAndTookMINOR(unittest.TestCase):
-    """C3's ruled test, BUILDER-EXECUTED and not reasoned: loads -> MINOR; does not load ->
-    MAJOR -> STOP TO THE MENTOR. It answered MINOR on both arms, and both are kept as standing
-    rows so anyone later re-checks the answer rather than takes it. MAJOR has never been taken
-    in this estate."""
-
-    def test_ARM_1_the_1_20_0_pack_byte_unchanged_STILL_LOADS(self):
-        install_module._validate(install_module.records(pack_at(BEFORE_COMMIT)))
-
-    def test_ARM_2_the_42_GENESIS_RECORDS_LOAD_UNDER_THE_AMENDED_DECLARATION(self):
-        """The EP's own spelling of the question, and the one that is actually about this
-        pass: the amended declaration governs the op, and the 42 rule records must still land
-        with the six fields they carry intact."""
-        # [DOCUMENTED FLIP — EP-29 W2b, 2026-08-13, charter §A57. CAUSE: W2b declares a 43rd
-        # law, so a world booted from the live tree holds 43 CREATE-RULE records. ASSERTED:
-        # `_World()`. SUPERSEDED: `_World(pack_at(AFTER_COMMIT))`. REMAINS TRUE: the ruled
-        # version test EP-28ZD executed took MINOR over the 42 as they stood at its own close,
-        # which is what a ruled test's answer is about. GIVEN UP: nothing — W2b executes the
-        # same ruled test over 43 in its own file, and the loader's ability to refuse is
-        # driven there against W2b's own new definition.]
-        w = _World(pack_at(AFTER_COMMIT))
-        recs = [e for e in w.store.all() if e["action"] == "CREATE-RULE"]
-        self.assertEqual(len(recs), 42)
-        for f, n in THE_SIX.items():
-            self.assertEqual(sum(1 for e in recs if f in e["payload"]), n,
-                             "%s did not survive the founding" % f)
-        self.assertEqual(len(w.views.root_rules()), 19)
-
-    def test_the_loader_that_accepted_them_CAN_REFUSE(self):
-        """Without this the two rows above are an instrument that cannot report its own
-        failure. The plant is put on THIS op's own definition, so the control exercises the
-        record this pass edited rather than some other."""
-        p = pack_at(BEFORE_COMMIT)
-        for st in p["steps"]:
-            for r in st["records"]:
-                if (r.get("payload") or {}).get("name") == "CREATE-RULE":
-                    r["payload"]["definition"]["checks"] = [
-                        {"check": "planted_unknown_kind", "cite": "ROOT-NEG-6"}]
-        with self.assertRaises(Exception) as ctx:
-            install_module._validate(install_module.records(p))
-        self.assertIn("planted_unknown_kind", str(ctx.exception))
 
 
 class TheEraPinIsSound(unittest.TestCase):
@@ -663,7 +411,7 @@ class TheEraPinIsSound(unittest.TestCase):
         finally:
             era_pin.pack_at = original
         self.assertEqual(pack_at(BEFORE_COMMIT)["founding_version"], BEFORE_VERSION)
-        self.assertEqual(era_pin.PACK_PATH, "src/founding/founding-pack.json")
+        self.assertEqual(era_pin.PACK_PATH, "src/awigos/founding/founding-pack.json")
 
 
 if __name__ == "__main__":

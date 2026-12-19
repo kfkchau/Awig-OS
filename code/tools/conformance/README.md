@@ -1,4 +1,4 @@
-<!-- gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: conformance-harness · Vocabulary is OS-architecture per OS textbooks and the seL4/gVisor literature (kernel, syscall, capability, permission, memory protection). NON-GOAL: no offensive capability of any kind; defines record, gate, view, and kernel-conformance only. Full declaration: SCOPE-STATEMENT.md. -->
+<!-- Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: conformance-harness · Vocabulary is OS-architecture per OS textbooks and the seL4/gVisor literature (kernel, syscall, capability, permission, memory protection). NON-GOAL: no offensive capability of any kind; defines record, gate, view, and kernel-conformance only. Full declaration: SCOPE-STATEMENT.md. -->
 <!-- doc: class=CANON status=LIVE supersedes=- superseded-by=- verified=2026-07-26 -->
 # The conformance harness — the campaign's standing instrument (EP-24)
 
@@ -149,3 +149,17 @@ are driven inside a primary's step list, and 34 are not driven at all — each o
 those with a written reason. Eight primaries are marked DISPUTED, where faithful
 mechanization needs a judgment design/10 does not settle; the map's words are
 encoded as written and the question is raised, never resolved here.
+
+## Standing censuses beside the harness
+
+Not every instrument in this tree is a design/10 row. A few stand-alone census
+scripts read a record (or the founding pack) and report a finding by function,
+never by attack — each documented at its own top of file:
+
+- `marker_census.py` — C8 P12 / P12b: every CREATE-RULE row's self-declared
+  `policy_key` (`held_stage`, `adopts_received_rule`, `auto_adopt_parent_rules`,
+  and every other `policy_value(...)` reader anywhere in `src/`, found by the
+  read it performs — not by which folder it lives in) classified RECOGNISED (by
+  reader, file:line) or UNRECOGNISED (a finding, nearest marker named when
+  close). Recognised set computed each run, never stored.
+  `python3 -m tools.conformance.marker_census --pack`.

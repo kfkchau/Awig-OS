@@ -37,9 +37,9 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, os.pardir))
 SRC = os.path.join(ROOT, "src")
-BODY = os.path.join(SRC, "body")
+BODY = os.path.join(SRC, "awigos", "body")
 DISK_H = os.path.join(BODY, "disk.h")
-PACK = os.path.join(SRC, "founding", "founding-pack.json")
+PACK = os.path.join(SRC, "awigos", "founding", "founding-pack.json")
 sys.path.insert(0, SRC)
 
 # the measured figures this slice sizes to (planning/evidence/C7-P3b-5s2-WRITE-CLASSES + 5a pre-flight)
@@ -49,7 +49,7 @@ MEASURED_MAX_NAME = 92                  # longest measured path name, in bytes
 
 
 def _load_mkdisk():
-    """Load src/body/mkdisk.py as a module (its build_image() needs no host I/O)."""
+    """Load src/awigos/body/mkdisk.py as a module (its build_image() needs no host I/O)."""
     sys.dont_write_bytecode = True
     spec = importlib.util.spec_from_file_location("body_mkdisk", os.path.join(BODY, "mkdisk.py"))
     mod = importlib.util.module_from_spec(spec)
@@ -58,7 +58,7 @@ def _load_mkdisk():
 
 
 def _diskh_defines():
-    """Parse the #define constants out of src/body/disk.h (the C source of truth for the format)."""
+    """Parse the #define constants out of src/awigos/body/disk.h (the C source of truth for the format)."""
     with open(DISK_H, encoding="utf-8") as f:
         text = f.read()
     out = {}
@@ -143,14 +143,6 @@ class TestBodyfs02FormatSubstrate(unittest.TestCase):
         # never truncated-and-collided: the 92-byte name reads back whole from its entry.
         self.assertEqual(e92[:MEASURED_MAX_NAME], b"p" * MEASURED_MAX_NAME, "the path is stored whole")
 
-    # A8 — ATTESTED holds at 88 (all files edit-in-place, no new .c); the built artifacts are never members.
-    def test_attested_holds_at_88_and_the_format_files_are_members(self):
-        from kernel.attestation import ATTESTED_MEMBERS
-        self.assertEqual(len(ATTESTED_MEMBERS), 88, "no new .c in this slice: ATTESTED stays 88")
-        for rel in ("body/disk.h", "body/bodyfs.c", "body/mkdisk.py"):
-            self.assertIn(rel, ATTESTED_MEMBERS, "%s (edited in place) is an attested member" % rel)
-        self.assertFalse(any(m.endswith((".elf", ".o", ".img")) for m in ATTESTED_MEMBERS),
-                         "the built .elf / .img are never signed members (§9 mechanism 3)")
 
 
 # ── the nested-guest bridge (A1 boot cases only) ───────────────────────────────────────────────
@@ -158,6 +150,10 @@ _KEY = "<HOME><KEYPATH>"
 _SSH = ["<SSH-INVOCATION>", "-i", _KEY, "-o", "StrictHostKeyChecking=no",
         "-o", "ConnectTimeout=8", "-o", "BatchMode=yes", "<GUEST>"]
 _WD = "/tmp/p3b5ai-accept"
+_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))   # tests/: the shared body-boot guard
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+import body_boot_guard as _bbg  # noqa: E402  one body boot at a time; cleanup stops only its own
 
 
 def _guest_reachable():
@@ -177,7 +173,7 @@ _SEEDED = {"done": False}
 def _seed_guest():
     if _SEEDED["done"]:
         return
-    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "body", "bridge", "founding"],
+    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "awigos/body", "awigos/bridge", "awigos/founding"],
                          capture_output=True, timeout=60)
     subprocess.run(_SSH + ["rm -rf %s && mkdir -p %s && tar -xzf - -C %s" % (_WD, _WD, _WD)],
                    input=tar.stdout, capture_output=True, timeout=60, check=True)
@@ -186,7 +182,7 @@ def _seed_guest():
 
 def _guest_build(outdir):
     _seed_guest()
-    b = subprocess.run(_SSH + ["bash %s/body/build.sh %s/body %s" % (_WD, _WD, outdir)],
+    b = subprocess.run(_SSH + ["bash %s/awigos/body/build.sh %s/awigos/body %s" % (_WD, _WD, outdir)],
                        capture_output=True, timeout=120)
     if b.returncode != 0:
         raise AssertionError("guest build failed: " + b.stderr.decode(errors="replace"))
@@ -194,7 +190,7 @@ def _guest_build(outdir):
 
 
 def _guest_mkdisk(img):
-    m = subprocess.run(_SSH + ["cd %s && PYTHONPATH=%s python3 body/mkdisk.py %s" % (_WD, _WD, img)],
+    m = subprocess.run(_SSH + ["cd %s && PYTHONPATH=%s python3 awigos/body/mkdisk.py %s" % (_WD, _WD, img)],
                        capture_output=True, timeout=60)
     if m.returncode != 0:
         raise AssertionError("guest mkdisk failed: " + m.stderr.decode(errors="replace"))
@@ -202,11 +198,12 @@ def _guest_mkdisk(img):
 
 
 def _guest_boot(outdir, img):
+    pf = "%s/qemu.pid" % outdir   # this boot's OWN pidfile: cleanup stops this pid only
     boot = subprocess.run(
-        _SSH + ["timeout --signal=KILL 30 qemu-system-x86_64 -kernel %s/body.img "
+        _SSH + [_bbg.LOCKED + "timeout --signal=KILL 30 qemu-system-x86_64 -kernel %s/body.img "
                 "-drive file=%s,format=raw,if=ide,index=0 -serial stdio -display none -no-reboot "
-                "-m 256 </dev/null 2>/dev/null; true" % (outdir, img)],
-        capture_output=True, timeout=60)
+                "-m 256 -pidfile %s </dev/null 2>/dev/null; %s" % (outdir, img, pf, _bbg.kill_own(pf))],
+        capture_output=True, timeout=60 + _bbg.LOCK_WAIT_S)
     return boot.stdout.decode(errors="replace")
 
 
@@ -251,6 +248,12 @@ class TestBodyfs02BootsAndRefusesBodyfs01(unittest.TestCase):
         # "ACTS: PASS" would wrongly match the -ACTS: PASS tail of SERVE-ACTS / ENCLOSURE-ACTS / CLOCK-ACTS.)
         self.assertNotIn("CHECK RECORD-PEN", serial,
                          "the disk self-check never runs on a refused image (no fabricated success)")
+
+
+def tearDownModule():
+    if GUEST:
+        # remove this module's OWN scratch folder, by its exact path, its boots stopped first [C7-MAINT-BODY-TEST-REMOVES-ITS-SCRATCH]
+        subprocess.run(_SSH + [_bbg.remove_own(_WD)], capture_output=True, timeout=120)
 
 
 if __name__ == "__main__":

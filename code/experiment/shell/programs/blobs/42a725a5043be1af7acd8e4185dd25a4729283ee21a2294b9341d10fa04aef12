@@ -1,0 +1,1 @@
+a step is decided only by an actor of its class and never by the actor who raised the request; only that actor resends it; the program refuses these last, so that the law may take them at MR-2

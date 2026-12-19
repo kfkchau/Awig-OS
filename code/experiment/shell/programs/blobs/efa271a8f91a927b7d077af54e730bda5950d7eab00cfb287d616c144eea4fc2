@@ -1,0 +1,1 @@
+a grid of cells x 1..21 and y 1..13 (as many as the maze has): a room stands at every even x and even y, a wall at every other cell until the carve opens it

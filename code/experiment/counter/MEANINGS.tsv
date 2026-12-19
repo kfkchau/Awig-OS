@@ -1,0 +1,28 @@
+# MEANINGS of the counter: each is built from atoms of tools/constitution/words.py in ONE hop (built_from names atoms W.. and C.. only, never another meaning).
+# columns, with a tab between: term, built_from (atom ids, space between), reading (the function of counter/readings.py), in_the_program
+[MEANINGS]
+NUMBER	W07	number	the whole number a mark (digits, with a minus mark before them or none) stands for at the measure 1, read by the unit; a mark that names no dot is refused
+UNIT-NAME	W07	unit_name	the name of a unit: a quality (a word such as glass or km) that the unit atom takes; it changes no length
+MORE	W08	more	the amount and n steps more: the atom's op sum
+LESS	W08	less	the amount less n: the atom's op difference, n given first
+LEFT	W08	left	what is left of a counter: the limit less the amount, the atom's op difference
+ABOVE-ZERO	W01 W08	above_zero	a number is above zero when the atom's op direction gives its first member the same as 1
+OVER	W01 W08	below_zero	a difference is below zero (a counter over its limit, an amount less than a take) when the op direction's first member is the same as the direction of one step toward the origin
+FULL	W01	full	a counter is full when its amount is the same as its limit (distinction 0)
+SAME	W01	same	two things are the same when their distinction is 0
+SAME-WORD	W01	same_word	which line a typed word names: the row of the table whose word has distinction 0 from the typed one
+KIND-IS	W01	is_kind	a thing is of a kind when its kind is the same as that kind
+TALLY	W08	tally	the count of a list of things that are each named once; the count of no thing is the origin
+NEXT-NUMBER	W08	next_number	the number and one step: the number of the next typed line
+REFUSALS	W01	refusals	the line reports that hold a cell on the reason field
+CHANGED	W01	changed	the cell rows on the amount field written at another line than the birth of their counter: one for each allowed add or take
+
+# The words a person types: word, term (a meaning above, or a command), what (the handler)
+[WORDS]
+new	NUMBER	new
+add	MORE	add
+take	LESS	take
+show	LEFT	show
+all	-	all
+end	-	end
+q	-	q

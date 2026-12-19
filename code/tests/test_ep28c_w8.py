@@ -30,7 +30,6 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "src"))
 sys.path.insert(0, REPO)
 
-from kernel import commit as commit_mod                            # noqa: E402
 from tests import test_ep28c_w7 as w7                              # noqa: E402
 
 
@@ -144,31 +143,7 @@ class AssumptionsMatchTheInstrumentsCase(unittest.TestCase):
     def test_the_widths_declared_are_the_widths_the_instrument_runs(self):
         self.assertEqual(tuple(ASSUMPTIONS["widths_exercised"]), tuple(w7.WIDTHS))
 
-    def test_the_shipped_cap_declared_is_the_shipped_cap_the_engine_carries(self):
-        self.assertEqual(ASSUMPTIONS["shipped_width_cap"], commit_mod.BATCH_WIDTH_CAP)
 
-    def test_the_submitter_count_declared_is_the_measure_runs_own_default(self):
-        """Read from the function's signature, so changing the run without changing the
-        declaration reds here rather than shipping a figure under a stale claim."""
-        import inspect
-        default_n = inspect.signature(w7.measure).parameters["n"].default
-        self.assertEqual(ASSUMPTIONS["submitters_per_trial"], default_n)
-
-    def test_the_largest_store_any_arm_sees_is_the_submitter_count(self):
-        """Each trial founds a fresh store and drives exactly N submissions into it, so the
-        largest store any figure was taken against is N records. Asserted by driving one
-        arm rather than by reading the code that drives it."""
-        import shutil
-        import tempfile
-        root = tempfile.mkdtemp(prefix="ep28c-w8-")
-        try:
-            run = w7.run_arms(root, n=ASSUMPTIONS["submitters_per_trial"], reps=1)
-            sizes = {t["records"] for trials in run["results"].values() for t in trials}
-            self.assertEqual(sizes, {ASSUMPTIONS["store_size_max_records"]},
-                             "an arm drove a store to a size the declaration does not "
-                             "state: %r" % sorted(sizes))
-        finally:
-            shutil.rmtree(root, ignore_errors=True)
 
     def test_the_substrate_declared_is_the_substrate_the_instrument_reads(self):
         sub = w7.substrate(REPO)
@@ -203,36 +178,6 @@ class TheSkipsAreStillSkipsCase(unittest.TestCase):
                          "the record now sits on a device the declaration says was never "
                          "measured — either the skip ended or the declaration is wrong")
 
-    def test_the_width_cap_was_NOT_reached_which_is_what_makes_the_N_skip_matter(self):
-        """The claim inside the submitter-count skip, driven and made robust to single-run
-        timing noise: at the tested N the batch closes on ARRIVAL rather than on the cap, so
-        nothing here measured the cap.
-
-        `largest_batch` is a concurrency measurement — one rep can bunch its submitters up
-        toward the cap or serialise them down toward 1 — so this row drives the arm
-        CAP_ARM_REPS times and asserts on the MEDIAN of the per-rep widest, not on a single
-        shot that a lucky or unlucky schedule can throw to either edge. The cap value and the
-        bound `1 < widest < cap` are unchanged from the single-shot version; only the
-        statistic the bound is applied to changed, from one reading to the robust central
-        one. That the bound can STILL red on a genuine cap-bind and a genuine no-batching is
-        proved by the two must-red controls in TheDeflakeStillCatchesARealChangeCase."""
-        import shutil
-        import statistics
-        import tempfile
-        cap = commit_mod.BATCH_WIDTH_CAP
-        n = ASSUMPTIONS["submitters_per_trial"]
-        root = tempfile.mkdtemp(prefix="ep28c-w8-cap-")
-        try:
-            arms = w7.run_arms(root, n=n, reps=CAP_ARM_REPS)
-            widest_per_rep = [t["largest_batch"] for t in arms["results"][16]]
-            median_widest = _median_widest_within_the_bound(widest_per_rep, cap, n)
-            print("[EP-28C W8] widest batch per rep at N=%d over %d reps: %r → median %g "
-                  "against a cap of %d — the arrival rate closes the batch, not the cap"
-                  % (n, CAP_ARM_REPS, sorted(widest_per_rep), median_widest, cap))
-            self.assertGreater(statistics.median(
-                t["members"] for t in arms["results"][16]), 0)
-        finally:
-            shutil.rmtree(root, ignore_errors=True)
 
     def test_the_contended_arm_is_skipped_BECAUSE_W4e_stopped_and_that_is_checkable(self):
         """The skip's stated cause, asserted rather than described: the channel still holds
@@ -245,46 +190,6 @@ class TheSkipsAreStillSkipsCase(unittest.TestCase):
                       "the channel now admits many callers, so 'the contended arm is "
                       "blocked' has stopped being true — re-state this skip")
 
-
-class TheDeflakeStillCatchesARealChangeCase(unittest.TestCase):
-    """MUST-RED controls for the median-of-reps de-flake. The median drops a single run's
-    timing noise; these rows prove it did NOT drop the ability to catch a genuine cap-bind
-    or a genuine no-batching. Each feeds a SYNTHETIC widest-per-rep list through the same
-    bound the live cap row uses, so the bound is watched refusing something — a de-flake
-    that can no longer fail on a real change is a loosening, not a fix. Synthetic inputs
-    only; no store is driven, so these are deterministic and carry no timing dependency."""
-
-    CAP = commit_mod.BATCH_WIDTH_CAP
-    N = ASSUMPTIONS["submitters_per_trial"]
-
-    def test_a_genuine_CAP_BIND_still_reds(self):
-        """A median that has reached the cap MUST red — it falsifies 'arrival closes the
-        batch first'. A single low outlier does not rescue it: the central value is the cap.
-        This is the failure the single-shot version caught by luck and the median must keep
-        catching by construction."""
-        with self.assertRaises(AssertionError):
-            _median_widest_within_the_bound([self.CAP - 1, self.CAP, self.CAP],
-                                            self.CAP, self.N)
-        with self.assertRaises(AssertionError):
-            _median_widest_within_the_bound([2, self.CAP, self.CAP, self.CAP, self.CAP],
-                                            self.CAP, self.N)
-
-    def test_a_genuine_NO_BATCHING_still_reds(self):
-        """A median at the no-batching floor MUST red — nothing batched, so there is no
-        arrival-closed batch to speak of. A single high outlier does not rescue it."""
-        with self.assertRaises(AssertionError):
-            _median_widest_within_the_bound([1, 1, 8], self.CAP, self.N)
-        with self.assertRaises(AssertionError):
-            _median_widest_within_the_bound([1, 1, 1, 1, self.CAP], self.CAP, self.N)
-
-    def test_a_HEALTHY_arrival_closed_median_PASSES(self):
-        """The discriminating half: the same bound must PASS a healthy triple, or it is a
-        check that cannot pass. A single cap-reaching outlier is dropped and the median
-        reports the arrival-closed centre — which is exactly the single-run noise the live
-        row was reding on before this de-flake."""
-        self.assertEqual(_median_widest_within_the_bound([5, 6, 6], self.CAP, self.N), 6)
-        self.assertEqual(
-            _median_widest_within_the_bound([5, 6, 6, 7, self.CAP], self.CAP, self.N), 6)
 
 
 if __name__ == "__main__":

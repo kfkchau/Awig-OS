@@ -1,0 +1,29 @@
+# MEANINGS of the snake game: each is built from atoms of tools/constitution/words.py in ONE hop (built_from names atoms W.. and C.. only, never another meaning).
+# columns, with a tab between: term, built_from (atom ids, space between), reading (the function of snake/readings.py), in_the_game
+[MEANINGS]
+BOARD	W10	board	the two place fields x and y, each a dimension of the classes kind with its range, read from the cells of the field things and built once a game
+PLACE	W10	place	a pair of marks, each read through its built field; the field refuses a mark outside what it declares
+PART	W01	part	a thing is a part when its kind is the kind part and its holder is the snake (the distinction tells it from neither)
+SNAKE-ORDER	W08	snake_order	the parts in the order of their slots on the counting line: the first born is slot 1
+HEAD	W08	head	the part in the last filled slot
+TAIL	W08	tail	the part in the first slot
+APPLE	W01	apple	a thing is an apple when its kind is the kind apple
+DIRECTION	W08	direction	an axis and the direction of a sign, as the atom for the direction of a sign gives it
+REVERSE	W01 W08	reverse	two directions are reverse when their axes are the same and their signs sum to zero
+NEXT-PLACE	W01 W08	next_place	one step on the axis of the direction: the sum of a mark and the step on that axis, the other mark unchanged
+ON-THE-BOARD	W10	on_the_board	the place is on the board when both fields take its marks; else the field's own words
+SAME-PLACE	W01	same_place	two places are the same place when the distinction between them is 0
+EAT	W01	eat	the next place and the apple are the same place
+BITE	W02	bite	the dot of the next place among the places of the living parts is not empty
+LENGTH	W08	length	the count of the living parts of the snake
+SCORE	W08	score	the count of the apples that ended
+NEXT-TICK	W08	next_tick	the sum of the tick and one step
+SPAN	W01 W06 W08	span	the marks of a segment of a line from its start to its stop, each the next of the one before
+NUMBER	W07	number	the whole number a mark (the text of a cell) stands for at the measure 1, read by the unit
+
+[DIRECTIONS]
+# constants of the game, as data: name, axis, sign (the sign is kept here so that no code holds a minus sign). y grows down, so up is a step against y.
+right	x	1
+left	x	-1
+down	y	1
+up	y	-1

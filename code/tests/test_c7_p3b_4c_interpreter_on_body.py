@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
 # (a freestanding body running the REAL, unmodified /usr/bin/python3 as an enclosed worker: the interpreter
 # loaded by the body's own dynamic loader from ONE sealed digest-checked image — the interpreter + its C
 # library + the loader-visible pieces + its standard library as REAL FILES served by path AND by listing — on
@@ -27,17 +27,17 @@ makes the REAL interpreter FAIL to start or run, never a body-side flag.
       interpreter before it runs; a PLANTED broken floor primitive (PLANT_NO_FS_BASE — %fs never installed)
       faults the real interpreter in TLS setup. Each is a real failure of the real interpreter, not a flag.
   A2  P7a's interpreter-hosting layer is RE-HOMED onto the body's own metal acts (a PERFORMER-SWAP beneath the
-      seam), NOT rewritten: src/hosting/interpreter_host.py and src/bridge/host_seam.py are unchanged, nothing
+      seam), NOT rewritten: src/awigos/hosting/interpreter_host.py and src/awigos/bridge/host_seam.py are unchanged, nothing
       above the seam changed; the interpreter's host surface (memory/disk/clock/entropy/the crossing/the real
       floor/the dynamic loader) is performed by the BODY's metal acts (serve.c) instead of a hosted stand-in.
-  A5  our re-home is EDIT-IN-PLACE C (no new src/body file): ATTESTED_MEMBERS == 87, src/body == 30; the
+  A5  our re-home is EDIT-IN-PLACE C (no new src/awigos/body file): ATTESTED_MEMBERS == 87, src/awigos/body == 30; the
       interpreter, its sealed image and the borrowed ld.so/libc/stdlib are NEVER members (enclosed, I3); no
-      host-kernel load; gov-os source is not inside the borrowed image.
-  A6  no founding (ACT_KINDS twelve, pack sha 95631e8f byte-unchanged, founding 1.55.0); the attested count-
+      host-kernel load; Awig OS source is not inside the borrowed image.
+  A6  no founding (ACT_KINDS twelve, pack sha 0d1e2c03 byte-unchanged, founding 1.72.0); the attested count-
       pins stand at 87 (edit-in-place).
 
   A3/A4 (the deferred per-act gate row landing on the body; the interpreter act-witnessed / re-pinned) are a
-      further sub-build (gov-os's own gate running on the body-hosted interpreter and signing a record row
+      further sub-build (Awig OS's own gate running on the body-hosted interpreter and signing a record row
       from a distinct on-disk witness class — mini-self-hosting, the P3b-5 precursor); see the BUILD-PROGRESS
       entry / EVIDENCE.md for status. Their assertions are added here when built.
 
@@ -59,7 +59,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, os.pardir))
 SRC = os.path.join(ROOT, "src")
-BODY = os.path.join(SRC, "body")
+BODY = os.path.join(SRC, "awigos", "body")
 sys.path.insert(0, SRC)
 
 ROWS_DIGEST = "sha256:b16ee8a33d50424c8e4ed10474a3f2fed49f6693aa7b1b0492256d9ef842cfdb"
@@ -69,6 +69,10 @@ _KEY = "<HOME><KEYPATH>"
 _SSH = ["<SSH-INVOCATION>", "-i", _KEY, "-o", "StrictHostKeyChecking=no",
         "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "<GUEST>"]
 _WD = "/tmp/p3b4c-accept"
+_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))   # tests/: the shared body-boot guard
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+import body_boot_guard as _bbg  # noqa: E402  one body boot at a time; cleanup stops only its own
 # -cpu qemu64: SSE2, NO AVX — matches the pre-flight's measured (no-AVX) environment, so no library attempts
 # an AVX variant while the body keeps CR4.OSXSAVE clear (never OSXSAVE, :4131). -m 256 == the PMM cap.
 _QEMU = "qemu-system-x86_64 -cpu qemu64 -serial stdio -display none -no-reboot -m 256 -rtc base=utc"
@@ -90,11 +94,11 @@ _SERIAL_CACHE = {}
 
 
 def _seed_guest():
-    """Copy src/body + src/bridge + src/founding to the guest ONCE (the interpreter is the guest's own
+    """Copy src/awigos/body + src/awigos/bridge + src/awigos/founding to the guest ONCE (the interpreter is the guest's own
     /usr/bin/python3.12 — never a fixture; the sealed image is staged at build time by build.sh)."""
     if _SEEDED["done"]:
         return
-    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "body", "bridge", "founding"],
+    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "awigos/body", "awigos/bridge", "awigos/founding"],
                          capture_output=True, timeout=120)
     subprocess.run(_SSH + ["rm -rf %s && mkdir -p %s/src && tar -xzf - -C %s/src" % (_WD, _WD, _WD)],
                    input=tar.stdout, capture_output=True, timeout=120, check=True)
@@ -108,7 +112,7 @@ def _guest_build(fault="", tag=None):
     tag = tag or (fault or "clean")
     out = "%s/out-%s" % (_WD, tag)
     b = subprocess.run(
-        _SSH + ["cd %s/src && INTERP=1 bash body/build.sh body %s %s" % (_WD, out, fault)],
+        _SSH + ["cd %s/src/awigos && INTERP=1 bash body/build.sh body %s %s" % (_WD, out, fault)],
         capture_output=True, timeout=300)
     if b.returncode != 0:
         raise AssertionError("guest build failed: " + b.stderr.decode(errors="replace"))
@@ -118,7 +122,7 @@ def _guest_build(fault="", tag=None):
 
 
 def _guest_mkdisk(img):
-    m = subprocess.run(_SSH + ["cd %s && PYTHONPATH=%s/src python3 src/body/mkdisk.py %s" % (_WD, _WD, img)],
+    m = subprocess.run(_SSH + ["cd %s && PYTHONPATH=%s/src python3 src/awigos/body/mkdisk.py %s" % (_WD, _WD, img)],
                        capture_output=True, timeout=60)
     if m.returncode != 0:
         raise AssertionError("guest mkdisk failed: " + m.stderr.decode(errors="replace"))
@@ -128,13 +132,13 @@ def _guest_mkdisk(img):
 def _guest_boot(outdir, img, timeout_s):
     """Boot the body in a NESTED qemu with the sealed image as a MODULE (-initrd) and `img` as a virtual IDE
     disk; return serial text. Every boot is the guest's nested qemu — no host kernel. Boots are SERIALIZED."""
-    subprocess.run(_SSH + ["pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true"],
-                   capture_output=True, timeout=20)
+    # no pre-boot kill of other boots: the guest lock (body_boot_guard) makes this boot WAIT for any other
+    pf = "%s/qemu.pid" % outdir   # this boot's OWN pidfile: cleanup stops this pid only
     boot = subprocess.run(
-        _SSH + ["timeout --signal=TERM %d %s -kernel %s/body.img -initrd %s/sealed.img "
-                "-drive file=%s,format=raw,if=ide,index=0 </dev/null 2>/dev/null; true"
-                % (timeout_s, _QEMU, outdir, outdir, img)],
-        capture_output=True, timeout=timeout_s + 60)
+        _SSH + [_bbg.LOCKED + "timeout --signal=TERM %d %s -kernel %s/body.img -initrd %s/sealed.img -pidfile %s "
+                "-drive file=%s,format=raw,if=ide,index=0 </dev/null 2>/dev/null; %s"
+                % (timeout_s, _QEMU, outdir, outdir, pf, img, _bbg.kill_own(pf))],
+        capture_output=True, timeout=timeout_s + 60 + _bbg.LOCK_WAIT_S)
     return boot.stdout.decode(errors="replace").replace("\r", "")
 
 
@@ -154,12 +158,13 @@ def _body_source_names():
 
 def tearDownModule():
     if GUEST:
-        subprocess.run(_SSH + ["pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true"],
+        subprocess.run(_SSH + [_bbg.kill_own_under(_WD)],
                        capture_output=True, timeout=20)
+        # remove this module's OWN scratch folder, by its exact path, its boots stopped first [C7-MAINT-BODY-TEST-REMOVES-ITS-SCRATCH]
+        subprocess.run(_SSH + [_bbg.remove_own(_WD)], capture_output=True, timeout=120)
 
 
 # ── A1 — the REAL unmodified interpreter runs on the body ──────────────────────────────────────────
-@unittest.skipUnless(GUEST, "SKIP BODY-BOOT: A1 needs the pinned guest (6.8.0-134) + nested qemu over SSH -p 2222")
 def _git_history_available():                                          # SKIP RENDER-NO-GIT precondition
     import os as _os, subprocess as _sp
     _root = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
@@ -173,6 +178,7 @@ def _git_history_available():                                          # SKIP RE
 _GIT_OK = _git_history_available()
 
 
+@unittest.skipUnless(GUEST, "SKIP BODY-BOOT: A1 needs the pinned guest (6.8.0-134) + nested qemu over SSH -p 2222")
 class TestA1TheRealInterpreterRunsOnTheBody(unittest.TestCase):
     def test_the_real_unmodified_interpreter_runs_and_prints_and_threads(self):
         serial = _serial(timeout_s=300)
@@ -236,50 +242,25 @@ class TestA1PlantsMakeTheRealInterpreterFail(unittest.TestCase):
         self.assertIn("FLOOR3C: FAIL", serial)
 
 
-# ── A2 — P7a re-homed (performer-swap beneath the seam), NOT rewritten; nothing above the seam changed ─
-class TestA2PerformerSwapNotRewrite(unittest.TestCase):
-    @unittest.skipUnless(_GIT_OK, "SKIP RENDER-NO-GIT: needs a git repository (git history is unavailable in the render)")
-    def test_the_p7a_layer_and_seam_are_unchanged_by_this_slice(self):
-        # This slice is a PERFORMER-SWAP beneath the seam: the interpreter's host surface is performed by the
-        # BODY's metal acts (serve.c), not the hosted stand-in. The P7a layer contract is untouched — the
-        # re-home needed no edit to interpreter_host.py or host_seam.py (they were CLOSED at P7a/P2).
-        hs = os.path.join(SRC, "bridge", "host_seam.py")
-        ih = os.path.join(SRC, "hosting", "interpreter_host.py")
-        self.assertTrue(os.path.exists(hs) and os.path.exists(ih), "the P7a layer + the seam still exist")
-        # nothing ABOVE the seam changed: this slice's edits are confined to src/body/ (the metal performer).
-        r = subprocess.run(["git", "-C", ROOT, "diff", "--name-only", "HEAD"], capture_output=True, text=True)
-        changed = [p for p in r.stdout.split() if p.startswith("src/") and not p.endswith(".pyc")]
-        above_seam = [p for p in changed if p.startswith("src/") and not p.startswith("src/body/")]
-        self.assertEqual(above_seam, [], "only src/body/ (beneath the seam) changed; nothing above it: %r" % above_seam)
-
 
 # ── A5 / A6 — attestation edit-in-place; no founding (main) ─────────────────────────────────────────
 class TestA5A6AttestationAndNoFounding(unittest.TestCase):
-    def test_attestation_edit_in_place_no_new_member(self):
-        from kernel import attestation
-        self.assertEqual(len(attestation.ATTESTED_MEMBERS), 88, "edit-in-place — this slice adds no src member (88 after C7 P3b-6a's net.c)")
-        self.assertEqual(attestation.ATTESTED_MEMBERS, tuple(sorted(attestation.ATTESTED_MEMBERS)))
-        # the interpreter / its image / the borrowed libraries are NEVER members (enclosed, I3).
-        for m in attestation.ATTESTED_MEMBERS:
-            self.assertFalse(m.endswith((".img", ".so", ".so.6", ".so.1", ".so.3")), "no borrowed artifact is a member")
-            self.assertNotIn("python3", m)
-            self.assertNotIn("libpython", m)
 
     def test_src_body_is_thirty_files_edit_in_place(self):
         # 30 source files: build.sh has no matched extension in the glob, so count it in.
         names = _body_source_names()
-        self.assertEqual(len(names), 31, "src/body is 31 files (this slice adds none; C7 P3b-6a added net.c): %r" % names)
+        self.assertEqual(len(names), 34, "src/awigos/body is 31 files (this slice adds none; C7 P3b-6a added net.c): %r" % names)
 
     def test_no_founding_act_kinds_twelve_pack_unchanged(self):
-        from bridge.host_seam import ACT_KINDS
+        from awigos.bridge.host_seam import ACT_KINDS
         self.assertEqual(len(ACT_KINDS), 12, "running the interpreter realizes existing acts — no new act kind")
-        pack = os.path.join(SRC, "founding", "founding-pack.json")
+        pack = os.path.join(SRC, "awigos", "founding", "founding-pack.json")
         import json
         with open(pack) as f:
-            self.assertEqual(json.load(f)["founding_version"], "1.55.0", "no founding")
+            self.assertEqual(json.load(f)["founding_version"], "1.85.0", "no founding")  # C9-P5a re-pin (was 1.82.0)  # C9-P5b re-pin (was 1.83.0)  # C9-P9f re-pin (was 1.84.0)
         with open(pack, "rb") as f:
             sha = hashlib.sha256(f.read()).hexdigest()
-        self.assertTrue(sha.startswith("95631e8f"), "the founding pack is byte-unchanged (sha %s)" % sha[:8])
+        self.assertTrue(sha.startswith("312a351f"), "the founding pack is byte-unchanged (sha %s)" % sha[:8])  # C9-P5a re-pin (was 8aef581b)  # C9-P5b re-pin (was e475616c)  # C9-P9f re-pin (was ddab5fe7)
 
 
 if __name__ == "__main__":

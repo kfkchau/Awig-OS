@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: conformance-harness ·
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: conformance-harness ·
 # Vocabulary is OS-architecture per OS textbooks and the seL4/gVisor literature.
 # NON-GOAL: no offensive capability of any kind; this file drives the documented
 # system-call ABI and reports what it returned. Full declaration: SCOPE-STATEMENT.md.
@@ -802,7 +802,7 @@ def run_row(row, scratch_root, record_file=None, hook=None):
 def main(argv):
     plan = json.load(open(argv[1], "r"))
     scratch_root = os.path.abspath(
-        plan.get("scratch") or tempfile.mkdtemp(prefix="govos-conf-")
+        plan.get("scratch") or tempfile.mkdtemp(prefix="awigos-conf-")
     )
     os.makedirs(scratch_root, exist_ok=True)
     rows_out = {}

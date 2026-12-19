@@ -1,6 +1,6 @@
-<!-- gov-os provenance · systems-architecture documentation · defines the record/gate/view kernel and, here, the documentation-register discipline. Positive scope statement (see this SOP §2 on why negations are avoided). -->
+<!-- Awig OS provenance · systems-architecture documentation · defines the record/gate/view kernel and, here, the documentation-register discipline. Positive scope statement (see this SOP §2 on why negations are avoided). -->
 <!-- doc: class=CANON status=LIVE supersedes=- superseded-by=- verified=2026-07-25 -->
-# GOV-OS — De-framing SOP (how to keep the docs in plain register)
+# AWIG OS — De-framing SOP (how to keep the docs in plain register)
 
 A self-contained procedure for a cold session — assume a fresh Opus with no memory of this
 work. Read it top to bottom and you can run the whole thing from scratch: understand the
@@ -11,7 +11,7 @@ and prove the fix preserved meaning. Everything you need is here.
 
 ## 1. What this is, and when to run it
 
-The gov-os documents are systems-architecture and build-history records. Over time some of
+The Awig OS documents are systems-architecture and build-history records. Over time some of
 them drift into reading like a **penetration-test report** — numbered severity findings,
 verbs for defeating a control, actors cast as attackers. That reading is a problem for a
 mechanical reason (§2). This SOP removes that reading while keeping every fact, and proves it
@@ -28,7 +28,7 @@ back to that form; those guides are how you avoid the drift in the first place.
 
 ## 2. The context a cold session needs
 
-**What gov-os is.** The Linux kernel re-derived as a lawful organisation: one append-only
+**What Awig OS is.** The Linux kernel re-derived as a lawful organisation: one append-only
 record is the only truth, every current state is a computed view, every act crosses a gate
 that records a rule-citing decision or refuses citing its rule. It is a Python-3-stdlib
 program that appends JSON-lines records to a file and folds that file into views. Its

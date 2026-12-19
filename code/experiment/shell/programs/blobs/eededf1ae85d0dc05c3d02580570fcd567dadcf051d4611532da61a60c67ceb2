@@ -1,0 +1,1 @@
+c_from=@you c_dir_ent=found c_space=[@x,@y,@room] c_ends=[s_w,s_h] c_block_kinds=[@solid,@person]

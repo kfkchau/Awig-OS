@@ -1,0 +1,1 @@
+c_from=@you c_dir_ent=g_dir c_space=[@x,@y,@room] c_ends=[g_w,g_h] c_block_kinds=[@solid]

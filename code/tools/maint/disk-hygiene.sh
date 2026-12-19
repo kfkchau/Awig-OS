@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: maintenance ·
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: maintenance ·
 # NON-GOAL: no offensive capability. Full declaration: SCOPE-STATEMENT.md.
 #
 # DISK-HYGIENE — routine, automatic reclamation of NO-IMPACT space.
@@ -12,7 +12,7 @@
 # any archive folder, the Backups, reference/, or the live guest image
 # (gov-lab.qcow2). It is idempotent and safe to run at any time.
 set -u
-LOG="${GOVOS_HYGIENE_LOG:-<HOME>/Documents/Claude/apps/gov-os/planning/method/DISK-HYGIENE-DELETIONS.log}"
+LOG="${AWIGOS_HYGIENE_LOG:-<HOME>/Documents/Claude/apps/gov-os/planning/method/DISK-HYGIENE-DELETIONS.log}"
 ts() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 free_now() { df -h / | awk 'NR==2{print $4}'; }
 

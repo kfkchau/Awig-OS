@@ -1,0 +1,1 @@
+a person's balance is what the person paid minus the parts the person shares, both computed at every read by the module sum-of (what a person paid: the cost of the bills the person is payer of; what a person owes: the portions of the shares the person holds) and never stored; above 0 is owed, below 0 owes, 0 is even

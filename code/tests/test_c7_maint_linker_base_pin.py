@@ -1,6 +1,6 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: build-tooling · machine register.
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: build-tooling · machine register.
 # The body's canonical program base 0x400000 is stated in TWO source places -- the C header's
-# CANONICAL_BASE (src/body/body.h) and the linker script's ASSERT base literal (src/body/linker.ld),
+# CANONICAL_BASE (src/awigos/body/body.h) and the linker script's ASSERT base literal (src/awigos/body/linker.ld),
 # whose own comment says it "mirrors body.h:71 CANONICAL_BASE". A linker script cannot include the C
 # header, so nothing holds the two equal: either can move alone and the drift is silent until a
 # boot-time collision. This test reads BOTH literals from their source files by shape (a regex over
@@ -14,7 +14,7 @@ A1  the CANONICAL_BASE literal (body.h) and the ASSERT base literal (linker.ld) 
     source by shape and asserted equal -- a plain collection + run is green.
 A2  either literal moved alone reds it -- the plant mutates one literal in an in-memory COPY of the
     file text (never the real source) in BOTH directions and shows the same comparison red each way.
-A3  nothing else moves -- this is a test under tests/, reading src/body read-only; no src edit, no
+A3  nothing else moves -- this is a test under tests/, reading src/awigos/body read-only; no src edit, no
     founding, ATTESTED unchanged, ACT_KINDS 12, no boot.
 """
 
@@ -23,8 +23,8 @@ import re
 import unittest
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_BODY_H = os.path.join(_REPO_ROOT, "src", "body", "body.h")
-_LINKER_LD = os.path.join(_REPO_ROOT, "src", "body", "linker.ld")
+_BODY_H = os.path.join(_REPO_ROOT, "src", "awigos", "body", "body.h")
+_LINKER_LD = os.path.join(_REPO_ROOT, "src", "awigos", "body", "linker.ld")
 
 # body.h states it as a #define with a `ull` suffix: `#define CANONICAL_BASE   0x400000ull`
 _HEADER_RE = re.compile(r"#define\s+CANONICAL_BASE\s+(0[xX][0-9a-fA-F]+)")

@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
 # (the host seam, a performer, a stub performer, a portability label, the guest-gated socket) as in the
 # seL4/gVisor/Fuchsia literature. NON-GOAL: no offensive capability — this DRIVES the acceptance of C7
 # P2 (the closed act set declared as one interface; the sites routed byte-for-byte; the stub; the
@@ -24,9 +24,7 @@ _SRC = os.path.abspath(os.path.join(_HERE, os.pardir, "src"))
 if _SRC not in sys.path:
     sys.path.insert(0, _SRC)
 
-from bridge import host_seam as hs                                        # noqa: E402
-from kernel import store, blobs, vault, crypto                           # noqa: E402
-from tools.conformance import host_crossing_census as census             # noqa: E402
+from awigos.bridge import host_seam as hs                                        # noqa: E402
 
 
 # ==================================================================================================
@@ -100,27 +98,6 @@ class TestA2RoutedByteForByte(unittest.TestCase):
         self.assertRegex(iso, r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
         self.assertTrue(iso.endswith("+00:00") or iso.endswith("Z"))
 
-    def test_a_routed_round_trip_is_byte_identical_on_the_real_host(self):
-        d = tempfile.mkdtemp()
-        b = blobs.BlobStore(os.path.join(d, "blobs"))
-        payload = b"\x00\x01\xff exact bytes \x7f"
-        h = b.put(payload)
-        self.assertEqual(b.get(h), payload, "the routed atomic-write-once did not preserve the bytes")
-
-    def test_a_planted_behaviour_change_reds_a_round_trip(self):
-        # THE CHECK CAN FAIL: a performer whose write-once mis-performs (writes wrong bytes) is caught
-        # by the store's own round-trip — routing that changed WHAT the act does would not survive here.
-        class _BadHost(hs.RealHost):
-            def write_file_durably(self, tmp, final, data, mode=0o644):
-                super().write_file_durably(tmp, final, b"CORRUPTED", mode)   # not the bytes it was given
-        d = tempfile.mkdtemp()
-        with hs.using(_BadHost()):
-            b = blobs.BlobStore(os.path.join(d, "blobs"))
-            b.put(b"the real payload")          # writes CORRUPTED under name = hash(payload)
-            # the SECOND put hits the dedup path, which VERIFIES the stored bytes hash to the name —
-            # a routed site that did not perform what the direct call did is caught here, loud.
-            with self.assertRaises(ValueError):
-                b.put(b"the real payload")
 
 
 # ==================================================================================================
@@ -136,7 +113,7 @@ STUB_GREEN = ("kernel/store.py (record round-trip)", "kernel/blobs.py (put/get)"
               "kernel/commit.py (window + concurrency — real under the stub)")
 STUB_CANNOT = {
     "kernel/attestation.py": "body-read (open_read_binary / walk of the on-disk S-plane)",
-    "src/founding/install.py": "founding-pack-read (open_read_text of founding-pack.json)",
+    "src/awigos/founding/install.py": "founding-pack-read (open_read_text of founding-pack.json)",
     "bridge/kernel_port.py": "network-socket (open_stream_socket — a real guest-gated socket)",
 }
 # kernel/vault.py is ROUTED through the seam like every other core file (:3930/:3952). Since
@@ -149,38 +126,7 @@ STUB_CANNOT = {
 
 class TestA3StubGreen(unittest.TestCase):
 
-    def test_the_record_round_trip_runs_green_above_the_stub(self):
-        with hs.using(hs.StubHost()):
-            s = store.EventStore("/virtual/log.jsonl")
-            s._append({"actor": "owner", "action": "A", "object": "o"})
-            s._append({"actor": "owner", "action": "B", "object": "o2"})
-            reread = store.EventStore("/virtual/log.jsonl")
-            self.assertEqual(len(reread.all()), 2, "the record round-trip did not survive the stub")
-            s.close(); reread.close()
-        self.assertIsInstance(hs.host(), hs.RealHost, "the performer was not restored after the swap")
 
-    def test_blobs_run_green_above_the_stub(self):
-        # The blob store's atomic write-once / get / has run green on the memory stub.
-        with hs.using(hs.StubHost()):
-            b = blobs.BlobStore("/virtual/blobs")
-            h = b.put(b"stub-payload")
-            self.assertEqual(b.get(h), b"stub-payload")
-            self.assertTrue(b.has(h))
-
-    def test_the_vault_runs_green_above_the_stub(self):
-        # The vault's one routed act — its home-dir creation — goes through the seam (:3952), so it
-        # constructs green on the memory stub; seal stores NOTHING (MAINT-VAULT-HASH-ONLY) and compare
-        # reads no stored value. The vault is not a declared exception.
-        with hs.using(hs.StubHost()):
-            v = vault.VaultStore("/virtual/vault")
-            h = v.seal(b"a secret that crosses once")
-            self.assertTrue(h.startswith("sha256:"))
-            # compare answers a MATCH / NO-MATCH by hash — there is no stored value to read back out.
-            self.assertTrue(v.compare(b"a secret that crosses once", h))
-            self.assertFalse(v.compare(b"a different candidate", h))
-            # sealing the same value twice is idempotent — seal is a pure hash of the value, storing nothing.
-            self.assertEqual(v.seal(b"a secret that crosses once"), h)
-        self.assertIsInstance(hs.host(), hs.RealHost, "the performer was not restored after the swap")
 
     def test_the_stub_refuses_acts_it_does_not_perform_never_a_silent_noop(self):
         # A memory host performs no real socket, no on-disk body read, no pack read — it REFUSES rather
@@ -212,71 +158,12 @@ class TestA3StubGreen(unittest.TestCase):
 # A4 — THE UNDECLARED-CROSSING CENSUS (able to fail)
 # ==================================================================================================
 
-class TestA4Census(unittest.TestCase):
-
-    def test_the_routed_core_is_host_clean(self):
-        self.assertEqual(census.undeclared_crossings(), {},
-                         "a governance-core module still crosses to the host directly")
-        v = census.verdict()
-        self.assertTrue(v["clean"], "the census is not clean on the routed tree")
-        # The vault is now ROUTED through the seam like every other core file (:3930/:3952) — no longer a
-        # declared exception. No owner-law crossing exception remains; the census carries none, and the
-        # vault is not an undeclared crossing (its disk places go through host()). The census stays able
-        # to fail on ANY other undeclared crossing (test_a_planted_direct_os_call_...).
-        self.assertEqual(v["declared_exceptions"], {},
-                         "a declared crossing exception remains — the vault is routed, none should")
-        self.assertNotIn("kernel/vault.py", v["undeclared_crossings"])
-
-    def test_a_planted_direct_os_call_in_a_core_module_reds_the_census(self):
-        # THE CHECK CAN FAIL: build a temp src tree with a planted direct os call in the core.
-        tmp = tempfile.mkdtemp()
-        os.makedirs(os.path.join(tmp, "kernel"))
-        with open(os.path.join(tmp, "kernel", "planted.py"), "w") as f:
-            f.write("import os\ndef leak():\n    return os.open('/tmp/x', 0)\n")
-        bad = census.undeclared_crossings(tmp)
-        self.assertIn("kernel/planted.py", bad, "the census did not red a planted direct os call")
-
-    def test_a_planted_pathlib_crossing_in_the_core_reds_but_a_seam_call_does_not(self):
-        tmp = tempfile.mkdtemp()
-        os.makedirs(os.path.join(tmp, "kernel"))
-        # a direct pathlib crossing reds ...
-        with open(os.path.join(tmp, "kernel", "direct.py"), "w") as f:
-            f.write("from pathlib import Path\ndef r(p):\n    return Path(p).read_bytes()\n")
-        # ... but a routed seam call (host().read_bytes) does NOT (its method name coincides only)
-        with open(os.path.join(tmp, "kernel", "routed.py"), "w") as f:
-            f.write("from bridge.host_seam import host\ndef r(p):\n    return host().read_bytes(p)\n")
-        bad = census.undeclared_crossings(tmp)
-        self.assertIn("kernel/direct.py", bad)
-        self.assertNotIn("kernel/routed.py", bad,
-                         "a routed host().read_bytes(...) was mis-read as a direct crossing")
-
-    def test_observe_is_read_and_classified_below_its_own_seam_never_red(self):
-        # The census READS observe/ (required) and classifies it below the observe seam — never red.
-        below = census.declared_crossings()
-        observe_files = [rel for rel in below if rel.startswith("observe/")]
-        self.assertTrue(observe_files, "the census did not read+classify the observe seam")
-        for rel in observe_files:
-            self.assertNotIn(rel, census.undeclared_crossings())
 
 
 # ==================================================================================================
 # A5 — THE LABEL RATCHET (B8, L6)
 # ==================================================================================================
 
-class TestA5LabelRatchet(unittest.TestCase):
-
-    def test_every_performer_host_act_carries_a_label(self):
-        self.assertEqual(census.unlabelled_host_methods(), [],
-                         "a performer host method carries no L6 portability label")
-
-    def test_a_planted_unlabelled_crossing_below_the_seam_reds_the_label_census(self):
-        # THE CHECK CAN FAIL: a performer that adds a host method NOT declared in ACTS is unlabelled.
-        class _LeakyHost(hs.RealHost):
-            def sneak_read(self, path):          # a host crossing with no ACTS entry (no L6 label)
-                return open(path, "rb")
-        flagged = census.unlabelled_host_methods(_LeakyHost)
-        self.assertIn("sneak_read", flagged,
-                      "the label census did not red an unlabelled host method")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,397 @@
+name	flags	switches	step	output	figure	value
+off-inline	--skip-own-checks	-	default	pack-candidate	sha256	ee64fcfecd8e7a1e17c656f4b1e9eddeda8192ad9191a29393beae4bfb63ff30
+off-inline	--skip-own-checks	-	default	pack-candidate	lines	4643
+off-inline	--skip-own-checks	-	default	pack-candidate	bytes	561771
+off-inline	--skip-own-checks	-	default	pack-names	sha256	3bbace43aceebe40e80eb52e3e28aea1f2651b3d5e36a732dc60890a35289a93
+off-inline	--skip-own-checks	-	default	pack-names	lines	1328
+off-inline	--skip-own-checks	-	default	pack-names	bytes	26197
+off-inline	--skip-own-checks	-	default	pack-table	sha256	b9ed51c65e54e01b77fc49bae9be0b1a5bdb477adc0dbde0ba90727bf23121bb
+off-inline	--skip-own-checks	-	default	pack-candidate	blob_files	411
+off-byref-pack	--by-reference --skip-own-checks	-	default	pack-candidate	sha256	54df646cd386352732396598ba3d7ef7d01722e63ed7ee4f2c46959ff2bb1528
+off-byref-pack	--by-reference --skip-own-checks	-	default	pack-candidate	lines	4643
+off-byref-pack	--by-reference --skip-own-checks	-	default	pack-candidate	bytes	404352
+off-byref-pack	--by-reference --skip-own-checks	-	default	pack-names	sha256	3bbace43aceebe40e80eb52e3e28aea1f2651b3d5e36a732dc60890a35289a93
+off-byref-pack	--by-reference --skip-own-checks	-	default	pack-names	lines	1328
+off-byref-pack	--by-reference --skip-own-checks	-	default	pack-names	bytes	26197
+off-byref-pack	--by-reference --skip-own-checks	-	default	pack-table	sha256	b9ed51c65e54e01b77fc49bae9be0b1a5bdb477adc0dbde0ba90727bf23121bb
+off-byref-pack	--by-reference --skip-own-checks	-	default	pack-candidate	blob_files	602
+off-held	--held-world-candidate --skip-own-checks	-	default	pack-candidate	sha256	ee64fcfecd8e7a1e17c656f4b1e9eddeda8192ad9191a29393beae4bfb63ff30
+off-held	--held-world-candidate --skip-own-checks	-	default	pack-candidate	lines	4643
+off-held	--held-world-candidate --skip-own-checks	-	default	pack-candidate	bytes	561771
+off-held	--held-world-candidate --skip-own-checks	-	default	pack-names	sha256	3bbace43aceebe40e80eb52e3e28aea1f2651b3d5e36a732dc60890a35289a93
+off-held	--held-world-candidate --skip-own-checks	-	default	pack-names	lines	1328
+off-held	--held-world-candidate --skip-own-checks	-	default	pack-names	bytes	26197
+off-held	--held-world-candidate --skip-own-checks	-	default	pack-table	sha256	b9ed51c65e54e01b77fc49bae9be0b1a5bdb477adc0dbde0ba90727bf23121bb
+off-held	--held-world-candidate --skip-own-checks	-	default	pack-candidate	blob_files	411
+off-held	--held-world-candidate --skip-own-checks	-	default	held-candidate	sha256	51500ea5777c3a548db4a350a61233c72d7bc72b9e75aefbe0508cac31ea00bf
+off-held	--held-world-candidate --skip-own-checks	-	default	held-candidate	lines	5223
+off-held	--held-world-candidate --skip-own-checks	-	default	held-candidate	bytes	451184
+off-held	--held-world-candidate --skip-own-checks	-	default	held-names	sha256	d83a7682b1e552c5aaaec64144466408fd1ba9bbde5c7e60b57af6d4444fb32b
+off-held	--held-world-candidate --skip-own-checks	-	default	held-names	lines	1106
+off-held	--held-world-candidate --skip-own-checks	-	default	held-names	bytes	21856
+off-held	--held-world-candidate --skip-own-checks	-	default	held-candidate	kept_rows	5252
+off-held	--held-world-candidate --skip-own-checks	-	default	held-candidate	bytes_before_slots	552180
+off-held	--held-world-candidate --skip-own-checks	-	default	held-candidate	bytes_after_slots	451184
+off-held	--held-world-candidate --skip-own-checks	-	default	held-candidate	blob_files	488
+off-held	--held-world-candidate --skip-own-checks	-	default	held-candidate	slots	861
+off-held	--held-world-candidate --skip-own-checks	-	default	held-candidate	dead_lines	548
+off-held	--held-world-candidate --skip-own-checks	-	default	held-candidate	rows_out	5991
+off-held	--held-world-candidate --skip-own-checks	-	default	held-table	sha256	fe5d9b23b8743903be5bb1a1584bf08ede688e86d203d2e9e45f0dcc7f3cacb4
+off-held	--held-world-candidate --skip-own-checks	-	default	held-interim	rows	303
+off-held	--held-world-candidate --skip-own-checks	-	default	lift-call-pack	joined_lines_sha256	ee64fcfecd8e7a1e17c656f4b1e9eddeda8192ad9191a29393beae4bfb63ff30
+off-held	--held-world-candidate --skip-own-checks	-	default	lift-call-pack	names_text_sha256	22a0e6fc31fec9b737571aeb06660675e23eb448e5d69a19f77874e28a21d811
+off-held	--held-world-candidate --skip-own-checks	-	default	lift-call-pack	kept_lines	4643
+off-held	--held-world-candidate --skip-own-checks	-	default	lift-call-pack	refused_lines	0
+off-held	--held-world-candidate --skip-own-checks	-	default	lift-call-held	joined_lines_sha256	a19235f9229d8db4ca550fe29fb8f69f62c132390b78e54b5e979c1f7a629af8
+off-held	--held-world-candidate --skip-own-checks	-	default	lift-call-held	names_text_sha256	28ed91466c6d4abc9aff7be21650b0f92fcf7e1ad3f33400858f55acfe2b424c
+off-held	--held-world-candidate --skip-own-checks	-	default	lift-call-held	kept_lines	5252
+off-held	--held-world-candidate --skip-own-checks	-	default	lift-call-held	refused_lines	29
+off-byref	--by-reference --held-world-candidate --skip-own-checks	-	default	pack-candidate	sha256	54df646cd386352732396598ba3d7ef7d01722e63ed7ee4f2c46959ff2bb1528
+off-byref	--by-reference --held-world-candidate --skip-own-checks	-	default	pack-candidate	lines	4643
+off-byref	--by-reference --held-world-candidate --skip-own-checks	-	default	pack-candidate	bytes	404352
+off-byref	--by-reference --held-world-candidate --skip-own-checks	-	default	pack-names	sha256	3bbace43aceebe40e80eb52e3e28aea1f2651b3d5e36a732dc60890a35289a93
+off-byref	--by-reference --held-world-candidate --skip-own-checks	-	default	pack-names	lines	1328
+off-byref	--by-reference --held-world-candidate --skip-own-checks	-	default	pack-names	bytes	26197
+off-byref	--by-reference --held-world-candidate --skip-own-checks	-	default	pack-table	sha256	b9ed51c65e54e01b77fc49bae9be0b1a5bdb477adc0dbde0ba90727bf23121bb
+off-byref	--by-reference --held-world-candidate --skip-own-checks	-	default	pack-candidate	blob_files	602
+off-byref	--by-reference --held-world-candidate --skip-own-checks	-	default	held-candidate	sha256	51500ea5777c3a548db4a350a61233c72d7bc72b9e75aefbe0508cac31ea00bf
+off-byref	--by-reference --held-world-candidate --skip-own-checks	-	default	held-candidate	lines	5223
+off-byref	--by-reference --held-world-candidate --skip-own-checks	-	default	held-candidate	bytes	451184
+off-byref	--by-reference --held-world-candidate --skip-own-checks	-	default	held-names	sha256	d83a7682b1e552c5aaaec64144466408fd1ba9bbde5c7e60b57af6d4444fb32b
+off-byref	--by-reference --held-world-candidate --skip-own-checks	-	default	held-names	lines	1106
+off-byref	--by-reference --held-world-candidate --skip-own-checks	-	default	held-names	bytes	21856
+off-byref	--by-reference --held-world-candidate --skip-own-checks	-	default	held-candidate	kept_rows	5252
+off-byref	--by-reference --held-world-candidate --skip-own-checks	-	default	held-candidate	bytes_before_slots	552180
+off-byref	--by-reference --held-world-candidate --skip-own-checks	-	default	held-candidate	bytes_after_slots	451184
+off-byref	--by-reference --held-world-candidate --skip-own-checks	-	default	held-candidate	blob_files	488
+off-byref	--by-reference --held-world-candidate --skip-own-checks	-	default	held-candidate	slots	861
+off-byref	--by-reference --held-world-candidate --skip-own-checks	-	default	held-candidate	dead_lines	548
+off-byref	--by-reference --held-world-candidate --skip-own-checks	-	default	held-candidate	rows_out	5991
+off-byref	--by-reference --held-world-candidate --skip-own-checks	-	default	held-table	sha256	fe5d9b23b8743903be5bb1a1584bf08ede688e86d203d2e9e45f0dcc7f3cacb4
+off-byref	--by-reference --held-world-candidate --skip-own-checks	-	default	held-interim	rows	303
+round-inline	--round --skip-own-checks	default	default	pack-candidate	sha256	5260ba9fee15c5501e64409028147a9e7a23347906a8c1db72c9f08dfb0cce63
+round-inline	--round --skip-own-checks	default	default	pack-candidate	lines	6126
+round-inline	--round --skip-own-checks	default	default	pack-candidate	bytes	672394
+round-inline	--round --skip-own-checks	default	default	pack-names	sha256	072ec72c41b5180b358b6de75f87efc66827fe5bc6b996b9b68f526caab09342
+round-inline	--round --skip-own-checks	default	default	pack-names	lines	1628
+round-inline	--round --skip-own-checks	default	default	pack-names	bytes	33886
+round-inline	--round --skip-own-checks	default	default	pack-table	sha256	3f3282b3759a9f0361f5f19e18fd3416999c7c40c942c86e3f212937357a5994
+round-inline	--round --skip-own-checks	default	default	pack-candidate	blob_files	411
+round-inline	--round --skip-own-checks	default	default	driver	round_switches	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE,RR1M_CHECKS
+round-inline	--round --skip-own-checks	default	default	driver	round_switches_count	11
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	pack-candidate	sha256	89f8fb1a2c5bb5cf4194f671dd5fe5150c4f4dc17c7ef07e6f2852f639309f5a
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	pack-candidate	lines	6126
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	pack-candidate	bytes	518989
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	pack-names	sha256	072ec72c41b5180b358b6de75f87efc66827fe5bc6b996b9b68f526caab09342
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	pack-names	lines	1628
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	pack-names	bytes	33886
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	pack-table	sha256	3f3282b3759a9f0361f5f19e18fd3416999c7c40c942c86e3f212937357a5994
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	pack-candidate	blob_files	612
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	held-candidate	sha256	dd0293b9727721214aa180856f6ae2f58ce6afef8ac1fe61c5b01f2b22cefa60
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	held-candidate	lines	7188
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	held-candidate	bytes	590551
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	held-names	sha256	60edfd8dce451922ff8e00edbd6eb9fa384cd9e0b1a22c001c20e2330b217c9f
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	held-names	lines	1138
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	held-names	bytes	22636
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	held-candidate	kept_rows	7188
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	held-candidate	bytes_before_slots	690965
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	held-candidate	bytes_after_slots	590551
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	held-candidate	blob_files	491
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	held-candidate	slots	870
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	held-candidate	dead_lines	1605
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	held-candidate	rows_out	7980
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	held-table	sha256	f1a2b85fec274e0ecd0765cf51e98984c1a964f0e421a6b1e3194d11ed1cf199
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	held-interim	rows	363
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	driver	round_switches	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE,RR1M_CHECKS
+round-byref	--by-reference --held-world-candidate --round --skip-own-checks	default	default	driver	round_switches_count	11
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	pack-candidate	sha256	1a1b9cc3506b46023293866556380f9bd531e7bacf3345189970bcc5d102e3d3
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	pack-candidate	lines	5992
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	pack-candidate	bytes	508963
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	pack-names	sha256	016f711b6e14b9b217add0a1aa34db0beb24481f99cd75d5f377a886e0ad23d8
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	pack-names	lines	1627
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	pack-names	bytes	33853
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	pack-table	sha256	b04bad95d7341c2834766b5734616d090e6542310b55c1e84ca007c9ee8afd49
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	pack-candidate	blob_files	611
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	held-candidate	sha256	f08cced7d558bc55c10f4f901fb8ff2abe934ed8e311ae707327b0d1c9e7b143
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	held-candidate	lines	5912
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	held-candidate	bytes	501692
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	held-names	sha256	8b168f4d78d3320877de800ea5b07767b7f81ffe8a0cb98768ff249635035f88
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	held-names	lines	1131
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	held-names	bytes	22408
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	held-candidate	kept_rows	5912
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	held-candidate	bytes_before_slots	602237
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	held-candidate	bytes_after_slots	501692
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	held-candidate	blob_files	489
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	held-candidate	slots	868
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	held-candidate	dead_lines	1520
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	held-candidate	rows_out	6705
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	held-table	sha256	01047531f55b53f805a6d450f12ef3ce506c499e5b1d56453af3bc0edbb20f04
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	held-interim	rows	363
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	driver	round_switches	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS
+round-nine-rr1a-step-off	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	off	driver	round_switches_count	9
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	pack-candidate	sha256	1a1b9cc3506b46023293866556380f9bd531e7bacf3345189970bcc5d102e3d3
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	pack-candidate	lines	5992
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	pack-candidate	bytes	508963
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	pack-names	sha256	016f711b6e14b9b217add0a1aa34db0beb24481f99cd75d5f377a886e0ad23d8
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	pack-names	lines	1627
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	pack-names	bytes	33853
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	pack-table	sha256	b04bad95d7341c2834766b5734616d090e6542310b55c1e84ca007c9ee8afd49
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	pack-candidate	blob_files	611
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	held-candidate	sha256	30b2806aa1c54e6f8c52fb9763fd3b2b3b3db568bf3849b2a6c859db0b0999f2
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	held-candidate	lines	5913
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	held-candidate	bytes	501900
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	held-names	sha256	a9f4598b04667930b890c21624d0b9687d3d3f155cc24b1eee17e7f34cbc5cd4
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	held-names	lines	1132
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	held-names	bytes	22432
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	held-candidate	kept_rows	5913
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	held-candidate	bytes_before_slots	602271
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	held-candidate	bytes_after_slots	501900
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	held-candidate	blob_files	490
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	held-candidate	slots	869
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	held-candidate	dead_lines	1526
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	held-candidate	rows_out	6705
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	held-table	sha256	e6fab0abb16640dd80189e5fe7ccd2ed7f680156a1a0c9dce50b741ecbc0e6c7
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	held-interim	rows	363
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	driver	round_switches	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS
+round-nine-rr1a	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_SLOT,TH1_BY_VALUE,NB1_BIRTHS	default	driver	round_switches_count	9
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	pack-candidate	sha256	1a1b9cc3506b46023293866556380f9bd531e7bacf3345189970bcc5d102e3d3
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	pack-candidate	lines	5992
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	pack-candidate	bytes	508963
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	pack-names	sha256	016f711b6e14b9b217add0a1aa34db0beb24481f99cd75d5f377a886e0ad23d8
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	pack-names	lines	1627
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	pack-names	bytes	33853
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	pack-table	sha256	4f3c27014231b7b50cfac7fe2f3117df16de55ea9fc7c8bced2b516df542b3dc
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	pack-candidate	blob_files	611
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	held-candidate	sha256	39f1ed32bdc468162bf8b975785226402bd58b3cd5d6ad13107421baa8b63605
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	held-candidate	lines	5894
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	held-candidate	bytes	500404
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	held-names	sha256	27ac2162fa637b765aa460645db41acac93eeaa9cc51507cc685b73ca7919663
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	held-names	lines	1131
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	held-names	bytes	22416
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	held-candidate	kept_rows	5894
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	held-candidate	bytes_before_slots	600826
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	held-candidate	bytes_after_slots	500404
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	held-candidate	blob_files	490
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	held-candidate	slots	868
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	held-candidate	dead_lines	1526
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	held-candidate	rows_out	6686
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	held-table	sha256	19ce5d070b9a8cdda70726d88bd1f7ea3311b5318a0c3ddf872a982cd72aa197
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	held-interim	rows	363
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	driver	round_switches	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS
+round-nine-rr1k	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	driver	round_switches_count	9
+round-inline-nine-rr1k	--round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	pack-candidate	sha256	76f8e4172abaca82316fc7095ac529612df5bf67607d8ed1b877ff1ca27daee7
+round-inline-nine-rr1k	--round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	pack-candidate	lines	5992
+round-inline-nine-rr1k	--round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	pack-candidate	bytes	662295
+round-inline-nine-rr1k	--round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	pack-names	sha256	016f711b6e14b9b217add0a1aa34db0beb24481f99cd75d5f377a886e0ad23d8
+round-inline-nine-rr1k	--round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	pack-names	lines	1627
+round-inline-nine-rr1k	--round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	pack-names	bytes	33853
+round-inline-nine-rr1k	--round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	pack-table	sha256	4f3c27014231b7b50cfac7fe2f3117df16de55ea9fc7c8bced2b516df542b3dc
+round-inline-nine-rr1k	--round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	pack-candidate	blob_files	411
+round-inline-nine-rr1k	--round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	driver	round_switches	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS
+round-inline-nine-rr1k	--round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS	default	driver	round_switches_count	9
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	pack-candidate	sha256	89f8fb1a2c5bb5cf4194f671dd5fe5150c4f4dc17c7ef07e6f2852f639309f5a
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	pack-candidate	lines	6126
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	pack-candidate	bytes	518989
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	pack-names	sha256	072ec72c41b5180b358b6de75f87efc66827fe5bc6b996b9b68f526caab09342
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	pack-names	lines	1628
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	pack-names	bytes	33886
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	pack-table	sha256	3f3282b3759a9f0361f5f19e18fd3416999c7c40c942c86e3f212937357a5994
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	pack-candidate	blob_files	612
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	held-candidate	sha256	c8d6cff89b7f61ab2ff5ac489a46bb28c5cae2548f085cbdca2ab09f622fbe48
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	held-candidate	lines	7188
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	held-candidate	bytes	590551
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	held-names	sha256	f82a27b0aa717588c1a054e384a66d00b024df376ca3aa77d8cbac22005f0dd6
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	held-names	lines	1138
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	held-names	bytes	22636
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	held-candidate	kept_rows	7188
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	held-candidate	bytes_before_slots	690965
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	held-candidate	bytes_after_slots	590551
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	held-candidate	blob_files	491
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	held-candidate	slots	870
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	held-candidate	dead_lines	1588
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	held-candidate	rows_out	7980
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	held-table	sha256	4802d14ccfa53dfa357113a26ade24a6584c40ea82d61a52ecf18e31a859d7cb
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	held-interim	rows	363
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	driver	round_switches	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE
+round-byref-ten-rr1e	--by-reference --held-world-candidate --round --skip-own-checks	TH1_LANDING,TH1_ENFORCEMENT,TH1_KIND,TH1_DIM,TH1_LINK_FIELD,TH1_BLOB_TYPE,TH1_BY_VALUE,NB1_BIRTHS,OK_OWN_KINDS,RR1E_ENVELOPE	default	driver	round_switches_count	10
+byref-ledger	--by-reference --ledger-rows --skip-own-checks	-	default	pack-candidate	sha256	54df646cd386352732396598ba3d7ef7d01722e63ed7ee4f2c46959ff2bb1528
+byref-ledger	--by-reference --ledger-rows --skip-own-checks	-	default	pack-candidate	lines	4643
+byref-ledger	--by-reference --ledger-rows --skip-own-checks	-	default	pack-candidate	bytes	404352
+byref-ledger	--by-reference --ledger-rows --skip-own-checks	-	default	pack-names	sha256	3bbace43aceebe40e80eb52e3e28aea1f2651b3d5e36a732dc60890a35289a93
+byref-ledger	--by-reference --ledger-rows --skip-own-checks	-	default	pack-names	lines	1328
+byref-ledger	--by-reference --ledger-rows --skip-own-checks	-	default	pack-names	bytes	26197
+byref-ledger	--by-reference --ledger-rows --skip-own-checks	-	default	pack-table	sha256	b9ed51c65e54e01b77fc49bae9be0b1a5bdb477adc0dbde0ba90727bf23121bb
+byref-ledger	--by-reference --ledger-rows --skip-own-checks	-	default	pack-candidate	blob_files	602
+byref-ledger	--by-reference --ledger-rows --skip-own-checks	-	default	ledger-candidate	sha256	3ea35f24981b6f7b2b7db39d9f338fe933875cce99ab903ab04fccfb01fbf7dc
+byref-ledger	--by-reference --ledger-rows --skip-own-checks	-	default	ledger-candidate	lines	13406
+byref-ledger	--by-reference --ledger-rows --skip-own-checks	-	default	ledger-candidate	bytes	1195469
+byref-ledger	--by-reference --ledger-rows --skip-own-checks	-	default	ledger-names	sha256	f9cd83f8f51f1193890e6b61f80547f144f16f7c0cc9606a6c0d12cf0d05ac88
+byref-ledger	--by-reference --ledger-rows --skip-own-checks	-	default	ledger-names	lines	3764
+byref-ledger	--by-reference --ledger-rows --skip-own-checks	-	default	ledger-names	bytes	65079
+byref-ledger-definitions	--by-reference --definitions --ledger-rows --skip-own-checks	-	default	pack-candidate	sha256	54df646cd386352732396598ba3d7ef7d01722e63ed7ee4f2c46959ff2bb1528
+byref-ledger-definitions	--by-reference --definitions --ledger-rows --skip-own-checks	-	default	pack-candidate	lines	4643
+byref-ledger-definitions	--by-reference --definitions --ledger-rows --skip-own-checks	-	default	pack-candidate	bytes	404352
+byref-ledger-definitions	--by-reference --definitions --ledger-rows --skip-own-checks	-	default	pack-names	sha256	3bbace43aceebe40e80eb52e3e28aea1f2651b3d5e36a732dc60890a35289a93
+byref-ledger-definitions	--by-reference --definitions --ledger-rows --skip-own-checks	-	default	pack-names	lines	1328
+byref-ledger-definitions	--by-reference --definitions --ledger-rows --skip-own-checks	-	default	pack-names	bytes	26197
+byref-ledger-definitions	--by-reference --definitions --ledger-rows --skip-own-checks	-	default	pack-table	sha256	b9ed51c65e54e01b77fc49bae9be0b1a5bdb477adc0dbde0ba90727bf23121bb
+byref-ledger-definitions	--by-reference --definitions --ledger-rows --skip-own-checks	-	default	pack-candidate	blob_files	602
+byref-ledger-definitions	--by-reference --definitions --ledger-rows --skip-own-checks	-	default	ledger-candidate	sha256	3ea35f24981b6f7b2b7db39d9f338fe933875cce99ab903ab04fccfb01fbf7dc
+byref-ledger-definitions	--by-reference --definitions --ledger-rows --skip-own-checks	-	default	ledger-candidate	lines	13406
+byref-ledger-definitions	--by-reference --definitions --ledger-rows --skip-own-checks	-	default	ledger-candidate	bytes	1195469
+byref-ledger-definitions	--by-reference --definitions --ledger-rows --skip-own-checks	-	default	ledger-names	sha256	f9cd83f8f51f1193890e6b61f80547f144f16f7c0cc9606a6c0d12cf0d05ac88
+byref-ledger-definitions	--by-reference --definitions --ledger-rows --skip-own-checks	-	default	ledger-names	lines	3764
+byref-ledger-definitions	--by-reference --definitions --ledger-rows --skip-own-checks	-	default	ledger-names	bytes	65079
+byref-ledger-definitions	--by-reference --definitions --ledger-rows --skip-own-checks	-	default	definitions-candidate	sha256	22e2cb981fec3df3fd77f4989d01fdf2e6d90d9e9c5b856dea8534a5a452e92a
+byref-ledger-definitions	--by-reference --definitions --ledger-rows --skip-own-checks	-	default	definitions-candidate	lines	13913
+byref-ledger-definitions	--by-reference --definitions --ledger-rows --skip-own-checks	-	default	definitions-candidate	bytes	1232895
+byref-ledger-definitions	--by-reference --definitions --ledger-rows --skip-own-checks	-	default	definitions-names	sha256	0d7bc309eca99fbe78188ecfdc7308d0f882723c797575e7c686a0d8e46cafb6
+byref-ledger-definitions	--by-reference --definitions --ledger-rows --skip-own-checks	-	default	definitions-names	lines	3774
+byref-ledger-definitions	--by-reference --definitions --ledger-rows --skip-own-checks	-	default	definitions-names	bytes	65257
+byref-ledger-actor-classes	--actor-classes --by-reference --ledger-rows --skip-own-checks	-	default	pack-candidate	sha256	54df646cd386352732396598ba3d7ef7d01722e63ed7ee4f2c46959ff2bb1528
+byref-ledger-actor-classes	--actor-classes --by-reference --ledger-rows --skip-own-checks	-	default	pack-candidate	lines	4643
+byref-ledger-actor-classes	--actor-classes --by-reference --ledger-rows --skip-own-checks	-	default	pack-candidate	bytes	404352
+byref-ledger-actor-classes	--actor-classes --by-reference --ledger-rows --skip-own-checks	-	default	pack-names	sha256	3bbace43aceebe40e80eb52e3e28aea1f2651b3d5e36a732dc60890a35289a93
+byref-ledger-actor-classes	--actor-classes --by-reference --ledger-rows --skip-own-checks	-	default	pack-names	lines	1328
+byref-ledger-actor-classes	--actor-classes --by-reference --ledger-rows --skip-own-checks	-	default	pack-names	bytes	26197
+byref-ledger-actor-classes	--actor-classes --by-reference --ledger-rows --skip-own-checks	-	default	pack-table	sha256	b9ed51c65e54e01b77fc49bae9be0b1a5bdb477adc0dbde0ba90727bf23121bb
+byref-ledger-actor-classes	--actor-classes --by-reference --ledger-rows --skip-own-checks	-	default	pack-candidate	blob_files	602
+byref-ledger-actor-classes	--actor-classes --by-reference --ledger-rows --skip-own-checks	-	default	ledger-candidate	sha256	3ea35f24981b6f7b2b7db39d9f338fe933875cce99ab903ab04fccfb01fbf7dc
+byref-ledger-actor-classes	--actor-classes --by-reference --ledger-rows --skip-own-checks	-	default	ledger-candidate	lines	13406
+byref-ledger-actor-classes	--actor-classes --by-reference --ledger-rows --skip-own-checks	-	default	ledger-candidate	bytes	1195469
+byref-ledger-actor-classes	--actor-classes --by-reference --ledger-rows --skip-own-checks	-	default	ledger-names	sha256	f9cd83f8f51f1193890e6b61f80547f144f16f7c0cc9606a6c0d12cf0d05ac88
+byref-ledger-actor-classes	--actor-classes --by-reference --ledger-rows --skip-own-checks	-	default	ledger-names	lines	3764
+byref-ledger-actor-classes	--actor-classes --by-reference --ledger-rows --skip-own-checks	-	default	ledger-names	bytes	65079
+byref-ledger-actor-classes	--actor-classes --by-reference --ledger-rows --skip-own-checks	-	default	actor-classes-candidate	sha256	cb1387f04ab7f986eb506fc957a19ca35aa67862d5d315daa95d5dd30ff6a32a
+byref-ledger-actor-classes	--actor-classes --by-reference --ledger-rows --skip-own-checks	-	default	actor-classes-candidate	lines	13518
+byref-ledger-actor-classes	--actor-classes --by-reference --ledger-rows --skip-own-checks	-	default	actor-classes-candidate	bytes	1206213
+byref-ledger-actor-classes	--actor-classes --by-reference --ledger-rows --skip-own-checks	-	default	actor-classes-names	sha256	ddc1bca7dcb41b164a0fd9189675238f132d4604b8194275733776f147d0ed2b
+byref-ledger-actor-classes	--actor-classes --by-reference --ledger-rows --skip-own-checks	-	default	actor-classes-names	lines	3806
+byref-ledger-actor-classes	--actor-classes --by-reference --ledger-rows --skip-own-checks	-	default	actor-classes-names	bytes	65915
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	pack-candidate	sha256	54df646cd386352732396598ba3d7ef7d01722e63ed7ee4f2c46959ff2bb1528
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	pack-candidate	lines	4643
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	pack-candidate	bytes	404352
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	pack-names	sha256	3bbace43aceebe40e80eb52e3e28aea1f2651b3d5e36a732dc60890a35289a93
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	pack-names	lines	1328
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	pack-names	bytes	26197
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	pack-table	sha256	b9ed51c65e54e01b77fc49bae9be0b1a5bdb477adc0dbde0ba90727bf23121bb
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	pack-candidate	blob_files	602
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	ledger-candidate	sha256	3ea35f24981b6f7b2b7db39d9f338fe933875cce99ab903ab04fccfb01fbf7dc
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	ledger-candidate	lines	13406
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	ledger-candidate	bytes	1195469
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	ledger-names	sha256	f9cd83f8f51f1193890e6b61f80547f144f16f7c0cc9606a6c0d12cf0d05ac88
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	ledger-names	lines	3764
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	ledger-names	bytes	65079
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	definitions-candidate	sha256	22e2cb981fec3df3fd77f4989d01fdf2e6d90d9e9c5b856dea8534a5a452e92a
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	definitions-candidate	lines	13913
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	definitions-candidate	bytes	1232895
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	definitions-names	sha256	0d7bc309eca99fbe78188ecfdc7308d0f882723c797575e7c686a0d8e46cafb6
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	definitions-names	lines	3774
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	definitions-names	bytes	65257
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	actor-classes-candidate	sha256	cdde1e0ea916dad9b9b4a4ee4c91ddba282713b4c3f5cf1baab0eeb055a8f0bb
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	actor-classes-candidate	lines	14017
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	actor-classes-candidate	bytes	1242811
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	actor-classes-names	sha256	2061b0035c7480661fad4800798ee24d3d1b128cddf0f63adc8c9724e065c41c
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	actor-classes-names	lines	3812
+byref-ledger-definitions-actor-classes	--actor-classes --by-reference --definitions --ledger-rows --skip-own-checks	-	default	actor-classes-names	bytes	66013
+ky1-section-lift	--held-world --ky1	-	default	lift-section-k	rows	656
+ky1-section-lift	--held-world --ky1	-	default	lift-section-k	swapped	102
+ky1-section-lift	--held-world --ky1	-	default	lift-section-k	second_rows	104
+byref-ledger-rehome	--by-reference --ledger-rows --rehome-list tools/refound/REHOME-LIST.tsv --skip-own-checks	-	default	pack-candidate	sha256	54df646cd386352732396598ba3d7ef7d01722e63ed7ee4f2c46959ff2bb1528
+byref-ledger-rehome	--by-reference --ledger-rows --rehome-list tools/refound/REHOME-LIST.tsv --skip-own-checks	-	default	pack-candidate	lines	4643
+byref-ledger-rehome	--by-reference --ledger-rows --rehome-list tools/refound/REHOME-LIST.tsv --skip-own-checks	-	default	pack-candidate	bytes	404352
+byref-ledger-rehome	--by-reference --ledger-rows --rehome-list tools/refound/REHOME-LIST.tsv --skip-own-checks	-	default	pack-names	sha256	3bbace43aceebe40e80eb52e3e28aea1f2651b3d5e36a732dc60890a35289a93
+byref-ledger-rehome	--by-reference --ledger-rows --rehome-list tools/refound/REHOME-LIST.tsv --skip-own-checks	-	default	pack-names	lines	1328
+byref-ledger-rehome	--by-reference --ledger-rows --rehome-list tools/refound/REHOME-LIST.tsv --skip-own-checks	-	default	pack-names	bytes	26197
+byref-ledger-rehome	--by-reference --ledger-rows --rehome-list tools/refound/REHOME-LIST.tsv --skip-own-checks	-	default	pack-table	sha256	b9ed51c65e54e01b77fc49bae9be0b1a5bdb477adc0dbde0ba90727bf23121bb
+byref-ledger-rehome	--by-reference --ledger-rows --rehome-list tools/refound/REHOME-LIST.tsv --skip-own-checks	-	default	pack-candidate	blob_files	602
+byref-ledger-rehome	--by-reference --ledger-rows --rehome-list tools/refound/REHOME-LIST.tsv --skip-own-checks	-	default	ledger-candidate	sha256	3ea35f24981b6f7b2b7db39d9f338fe933875cce99ab903ab04fccfb01fbf7dc
+byref-ledger-rehome	--by-reference --ledger-rows --rehome-list tools/refound/REHOME-LIST.tsv --skip-own-checks	-	default	ledger-candidate	lines	13406
+byref-ledger-rehome	--by-reference --ledger-rows --rehome-list tools/refound/REHOME-LIST.tsv --skip-own-checks	-	default	ledger-candidate	bytes	1195469
+byref-ledger-rehome	--by-reference --ledger-rows --rehome-list tools/refound/REHOME-LIST.tsv --skip-own-checks	-	default	ledger-names	sha256	f9cd83f8f51f1193890e6b61f80547f144f16f7c0cc9606a6c0d12cf0d05ac88
+byref-ledger-rehome	--by-reference --ledger-rows --rehome-list tools/refound/REHOME-LIST.tsv --skip-own-checks	-	default	ledger-names	lines	3764
+byref-ledger-rehome	--by-reference --ledger-rows --rehome-list tools/refound/REHOME-LIST.tsv --skip-own-checks	-	default	ledger-names	bytes	65079
+byref-ledger-rehome	--by-reference --ledger-rows --rehome-list tools/refound/REHOME-LIST.tsv --skip-own-checks	-	default	rehome-candidate	sha256	65b3d58f5ee3b4bf52c4c332dcfacf0b1de8cbff74f94f4999014429eceed9e5
+byref-ledger-rehome	--by-reference --ledger-rows --rehome-list tools/refound/REHOME-LIST.tsv --skip-own-checks	-	default	rehome-candidate	lines	13386
+byref-ledger-rehome	--by-reference --ledger-rows --rehome-list tools/refound/REHOME-LIST.tsv --skip-own-checks	-	default	rehome-candidate	bytes	1194907
+byref-ledger-rehome	--by-reference --ledger-rows --rehome-list tools/refound/REHOME-LIST.tsv --skip-own-checks	-	default	rehome-names	sha256	df2fa8e8fe9fa9f284283aff4ea1167e739b203fdd96864d5e199ce1352bac32
+byref-ledger-rehome	--by-reference --ledger-rows --rehome-list tools/refound/REHOME-LIST.tsv --skip-own-checks	-	default	rehome-names	lines	3764
+byref-ledger-rehome	--by-reference --ledger-rows --rehome-list tools/refound/REHOME-LIST.tsv --skip-own-checks	-	default	rehome-names	bytes	65059
+p2-section-lift	--p2-section-lift	-	default	lift-section-p	rows_in	3488
+p2-section-lift	--p2-section-lift	-	default	lift-section-p	rows_out	3280
+p2-section-lift	--p2-section-lift	-	default	lift-section-p	names	1256
+p2-section-lift	--p2-section-lift	-	default	lift-section-p	tag_BLOB	415
+p2-section-lift	--p2-section-lift	-	default	lift-section-p	tag_DECLARE-CHECK	72
+p2-section-lift	--p2-section-lift	-	default	lift-section-p	tag_DECLARE-INPUT	297
+p2-section-lift	--p2-section-lift	-	default	lift-section-p	tag_HELD-PARAM	203
+p2-section-lift	--p2-section-lift	-	default	lift-section-p	tag_INSERT	131
+p2-section-lift	--p2-section-lift	-	default	lift-section-p	tag_LINK	614
+p2-section-lift	--p2-section-lift	-	default	lift-section-p	tag_NAME	501
+p2-section-lift	--p2-section-lift	-	default	lift-section-p	tag_PACK	276
+p2-section-lift	--p2-section-lift	-	default	lift-section-p	tag_SECOND	771
+p2-section-lift	--p2-section-lift	-	default	lift-section-p	parameter_rows_fold	210
+p2-section-lift	--p2-section-lift	-	default	lift-section-p	parameter_rows_held	203
+p2-section-lift	--p2-section-lift	-	default	lift-section-p	parameter_rows_second	771
+p2-section-lift	--p2-section-lift	-	default	lift-section-p	respelled	7
+p2-section-lift	--p2-section-lift	-	default	lift-section-p	swapped	137
+p2-section-lift	--p2-section-lift	-	default	lift-section-p	words_AD	3
+p2-section-lift	--p2-section-lift	-	default	lift-section-p	words_NS	610
+p2-section-lift	--p2-section-lift	-	default	forward-p	uses_total	21
+p2-section-lift	--p2-section-lift	-	default	forward-p	BOOT-INT	1
+p2-section-lift	--p2-section-lift	-	default	forward-p	CAP-IS-LAW	1
+p2-section-lift	--p2-section-lift	-	default	forward-p	CREATE-OP	1
+p2-section-lift	--p2-section-lift	-	default	forward-p	FOUND-STORE	1
+p2-section-lift	--p2-section-lift	-	default	forward-p	PC_RUNTIME	1
+p2-section-lift	--p2-section-lift	-	default	forward-p	ROOT-NEG-6	2
+p2-section-lift	--p2-section-lift	-	default	forward-p	op:AMEND-BUDGET	1
+p2-section-lift	--p2-section-lift	-	default	forward-p	op:AMEND-PACK	1
+p2-section-lift	--p2-section-lift	-	default	forward-p	op:CREATE-OBLIGATION	1
+p2-section-lift	--p2-section-lift	-	default	forward-p	op:CREATE-ROLE	1
+p2-section-lift	--p2-section-lift	-	default	forward-p	op:CREATE-SPACE	1
+p2-section-lift	--p2-section-lift	-	default	forward-p	op:HALT-WATCHER	1
+p2-section-lift	--p2-section-lift	-	default	forward-p	op:MOUNT	1
+p2-section-lift	--p2-section-lift	-	default	forward-p	op:REGISTER-CAPABILITY	1
+p2-section-lift	--p2-section-lift	-	default	forward-p	op:RESOLVE-WATCHER	1
+p2-section-lift	--p2-section-lift	-	default	forward-p	op:RETIRE-RULE	1
+p2-section-lift	--p2-section-lift	-	default	forward-p	op:SCHED-HALT	1
+p2-section-lift	--p2-section-lift	-	default	forward-p	op:SCHED-KILL	1
+p2-section-lift	--p2-section-lift	-	default	forward-p	op:VERIFY-ACCOUNT	1
+p2-section-lift	--p2-section-lift	-	default	forward-p	op:VERIFY-SECRET	1
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	rows_in	3908
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	rows_out	3700
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	names	1272
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	tag_BLOB	415
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	tag_DECLARE-CHECK	72
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	tag_DECLARE-INPUT	297
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	tag_HELD-PARAM	203
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	tag_INSERT	131
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	tag_LINK	1018
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	tag_NAME	517
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	tag_PACK	276
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	tag_SECOND	771
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	parameter_rows_fold	210
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	parameter_rows_held	203
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	parameter_rows_second	771
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	respelled	7
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	swapped	137
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	words_AD	3
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	words_NS	1005
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	ns_details	1005
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	side_LX1	99
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	side_T4B	99
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	ns_links_LX1	395
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	interim_left	0
+p2-section-lift	--p2-section-lift	-	default	lift-section-p2	interim_held	203
+p2-section-lift	--p2-section-lift	-	default	lift-section-w	rows	392
+lx1-names-audit	--lx1-names-audit	-	default	audit-groups	names	520
+lx1-names-audit	--lx1-names-audit	-	default	audit-groups	RULED RENAME	1
+lx1-names-audit	--lx1-names-audit	-	default	audit-groups	HIS WORD	11
+lx1-names-audit	--lx1-names-audit	-	default	audit-groups	CARRIED	465
+lx1-names-audit	--lx1-names-audit	-	default	audit-groups	INVENTED WITH SENTENCE	0
+lx1-names-audit	--lx1-names-audit	-	default	audit-groups	INVENTED PENDING AUTHORED	43
+lx1-names-audit	--lx1-names-audit	-	default	audit-uses	class:class	15
+lx1-names-audit	--lx1-names-audit	-	default	audit-uses	class:kind	14
+lx1-names-audit	--lx1-names-audit	-	default	audit-uses	class:record	4
+lx1-names-audit	--lx1-names-audit	-	default	audit-uses	class:tunnel	4
+lx1-names-audit	--lx1-names-audit	-	default	audit-uses	class:operation	102
+lx1-names-audit	--lx1-names-audit	-	default	audit-uses	class:view	45

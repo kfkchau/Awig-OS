@@ -1,0 +1,1 @@
+c_sf_thing=@you c_space=[@x,@y] c_sf_speeds=[@vx,@vy] c_sf_rems=[@rx,@ry] c_sf_fall_on='2 c_sf_set='-5 c_sf_said=['a,'jump,'needs,'ground,'under,'you] c_meet_kind=@solid

@@ -21,7 +21,7 @@
     "jsonl": "<HOME>/govos-m3/rec.jsonl"
   },
   "class_map": {
-    "python": "bridge.custody:CUSTODY_CLASS_MAP"
+    "python": "awigos.bridge.custody:CUSTODY_CLASS_MAP"
   },
   "covers_map": {
     "json": "ep25-custody-covers.json",
@@ -31,7 +31,7 @@
     "command": [
       "python3",
       "-m",
-      "bridge.replay_snapshot",
+      "awigos.bridge.replay_snapshot",
       "<HOME>/govos-m3/rec.jsonl",
       "<HOME>/govos-m3/blobs",
       "{row_id}"

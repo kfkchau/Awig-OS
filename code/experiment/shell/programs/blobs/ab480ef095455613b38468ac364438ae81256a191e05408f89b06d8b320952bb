@@ -1,0 +1,1 @@
+c_space=[@rx,@ry] c_ends=[m_w,m_h] c_carve_cells=[@x,@y] c_carve_kind=@joined c_carve_trail=@trail c_carve_open=@opening c_carve_holder=@the-maze c_carve_names=['up,'right,'down,'left] c_carve_next=m_next c_carve_steps=m_walls

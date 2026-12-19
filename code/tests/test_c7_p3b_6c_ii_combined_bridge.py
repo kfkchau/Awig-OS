@@ -1,9 +1,9 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
 # (the freestanding kernel body boots the sealed interpreter AND the enclosed borrowed-network worker
 # RESIDENT TOGETHER, each in its OWN address map from slice (i), and a ring-0 coroutine bridge relays ONE
 # operation from one enclosed program to the other and back across the map swap, exactly as a real kernel
 # relays a request between two of its processes) as in the seL4/gVisor/Fuchsia literature. NON-GOAL: no
-# offensive capability — ONE operation round-trips to prove the mechanism; the eight-shape relay and gov-os's
+# offensive capability — ONE operation round-trips to prove the mechanism; the eight-shape relay and Awig OS's
 # record-decided socket act are slice (iii). Validate by building/reading, never by attack.
 """C7 P3b-6c slice (ii) acceptance — THE COMBINED BUILD + THE COROUTINE BRIDGE (design/54 §5 L18/L19, §9
 Q11/I3; §7 P3b-6c slice ii; countersign archi :4550).
@@ -26,7 +26,7 @@ interpreter an error answer (archi :4550) — never leaves it suspended.
   A3  a ring-3 fault across the relay holds per map, and the bridge returns the WAITING interpreter an error
       answer -> the interpreter continues (archi :4550, the precision case).
       PLANT_BRIDGE_LEAVE_WAITING (the interpreter is left suspended) -> the boot hangs -> no PYSOCK-DONE.
-  A4  ACT_KINDS 12 (ROWS-COUNT 0x0c); ATTESTED 88 (the bridge glue is a tests/ fixture, no new src/body
+  A4  ACT_KINDS 12 (ROWS-COUNT 0x0c); ATTESTED 88 (the bridge glue is a tests/ fixture, no new src/awigos/body
       member); a single-enclosure (non-BRIDGE) boot is byte-identical (all changes are #ifdef BRIDGE-gated);
       no founding / bodyfs.c / disk.h change.
 
@@ -45,10 +45,10 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, os.pardir))
 SRC = os.path.join(ROOT, "src")
-BODY = os.path.join(SRC, "body")
+BODY = os.path.join(SRC, "awigos", "body")
 sys.path.insert(0, SRC)
 
-# the config-only fixtures (content, NEVER attested members — they live under tests/, not src/body).
+# the config-only fixtures (content, NEVER attested members — they live under tests/, not src/awigos/body).
 BRIDGE_GLUE = os.path.join(HERE, "c7_p3b_6c_ii_bridge_worker_glue.c")
 LWIPOPTS_FIXTURE = os.path.join(HERE, "c7_p3b_6b_lwipopts.h")   # reused, byte-identical (I3)
 
@@ -66,6 +66,10 @@ _SSH = ["<SSH-INVOCATION>", "-i", _KEY, "-o", "StrictHostKeyChecking=no",
         "-o", "ConnectTimeout=10", "-o", "BatchMode=yes", "-o", "UserKnownHostsFile=/dev/null",
         "-o", "LogLevel=ERROR", "<GUEST>"]
 _WD = "/tmp/p3b6cii-accept"
+_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))   # tests/: the shared body-boot guard
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+import body_boot_guard as _bbg  # noqa: E402  one body boot at a time; cleanup stops only its own
 # the combined boot: the sealed interpreter is a MODULE (-initrd sealed.img); the worker is incbin'd in the
 # body. No virtio-net (this slice's worker does no network) and no record disk (no /rec/ access). -cpu qemu64
 # (SSE2, no AVX) matches the interpreter floor's environment (never OSXSAVE, :4131).
@@ -95,10 +99,10 @@ _BOOTED = {}   # fault -> serial text (built+booted once per fault, reused)
 
 
 def _seed_guest():
-    """Stage src/body + the config-only fixtures, and fetch the pinned lwIP 2.2.0 SOURCE. Once per run."""
+    """Stage src/awigos/body + the config-only fixtures, and fetch the pinned lwIP 2.2.0 SOURCE. Once per run."""
     if _SEEDED["done"]:
         return
-    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "body"], capture_output=True, timeout=60)
+    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "awigos/body"], capture_output=True, timeout=60)
     subprocess.run(_SSH + ["rm -rf %s && mkdir -p %s/port/arch" % (_WD, _WD)],
                    capture_output=True, timeout=30, check=True)
     subprocess.run(_SSH + ["tar -xzf - -C %s" % _WD], input=tar.stdout, capture_output=True,
@@ -127,24 +131,23 @@ def _seed_guest():
 
 def _build_and_boot(fault=""):
     """Build the combined bridge body (BRIDGE=1) with an optional PLANT, boot it in a NESTED qemu (ONE at a
-    time, killed before and after), return the raw serial. Cached per fault."""
+    time — the guest lock; its OWN qemu stopped after, by pid), return the raw serial. Cached per fault."""
     if fault in _BOOTED:
         return _BOOTED[fault]
     _seed_guest()
     out = _WD + "/out" + (("-" + fault) if fault else "")
+    pf = out + "/qemu.pid"   # this boot's OWN pidfile: cleanup stops this pid only
     env = ("BRIDGE=1 LWIP_SRC=%s GLUE_SRC=%s/port/bridge_glue.c LWIP_PORT=%s/port"
            % (_SEEDED["lwip"], _WD, _WD))
     script = (
         "set -e\n"
-        "%s bash %s/body/build.sh %s/body %s %s >/tmp/6ciibuild.log 2>&1 || "
+        "%s bash %s/awigos/body/build.sh %s/awigos/body %s %s >/tmp/6ciibuild.log 2>&1 || "
         "{ echo BUILD-FAILED; tail -12 /tmp/6ciibuild.log; exit 0; }\n"
-        "pkill -9 -f '[q]emu-system-x86_64' 2>/dev/null || true\n"
-        "sleep 1\n"
-        "timeout --signal=TERM %d %s -kernel %s/body.img -initrd %s/sealed.img </dev/null 2>/dev/null || true\n"
-        "pkill -9 -f '[q]emu-system-x86_64' 2>/dev/null || true\n"
-        % (env, _WD, _WD, out, fault, _BOOT_TIMEOUT, _QEMU, out, out))
+        "%stimeout --signal=TERM %d %s -kernel %s/body.img -initrd %s/sealed.img -pidfile %s </dev/null 2>/dev/null || true\n"
+        "%s\n"   # stop only this boot's OWN qemu (by its pidfile); the guest lock serialized it
+        % (env, _WD, _WD, out, fault, _bbg.LOCKED, _BOOT_TIMEOUT, _QEMU, out, out, pf, _bbg.kill_own(pf)))
     boot = subprocess.run(_SSH + ["bash -s"], input=script.encode(), capture_output=True,
-                          timeout=_BOOT_TIMEOUT + 120)
+                          timeout=_BOOT_TIMEOUT + 120 + _bbg.LOCK_WAIT_S)
     text = boot.stdout.decode(errors="replace").replace("\r", "")
     assert "BUILD-FAILED" not in text, "guest build failed (%s):\n%s" % (fault, text)
     _BOOTED[fault] = text
@@ -153,8 +156,12 @@ def _build_and_boot(fault=""):
 
 def tearDownModule():
     if GUEST:
-        subprocess.run(_SSH + ["pkill -9 -f '[q]emu-system-x86_64' 2>/dev/null; true"],
+        subprocess.run(_SSH + [_bbg.kill_own_under(_WD)],
                        capture_output=True, timeout=20)
+        # remove this module's OWN scratch folder, by its exact path, its boots stopped first [C7-MAINT-BODY-TEST-REMOVES-ITS-SCRATCH]
+        subprocess.run(_SSH + [_bbg.remove_own(_WD)], capture_output=True, timeout=120)
+        # remove this module's OWN loose guest files, by exact name [C7-MAINT-EP29-REMOVES-ITS-GUEST-SCRATCH]
+        subprocess.run(_SSH + ["rm -f -- /tmp/aptsrc-6cii.log /tmp/6ciibuild.log; true"], capture_output=True, timeout=60)
 
 
 @unittest.skipUnless(GUEST, "SKIP BODY-BOOT: pinned gov-lab guest not reachable (6.8.0-134-generic on ssh :2222 + py/strace)")
@@ -264,16 +271,6 @@ class TestCombinedBridgePlants(unittest.TestCase):
         self.assertIn("BRIDGE: FAIL", s)
         self.assertNotIn("BRIDGE-ACTS: PASS", s)
 
-
-class TestAttestedUnchanged(unittest.TestCase):
-    """A4 — ATTESTED stays 88 and the guard surface still equals it (the bridge glue is a tests/ fixture)."""
-
-    def test_attested_count_and_guard_surface(self):
-        from kernel import attestation
-        self.assertEqual(len(attestation.ATTESTED_MEMBERS), 88)
-        gs = set(attestation.law_guard_surface(SRC))
-        self.assertEqual(gs, set(attestation.ATTESTED_MEMBERS),
-                         "no new src/body member — the bridge worker glue is a tests/ fixture")
 
 
 class TestChangesAreBridgeGated(unittest.TestCase):

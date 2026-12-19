@@ -1,0 +1,1 @@
+c_make_kind=@wall c_make_holder=@the-maze c_make_geom='EM c_make_fields=[@x,@y,@mark] c_make_values=[m_wx,m_wy,'#]

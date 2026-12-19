@@ -1,0 +1,25 @@
+# MEANINGS of the calculator: each is built from atoms of tools/constitution/words.py in ONE hop (built_from names atoms W.. and C.. only, never another meaning).
+# columns, with a tab between: term, built_from (atom ids, space between), reading (the function of calc/readings.py), in_the_program
+[MEANINGS]
+NUMBER	W07	number	the whole number a mark (digits, with a minus mark before them or none) stands for at the measure 1, read by the unit; a mark that names no dot is refused
+PLUS	W08	plus	the far end when a is laid and then b steps are laid from a in the direction of b's sign (the atom's op sum)
+MINUS	W08	minus	a less b: the atom's op difference, which is its second number less its first, so b is given first
+DISTANCE	W08	separation	the distance from a to b without its sign (the atom's op distance)
+COUNT	W08	how_many	how many different numbers stand in a line: the atom's op count, each member placed once
+TALLY	W08	tally	the count of a list of things that are each named once (the calculations of the tape, the refused lines)
+NEXT-TICK	W08	next_tick	the number of the line and one step: the number of the next typed line
+CALCULATION	W01	calculation	a thing is a calculation when its kind is the kind calculation
+THE-NTH	W01 W08	nth	the calculation at a place of the tape: the thing in slot n of the counting line over the calculations; none when the tape holds no slot n
+LAST	W08	last	the calculation in the last filled slot of the tape
+SAME-WORD	W01	same_word	which line a typed word names: the row of the table of words whose word has distinction 0 from the typed one
+REFUSALS	W01	refusals	the line reports that hold a cell on the reason field
+
+# The words a person types: word, term (a meaning above, or a command), what (the atom's op for a calculation, or the command), arity note
+[WORDS]
+plus	PLUS	sum
+minus	MINUS	difference
+dist	DISTANCE	distance
+count	COUNT	count
+tape	-	tape
+why	-	why
+q	-	q

@@ -1,4 +1,4 @@
-/* gov-os body — the C7 P3b-6c (i) MAPS PROVER's linker script (a tests/ FIXTURE, never a signed member).
+/* Awig OS body — the C7 P3b-6c (i) MAPS PROVER's linker script (a tests/ FIXTURE, never a signed member).
  *
  * Lays OUR test enclosure's CODE at 0x401000 — one virtual page ABOVE the canonical base 0x400000. The
  * body maps a WRITABLE sentinel page at 0x400000 itself (in each enclosure's OWN map), so the enclosure

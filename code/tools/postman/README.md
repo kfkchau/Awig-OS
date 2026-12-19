@@ -1,4 +1,4 @@
-<!-- gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: build-planning · Full declaration: SCOPE-STATEMENT.md. -->
+<!-- Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: build-planning · Full declaration: SCOPE-STATEMENT.md. -->
 <!-- doc: class=CANON status=LIVE supersedes=- superseded-by=- verified=2026-08-27 -->
 # THE POSTMAN — complete setup map
 

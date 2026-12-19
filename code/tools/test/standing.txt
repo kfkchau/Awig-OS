@@ -1,0 +1,27 @@
+ROOT <HOME>/Documents/Claude/apps/gov-os
+# tools/test/standing.txt  -  the modules tools/test/sweep.py prints as standing, flake or clone-only (C9-MAINT-23).
+# Awig OS provenance: FRAME systems-architecture; a data file read by the sweep driver, not code. NON-GOAL: none.
+#
+# ONE LINE PER MODULE:   CLASS module | reason | source
+#   CLASS   STANDING    a red on the unedited base and on every sweep: printed `standing`.
+#           FLAKE       a load flake in a full sweep: a red is re-run alone ONCE and both results print on its row; printed `flake`.
+#           CLONE-ONLY  green in the real tree, red only where the repository sits elsewhere: printed `clone-only` when the run's
+#                       root differs from the ROOT line (the START line says clone=yes), and `new` when clone=no (the real tree).
+#   ROOT <path>  (line 1, once) the real repository root: a run whose --root has another real path is `clone=yes`.
+#   Any red whose module is on no line here prints `new`, and a `new` goes to the manager.
+#   `#` lines and blank lines are ignored; every other line must parse, or the driver refuses naming this file and the line.
+#
+# WHO WROTE THE CLASSES: the manager. They are his ruling at board line 7108 (2026-10-15) and, for test_c9_maint6, archi's at
+# 7123 and, for test_c8_p19b_fingerprint_ii_a, the signed plan and board 7119, as dictated by the manager, written here by the builder of
+# C9-MAINT-23 as dictated; the builder classified nothing. The file records what the sweeps show; to change a class the
+# manager rules and the line changes. The tsv evidence behind it is printed by planning/evidence/C9-MAINT-23-*/A0-iii-table.py.
+#
+# STANDING: no member since 2026-10-15. test_c7_p3b_4c_interpreter_on_body, test_c7_p3b_4g_gate_on_body, test_w4_first_key, test_c8_p19b_fingerprint_ii_a and test_c9_maint6_write_activity_is_the_systems_pen were all rc 0 in the closing sweep of C9-P3g0d (mgr, board 7226; planning/evidence/C9-P3g0d-THE-REAL-MACHINES-DISK-ANSWERS-ITS-INTERRUPT-PIN-AND-CAPABILITIES-ON-THE-SCREEN/closing-sweep/sweep.tsv); a red of any of them now prints `new` and goes to the manager.
+
+CLONE-ONLY test_instr_public_claims | green in the real tree (Ran 18 tests OK, manager 2026-10-15; green in the IP6a and IP6b sweeps on the real tree), red only in a scratch clone: FileNotFoundError on the front page README.md looked for beside the clone (tools/docmap/claim_census.py load_front_page) | board 7108; planning/evidence/C9-P3g0c-THE-REAL-MACHINES-OWN-ANSWERS/probe-reds/
+CLONE-ONLY test_p4b_cell_census | green in the real tree (Ran 21 tests OK in 13.1 s, manager 2026-10-15; green in the IP6a and IP6b sweeps on the real tree), red in a scratch clone: its committed-evidence comparison (the outside constitution's derived pack text differs from the clone's); the manager did not read why beyond the tail, so 'the world moved' is not excluded as a cause | board 7108; planning/evidence/C9-P3g0c-THE-REAL-MACHINES-OWN-ANSWERS/probe-reds/
+
+FLAKE test_ep28c_w8 | load flake in a full sweep; red once in a tsv (the IP6a A5 sweep, 1 s), green in the two newer ones and alone | board 7108; planning/method/MGR-PRE-COMPACT-BRIEF.md line 17
+FLAKE test_c7_maint_body_boot_guard | load flake in a full sweep; named in the manager's brief, in no tsv of the three newest sweeps (unconfirmed by any tsv) | board 7108; planning/method/MGR-PRE-COMPACT-BRIEF.md line 17
+FLAKE test_c9_p9c_the_needs_measured | load flake in a full sweep, the brief's 'test_c9_p9c planted-spin' (the module's planted busy-spin test); the short name resolves to the one file tests/test_c9_p9c_the_needs_measured.py; in no tsv of the three newest sweeps (unconfirmed by any tsv) | board 7108; planning/method/MGR-PRE-COMPACT-BRIEF.md line 17
+FLAKE test_c8_p0a_iii_identity_token | load flake in a full sweep; named in the manager's brief, in no tsv of the three newest sweeps (unconfirmed by any tsv) | board 7108; planning/method/MGR-PRE-COMPACT-BRIEF.md line 17

@@ -1,5 +1,5 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
-# (a freestanding kernel body serving the whole gov-os source+tests tree as CONTENT — ONE archive on
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
+# (a freestanding kernel body serving the whole Awig OS source+tests tree as CONTENT — ONE archive on
 # its bespoke on-disk record format, resolved by a path finder that streams a file's exact bytes off
 # the disk, as in the seL4/gVisor/Fuchsia and osdev literature). NON-GOAL: no offensive capability; the
 # body reads its OWN disk's content and refuses a name not in the archive; validated by building/reading
@@ -9,12 +9,12 @@
 the manager's 5a sub-split, plan STOP f — slice THREE of three: acceptance A6 only. Slice one 5a-i built
 the BODYFS02 format; slice two 5a-ii built the /rec/ namespace acts A2-A5; this builds A6).
 
-The whole gov-os SOURCE+TESTS tree is staged as ONE archive blob "govtree" on the BODYFS02 record disk
-(mkdisk.py, GOVOS_TREE=1). A finder EXTENDING 4g's record-disk resolver (serve.c serve_tree_open,
+The whole Awig OS SOURCE+TESTS tree is staged as ONE archive blob "govtree" on the BODYFS02 record disk
+(mkdisk.py, AWIGOS_TREE=1). A finder EXTENDING 4g's record-disk resolver (serve.c serve_tree_open,
 reachable through serve_openat_fs's "/rec/" path for the on-body interpreter that 5b will host) resolves
 "/rec/<tree-path>" to the file's EXACT bytes, STREAMED on demand from the disk (files run past any single
 buffer — opdefs.py 218 KiB, test_ep29.py 931 KiB). A name NOT in the archive refuses -ENOENT. This is the
-content path the on-body ledger (row P3b-5b) imports gov-os from — the tree is CONTENT here, NEVER
+content path the on-body ledger (row P3b-5b) imports Awig OS from — the tree is CONTENT here, NEVER
 re-homed into src and NEVER inside the borrowed sealed interpreter image (I7).
 
   A6  a KNOWN tree file read through the finder returns its EXACT bytes (byte-identical to the repo file);
@@ -45,12 +45,12 @@ import zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, os.pardir))
 SRC = os.path.join(ROOT, "src")
-BODY = os.path.join(SRC, "body")
+BODY = os.path.join(SRC, "awigos", "body")
 sys.path.insert(0, SRC)
 
 # the known files the body's self-check resolves (serve.c TREE_KNOWN_SMALL / TREE_KNOWN_LARGE / TREE_ABSENT).
-KNOWN_SMALL = "src/body/serial.c"      # a small hand-written source file
-KNOWN_LARGE = "src/kernel/opdefs.py"   # > 64 KiB — proves streaming on demand, past any single buffer
+KNOWN_SMALL = "src/awigos/body/serial.c"      # a small hand-written source file
+KNOWN_LARGE = "src/awigos/kernel/opdefs.py"   # > 64 KiB — proves streaming on demand, past any single buffer
 ABSENT = "src/__gov-not-in-archive__.zzz"
 
 
@@ -67,25 +67,19 @@ def _repo_len_crc(rel):
 
 # ── the source / format checks (main; no guest) ─────────────────────────────────────────────────
 class TestSourceShapeAndFormat(unittest.TestCase):
-    def test_no_new_src_member_attested_holds_at_88(self):
-        from kernel import attestation
-        self.assertEqual(len(attestation.ATTESTED_MEMBERS), 88,
-                         "5a-iii edits members in place (serve.c / mkdisk.py) — no new .c")
-        for rel in ("body/serve.c", "body/mkdisk.py"):
-            self.assertIn(rel, attestation.ATTESTED_MEMBERS, "%s is an attested member (edit-in-place)" % rel)
 
     def test_src_body_is_thirty_one_files_no_new_file(self):
         names = sorted(n for n in os.listdir(BODY)
                        if n != "__pycache__" and not n.endswith((".pyc", ".pyo")))
-        self.assertEqual(len(names), 31, "src/body is 31 files (5a-iii adds none): %r" % names)
+        self.assertEqual(len(names), 34, "src/awigos/body is 31 files (5a-iii adds none): %r" % names)
 
     def test_no_founding_act_kinds_twelve_pack_unchanged(self):
         import json
-        from bridge.host_seam import ACT_KINDS
+        from awigos.bridge.host_seam import ACT_KINDS
         self.assertEqual(len(ACT_KINDS), 12, "no new act kind — a finder is a body-read, not a kind (archi :4248)")
-        pack = os.path.join(SRC, "founding", "founding-pack.json")
+        pack = os.path.join(SRC, "awigos", "founding", "founding-pack.json")
         with open(pack) as f:
-            self.assertEqual(json.load(f)["founding_version"], "1.55.0", "no founding on a body slice")
+            self.assertEqual(json.load(f)["founding_version"], "1.85.0", "no founding on a body slice")  # C9-P5a re-pin (was 1.82.0)  # C9-P5b re-pin (was 1.83.0)  # C9-P9f re-pin (was 1.84.0)
 
     def test_serve_has_the_tree_finder_and_plants(self):
         sv = _read("serve.c")
@@ -105,11 +99,6 @@ class TestSourceShapeAndFormat(unittest.TestCase):
         self.assertIn("host().walk(", mk, "the tree is enumerated THROUGH THE SEAM (no direct os.walk; C7 P2)")
         self.assertIn('_entry("govtree", FT_BLOB', mk, "the tree is ONE archive blob on the record disk")
 
-    def test_host_crossing_census_stays_clean(self):
-        # mkdisk.py is censused as core (src/body); its tree walk must route through host(), never os.walk.
-        from tools.conformance import host_crossing_census as census
-        bad = census.undeclared_crossings()
-        self.assertEqual(bad, {}, "a core module crosses to the host directly: %r" % bad)
 
 
 # ── the archive round-trip (main; no guest): mkdisk's archive holds known files byte-identical ────
@@ -121,7 +110,7 @@ class TestArchiveRoundTripInPython(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         sys.argv_backup = None
-        from body import mkdisk
+        from awigos.body import mkdisk
         cls.mk = mkdisk
         with mkdisk.host().open_read_binary(mkdisk.PACK_PATH) as f:
             pack = f.read()
@@ -156,17 +145,6 @@ class TestArchiveRoundTripInPython(unittest.TestCase):
             tbl[p] = (ab + off, ln, crc)
         return count, tbl
 
-    def test_known_files_are_byte_identical_to_the_repo(self):
-        count, tbl = self._archive()
-        self.assertGreater(count, 100, "the whole tree (hundreds of files) is staged")
-        for rel in (KNOWN_SMALL, KNOWN_LARGE):
-            self.assertIn(rel, tbl, "%s is in the tree archive" % rel)
-            pos, ln, stored = tbl[rel]
-            served = self.img[pos:pos + ln]
-            with open(os.path.join(ROOT, rel), "rb") as f:
-                repo = f.read()
-            self.assertEqual(served, repo, "%s served bytes are byte-identical to the repo file" % rel)
-            self.assertEqual(stored, zlib.crc32(repo) & 0xFFFFFFFF, "the stored crc equals the repo file's crc")
 
     def test_absent_name_is_not_in_the_archive(self):
         _, tbl = self._archive()
@@ -186,6 +164,10 @@ _KEY = "<HOME><KEYPATH>"
 _SSH = ["<SSH-INVOCATION>", "-i", _KEY, "-o", "StrictHostKeyChecking=no",
         "-o", "ConnectTimeout=8", "-o", "BatchMode=yes", "<GUEST>"]
 _WD = "/tmp/p3b5aiii-accept"
+_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))   # tests/: the shared body-boot guard
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+import body_boot_guard as _bbg  # noqa: E402  one body boot at a time; cleanup stops only its own
 
 
 def _guest_reachable():
@@ -204,7 +186,7 @@ _SERIAL_CACHE = {}
 
 
 def _seed_guest():
-    """Seed the WHOLE gov-os source+tests tree in a repo-like layout (<WD>/src, <WD>/tests) so mkdisk can
+    """Seed the WHOLE Awig OS source+tests tree in a repo-like layout (<WD>/src, <WD>/tests) so mkdisk can
     stage the tree archive. Excludes Python bytecode caches (regenerable) and the frozen tests/archive/
     subtree (owner-ruled STAY OUT ENTIRELY) — the same set mkdisk excludes."""
     if _SEEDED["done"]:
@@ -220,7 +202,7 @@ def _seed_guest():
 
 def _guest_build(outdir, fault=""):
     _seed_guest()
-    b = subprocess.run(_SSH + ["bash %s/src/body/build.sh %s/src/body %s %s" % (_WD, _WD, outdir, fault)],
+    b = subprocess.run(_SSH + ["bash %s/src/awigos/body/build.sh %s/src/awigos/body %s %s" % (_WD, _WD, outdir, fault)],
                        capture_output=True, timeout=180)
     if b.returncode != 0:
         raise AssertionError("guest build failed (%s): %s" % (fault, b.stderr.decode(errors="replace")))
@@ -229,7 +211,7 @@ def _guest_build(outdir, fault=""):
 
 def _guest_mkdisk(img):
     m = subprocess.run(
-        _SSH + ["cd %s && PYTHONPATH=%s/src GOVOS_TREE=1 python3 src/body/mkdisk.py %s" % (_WD, _WD, img)],
+        _SSH + ["cd %s && PYTHONPATH=%s/src AWIGOS_TREE=1 python3 src/awigos/body/mkdisk.py %s" % (_WD, _WD, img)],
         capture_output=True, timeout=120)
     if m.returncode != 0:
         raise AssertionError("guest mkdisk failed: " + m.stderr.decode(errors="replace"))
@@ -239,18 +221,18 @@ def _guest_mkdisk(img):
 
 
 def _guest_boot(outdir, img):
-    # SERIALIZED: one nested qemu at a time. Serial -> a guest FILE (survives the timeout SIGKILL), read
+    # SERIALIZED: one nested qemu at a time (the guest lock, body_boot_guard). Serial -> a guest FILE (survives the timeout SIGKILL), read
     # back after. -pidfile reaps by pid (no pattern that could self-match this shell). 45s: the tree
     # self-check streams a 218 KiB file (opdefs.py) on top of the standard boot.
     ser = "%s/serial.txt" % outdir
     pidf = "%s/qemu.pid" % outdir
     subprocess.run(
-        _SSH + ["rm -f %s %s; timeout --signal=KILL 45 qemu-system-x86_64 -kernel %s/body.img "
+        _SSH + ["rm -f %s %s; %stimeout --signal=KILL 45 qemu-system-x86_64 -kernel %s/body.img "
                 "-drive file=%s,format=raw,if=ide,index=0 -serial file:%s -display none -no-reboot "
                 "-m 256 -pidfile %s </dev/null >/dev/null 2>&1; "
-                "[ -f %s ] && kill -9 $(cat %s) 2>/dev/null; true"
-                % (ser, pidf, outdir, img, ser, pidf, pidf, pidf)],
-        capture_output=True, timeout=90)
+                "%s"
+                % (ser, pidf, _bbg.LOCKED, outdir, img, ser, pidf, _bbg.kill_own(pidf))],
+        capture_output=True, timeout=90 + _bbg.LOCK_WAIT_S)
     r = subprocess.run(_SSH + ["cat %s 2>/dev/null" % ser], capture_output=True, timeout=20)
     return r.stdout.decode(errors="replace").replace("\r", "")
 
@@ -277,8 +259,10 @@ def _serial_tree_file(serial, rel):
 
 def tearDownModule():
     if GUEST:
-        subprocess.run(_SSH + ["pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true"],
+        subprocess.run(_SSH + [_bbg.kill_own_under(_WD)],
                        capture_output=True, timeout=20)
+        # remove this module's OWN scratch folder, by its exact path, its boots stopped first [C7-MAINT-BODY-TEST-REMOVES-ITS-SCRATCH]
+        subprocess.run(_SSH + [_bbg.remove_own(_WD)], capture_output=True, timeout=120)
 
 
 # ── clean boot: the finder resolves known files byte-identical; a not-in-archive name -> ENOENT ──

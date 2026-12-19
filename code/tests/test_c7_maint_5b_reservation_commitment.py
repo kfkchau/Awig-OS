@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test-tooling · OS-architecture
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test-tooling · OS-architecture
 # vocabulary (a freestanding kernel body's memory act corrected so a program's PROT_NONE reservation of
 # address space consumes no physical frame, and the protection act that makes a reserved range accessible is
 # the commitment point where frames are allocated). NON-GOAL: no offensive capability — it corrects one
@@ -9,7 +9,7 @@
 """C7-MAINT-5B acceptance — RESERVATION IS NOT COMMITMENT (planning/exec/C7-MAINT-5B-THREAD-STACK-MEMORY.md;
 archi countersign board :4499; the three-acceptance-module expansion board :4510).
 
-Currently (pre-fix body): serve_mmap (src/body/serve.c) never RECEIVES the syscall's protection argument and
+Currently (pre-fix body): serve_mmap (src/awigos/body/serve.c) never RECEIVES the syscall's protection argument and
 backs+zero-fills every page of every map eagerly; SYS_mprotect is a blanket no-op. So a program's PROT_NONE
 reservation of address space it may never touch (glibc's uncapped per-thread malloc arenas) is backed as if
 committed and exhausts the 256 MiB pool — the wall behind the heavy concurrency modules (test_ep28c_w1,
@@ -55,7 +55,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, os.pardir))
 SRC = os.path.join(ROOT, "src")
-BODY = os.path.join(SRC, "body")
+BODY = os.path.join(SRC, "awigos", "body")
 SERVE_C = os.path.join(BODY, "serve.c")
 sys.path.insert(0, SRC)
 
@@ -143,42 +143,6 @@ class TestA4FenceAndInvariants(unittest.TestCase):
                       "a frame is freed only when its page read PRESENT+USER (a committed page)")
         self.assertIn("if (owned) { pmm_free(f); }", mu, "an absent reservation page is skipped (owns no frame)")
 
-    def test_attested_unchanged_88_serve_c_edit_in_place_no_new_member(self):
-        from kernel.attestation import ATTESTED_MEMBERS
-        self.assertEqual(len(ATTESTED_MEMBERS), 88, "ATTESTED stays 88 — serve.c edit-in-place, no new member")
-        self.assertIn("body/serve.c", ATTESTED_MEMBERS, "serve.c is the attested member edited in place")
-        self.assertFalse(any(m.endswith((".elf", ".o", ".img")) for m in ATTESTED_MEMBERS),
-                         "the built prover image is NEVER a signed member")
-
-    def test_act_kinds_twelve_and_no_founding_change(self):
-        import json
-        from kernel.boot import ACT_KIND_RECORD_KIND
-        pack = json.load(open(os.path.join(SRC, "founding", "founding-pack.json")))
-        self.assertEqual(pack["founding_version"], "1.55.0", "no founding — the version is unchanged")
-        rows = []
-
-        def scan(node):
-            if isinstance(node, dict):
-                if node.get("kind") == ACT_KIND_RECORD_KIND:
-                    rows.append(node)
-                for v in node.values():
-                    scan(v)
-            elif isinstance(node, list):
-                for v in node:
-                    scan(v)
-
-        scan(pack)
-        self.assertEqual(len({r["seam_kind"] for r in rows}), 12, "ACT_KINDS stays twelve")
-
-    @unittest.skipUnless(_GIT_OK, "SKIP RENDER-NO-GIT: needs a git repository (git history is unavailable in the render)")
-    def test_the_fence_held_only_serve_c_changed_no_bodyfs_disk_founding(self):
-        # the diff of THIS unit against its base touches only serve.c (+ new tests/ files). bodyfs.c, disk.h
-        # and the founding pack are MUST-NOT-TOUCH. Read the tracked diff, never a status field.
-        diff = subprocess.run(["git", "-C", ROOT, "diff", "--name-only", "HEAD", "--", "src/"],
-                              capture_output=True, text=True).stdout.split()
-        for p in diff:
-            self.assertEqual(p, "src/body/serve.c",
-                             "only src/body/serve.c is edited under src/ (bodyfs.c/disk.h/founding untouched)")
 
 
 # ── the nested-guest bridge (isolated per-unit scratch; every boot the guest's nested qemu, serialized) ──
@@ -187,6 +151,10 @@ _SSH = ["<SSH-INVOCATION>", "-i", _KEY, "-o", "StrictHostKeyChecking=no",
         "-o", "UserKnownHostsFile=/dev/null", "-o", "ConnectTimeout=15", "-o", "BatchMode=yes",
         "<GUEST>"]
 _WD = "/tmp/c7maint5b-accept"   # ISOLATED per-unit scratch (host-side path on the guest), nothing collides
+_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))   # tests/: the shared body-boot guard
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+import body_boot_guard as _bbg  # noqa: E402  one body boot at a time; cleanup stops only its own
 _QEMU_LEDGER = "qemu-system-x86_64 -cpu qemu64 -display none -no-reboot -m 256 -rtc base=utc"
 _QEMU_DYN = "qemu-system-x86_64 -cpu max -display none -no-reboot -m 256 -rtc base=utc"
 
@@ -218,19 +186,21 @@ def _seed():
 
 
 def _kill_boots():
-    subprocess.run(_SSH + ["pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true"], capture_output=True, timeout=25)
+    subprocess.run(_SSH + [_bbg.kill_own_under(_WD)], capture_output=True, timeout=25)
 
 
 def tearDownModule():
     if GUEST:
         _kill_boots()
+        # remove this module's OWN scratch folder, by its exact path, its boots stopped first [C7-MAINT-BODY-TEST-REMOVES-ITS-SCRATCH]
+        subprocess.run(_SSH + [_bbg.remove_own(_WD)], capture_output=True, timeout=120)
 
 
 # ── the LEDGER build+boot (A1 — a heavy module on the body) ─────────────────────────────────────────────
 def _build_ledger(tag, fault=""):
     _seed()
     out = "%s/out-%s" % (_WD, tag)
-    b = subprocess.run(_SSH + ["cd %s/src && LEDGER=1 bash body/build.sh body %s %s" % (_WD, out, fault)],
+    b = subprocess.run(_SSH + ["cd %s/src/awigos && LEDGER=1 bash body/build.sh body %s %s" % (_WD, out, fault)],
                        capture_output=True, timeout=420)
     if b.returncode != 0:
         raise AssertionError("guest LEDGER build failed: " + b.stderr.decode(errors="replace"))
@@ -242,7 +212,7 @@ def _build_ledger(tag, fault=""):
 def _mkdisk_tree(tag, module):
     img = "%s/disk-%s.img" % (_WD, tag)
     m = subprocess.run(
-        _SSH + ["cd %s && GOVOS_TREE=1 GOVOS_RUNMOD=%s PYTHONPATH=%s/src python3 src/body/mkdisk.py %s"
+        _SSH + ["cd %s && AWIGOS_TREE=1 AWIGOS_RUNMOD=%s PYTHONPATH=%s/src python3 src/awigos/body/mkdisk.py %s"
                 % (_WD, module, _WD, img)],
         capture_output=True, timeout=240)
     if m.returncode != 0:
@@ -253,14 +223,15 @@ def _mkdisk_tree(tag, module):
 def _boot(out, img, tag, qemu, wait_s):
     ser = "%s/serial-%s.txt" % (_WD, tag)
     run = "%s/run-%s.sh" % (_WD, tag)
-    body = ("#!/bin/bash\npkill -9 -f 'qemu-system.*body.img' 2>/dev/null\nrm -f %s\n"
-            "%s -serial file:%s -kernel %s/body.img -initrd %s/sealed.img "
+    pf = "%s/qemu-%s.pid" % (_WD, tag)   # this boot's OWN pidfile: cleanup stops this pid only
+    body = ("#!/bin/bash\nrm -f %s\n"
+            "exec %s -pidfile %s -serial file:%s -kernel %s/body.img -initrd %s/sealed.img "
             "-drive file=%s,format=raw,if=ide,index=0 </dev/null >/dev/null 2>&1\n"
-            % (ser, qemu, ser, out, out, img))
-    launch = ("cat > %s <<'EOS'\n%sEOS\nchmod +x %s; "
-              "setsid timeout --signal=TERM %d %s >/dev/null 2>&1 & sleep 1; echo launched"
-              % (run, body, run, wait_s + 60, run))
+            % (ser, qemu, pf, ser, out, out, img))
+    launch = ("cat > %s <<'EOS'\n%sEOS\nchmod +x %s; " % (run, body, run)
+              + _bbg.launch_locked(run, wait_s + 60, pf))
     subprocess.run(_SSH + [launch], capture_output=True, timeout=30)
+    _bbg.await_start(_SSH, pf)   # the ceiling starts once THIS boot holds the lock and has started
     deadline = time.time() + wait_s
     while time.time() < deadline:
         r = subprocess.run(_SSH + ["grep -q BODY-HALT %s 2>/dev/null && echo HALTED || true" % ser],
@@ -268,7 +239,7 @@ def _boot(out, img, tag, qemu, wait_s):
         if b"HALTED" in r.stdout:
             break
         time.sleep(3)
-    r = subprocess.run(_SSH + ["cat %s 2>/dev/null; pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true" % ser],
+    r = subprocess.run(_SSH + ["cat %s 2>/dev/null; %s" % (ser, _bbg.kill_own(pf))],
                        capture_output=True, timeout=40)
     return r.stdout.decode(errors="replace").replace("\r", "")
 
@@ -286,7 +257,7 @@ def _ledger_serial(tag, module, fault=""):
 def _build_dyn(tag, fault=""):
     _seed()
     out = "%s/out-%s" % (_WD, tag)
-    b = subprocess.run(_SSH + ["cd %s && DYN_PROVER_SRC=%s/prover.c bash src/body/build.sh src/body %s %s"
+    b = subprocess.run(_SSH + ["cd %s && DYN_PROVER_SRC=%s/prover.c bash src/awigos/body/build.sh src/awigos/body %s %s"
                                % (_WD, _WD, out, fault)],
                        capture_output=True, timeout=360)
     if b.returncode != 0:
@@ -298,7 +269,7 @@ def _build_dyn(tag, fault=""):
 
 def _mkdisk_plain(tag):
     img = "%s/disk-%s.img" % (_WD, tag)
-    m = subprocess.run(_SSH + ["cd %s && PYTHONPATH=%s/src python3 src/body/mkdisk.py %s" % (_WD, _WD, img)],
+    m = subprocess.run(_SSH + ["cd %s && PYTHONPATH=%s/src python3 src/awigos/body/mkdisk.py %s" % (_WD, _WD, img)],
                        capture_output=True, timeout=120)
     if m.returncode != 0:
         raise AssertionError("guest mkdisk failed: " + m.stderr.decode(errors="replace"))

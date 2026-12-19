@@ -1,0 +1,1 @@
+a spend is an act recorded on the part (a spend-act: the part and its outlay); what is spent on a part is the sum of its spend-acts, computed at every read by the module sum-of and never stored; a spend may pass the cap, and then it is called out

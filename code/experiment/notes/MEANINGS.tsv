@@ -1,0 +1,22 @@
+# MEANINGS of the notes program: each is built from atoms of tools/constitution/words.py in ONE hop (built_from names atoms W.. and C.. only, never another meaning).
+# columns, with a tab between: term, built_from (atom ids, space between), reading (the function of notes/readings.py), in_the_program
+[MEANINGS]
+SAME-TEXT	W01	same_text	two hashes are one when their distinction is 0: two names that hold one hash name one text
+SAME-WORD	W01	same_word	which line word or which living name a typed word is: the row whose word has distinction 0 from the typed one
+NAMES-OF-ONE-TEXT	W01 W02	names_of_one_text	the living names that name one text are ONE DOT of the set of living names under the distinction "names another text"; who reads it
+SAME-NAMES-TEXT	W01 W02	one_text	two living names name one text when d of their two dots under that distinction is 0; same reads it
+KIND-IS	W01	is_kind	a thing is of a kind when its kind is the same as that kind
+TALLY	W08	tally	the count of a list of things that are each named once (the names, the texts, the ended names, the refused lines, the living names)
+NEXT-NUMBER	W08	next_number	the number and one step: the number of the next typed line
+REFUSALS	W01	refusals	the line reports that hold a cell on the reason field
+
+# The words a person types: word, term (a meaning above, or a command), what (the handler)
+[WORDS]
+note	SAME-TEXT	note
+read	-	read
+name	SAME-TEXT	name
+end	-	end
+same	SAME-NAMES-TEXT	same
+who	NAMES-OF-ONE-TEXT	who
+names	-	names
+q	-	q

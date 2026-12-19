@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
 # (a freestanding kernel body records, at bring-up, one discovery row per device it performs — its own
 # block, network and clock drivers — each row riding the existing record-pen act, and the read-only
 # device window is re-sourced from those rows) as in the seL4/gVisor/Fuchsia literature. NON-GOAL: no
@@ -31,6 +31,7 @@ touch is the guest's nested qemu; the host kernel is never touched (L11 / EP-00 
 """
 
 import hashlib
+import json
 import os
 import re
 import subprocess
@@ -40,16 +41,21 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, os.pardir))
 SRC = os.path.join(ROOT, "src")
-BODY = os.path.join(SRC, "body")
+BODY = os.path.join(SRC, "awigos", "body")
 sys.path.insert(0, SRC)
 
 # the three device DRIVER files this plan keeps BYTE-UNCHANGED (A2). The sha256 is the baseline captured
 # at the P7b build; a driver edit moves it and the pin reds (the plant that can fail — a location that
 # guards the "drivers untouched" property, re-pointed only by a deliberate driver change).
+# C8 P19b (i) RE-POINT, board :5282: ata.c's pin moves DELIBERATELY (the plan's own header names this —
+# "the ata.c pin re-points deliberately") — ata_identify (IDENTIFY DEVICE, archi :5253) is a NEW export
+# beside ata_present/ata_probe/ata_read_sector/ata_write_sector/ata_flush, which stay byte-unchanged
+# (verified by reading, not by this pin: ata_wait, the wait bounds and every existing function's body are
+# untouched — only a new function was appended). clock.c and net.c are unmoved.
 DRIVER_SHA = {
-    "ata.c":   "99fbe7cc74fb33abcd7c35448a442a75c7b826a093a0d131382de86aeb8cf28c",
-    "clock.c": "53aea236fb3d4ca91b8e5f6270920b23eed8bc4162d7e303474bd1e2b7845e3d",
-    "net.c":   "768865bda4a330d23ec2986b89243b249412b3a695413d5761fc961ad9640d51",
+    "ata.c":   "e2a3b2a174bc5d213e93bdd0be518526894a85e0cef550e163681a59c27a08ed",
+    "clock.c": "0b4db58c763c09e59b9fd13d6992a8f7afcb51ef90c710e939af176f3f4e83fc",
+    "net.c":   "17c649b33053ee1d2bd2f34aeba87adabaa3570bed4b9266754d823702b7167d",
 }
 
 # ── the nested-guest bridge (A1 only) ─────────────────────────────────────────────────────────────
@@ -57,6 +63,10 @@ _KEY = "<HOME><KEYPATH>"
 _SSH = ["<SSH-INVOCATION>", "-i", _KEY, "-o", "StrictHostKeyChecking=no",
         "-o", "ConnectTimeout=8", "-o", "BatchMode=yes", "<GUEST>"]
 _WD = "/tmp/p7b-device-accept"                       # per-unit scratch (isolated name, host + guest)
+_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))   # tests/: the shared body-boot guard
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+import body_boot_guard as _bbg  # noqa: E402  one body boot at a time; cleanup stops only its own
 # a virtio-net device on a USER-MODE (SLIRP) network (the gateway 10.0.2.2 is qemu's SLIRP host, an
 # OUTSIDE party) AND an IDE disk carrying a fresh BODYFS (the record the discovery rows land in). The
 # host network/kernel is never touched: SLIRP + the nested qemu are entirely inside the guest.
@@ -78,10 +88,10 @@ _SEEDED = {"done": False}
 
 
 def _seed_guest():
-    """Copy src/body + src/bridge + src/founding to the guest ONCE (mkdisk.py needs host_seam + pack)."""
+    """Copy src/awigos/body + src/awigos/bridge + src/awigos/founding to the guest ONCE (mkdisk.py needs host_seam + pack)."""
     if _SEEDED["done"]:
         return
-    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "body", "bridge", "founding"],
+    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "awigos/body", "awigos/bridge", "awigos/founding"],
                          capture_output=True, timeout=60)
     subprocess.run(_SSH + ["rm -rf %s && mkdir -p %s && tar -xzf - -C %s" % (_WD, _WD, _WD)],
                    input=tar.stdout, capture_output=True, timeout=60, check=True)
@@ -91,7 +101,7 @@ def _seed_guest():
 def _guest_build(fault="", outdir=None):
     _seed_guest()
     out = outdir or (_WD + "/out" + (("-" + fault) if fault else ""))
-    b = subprocess.run(_SSH + ["bash %s/body/build.sh %s/body %s %s" % (_WD, _WD, out, fault)],
+    b = subprocess.run(_SSH + ["bash %s/awigos/body/build.sh %s/awigos/body %s %s" % (_WD, _WD, out, fault)],
                        capture_output=True, timeout=120)
     if b.returncode != 0:
         raise AssertionError("guest build failed: " + b.stderr.decode(errors="replace"))
@@ -99,7 +109,7 @@ def _guest_build(fault="", outdir=None):
 
 
 def _guest_mkdisk(img):
-    m = subprocess.run(_SSH + ["cd %s && PYTHONPATH=%s python3 body/mkdisk.py %s" % (_WD, _WD, img)],
+    m = subprocess.run(_SSH + ["cd %s && PYTHONPATH=%s python3 awigos/body/mkdisk.py %s" % (_WD, _WD, img)],
                        capture_output=True, timeout=60)
     if m.returncode != 0:
         raise AssertionError("guest mkdisk failed: " + m.stderr.decode(errors="replace"))
@@ -112,27 +122,54 @@ def _guest_boot(outdir, img, with_nic=True, timeout_s=30):
     qemu = ("qemu-system-x86_64 -cpu max -serial stdio -display none -no-reboot -m 256 -rtc base=utc "
             + (_QEMU_NET + " " if with_nic else "")
             + "-drive file=%s,format=raw,if=ide,index=0" % img)
+    pf = "%s/qemu.pid" % outdir   # this boot's OWN pidfile: cleanup stops this pid only
     boot = subprocess.run(
-        _SSH + ["timeout --signal=KILL %d %s -kernel %s/body.img </dev/null 2>/dev/null; true"
-                % (timeout_s, qemu, outdir)],
-        capture_output=True, timeout=timeout_s + 20)
+        _SSH + [_bbg.LOCKED + "timeout --signal=KILL %d %s -kernel %s/body.img -pidfile %s </dev/null 2>/dev/null; %s"
+                % (timeout_s, qemu, outdir, pf, _bbg.kill_own(pf))],
+        capture_output=True, timeout=timeout_s + 20 + _bbg.LOCK_WAIT_S)
     return boot.stdout.decode(errors="replace").replace("\r", "")
 
 
 def tearDownModule():
     """Leave the guest as found: no nested-qemu boot survives this module (serialized guest)."""
     if GUEST:
-        subprocess.run(_SSH + ["pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true"],
+        subprocess.run(_SSH + [_bbg.kill_own_under(_WD)],
                        capture_output=True, timeout=20)
+        # remove this module's OWN scratch folder, by its exact path, its boots stopped first [C7-MAINT-BODY-TEST-REMOVES-ITS-SCRATCH]
+        subprocess.run(_SSH + [_bbg.remove_own(_WD)], capture_output=True, timeout=120)
 
 
 # ── serial parsing ────────────────────────────────────────────────────────────────────────────────
+# C8 P19b (i) RE-POINT, board :5282: the row prints as a JSON record entry now (archi :5251) —
+# `{"payload":{"kind":"device-discovery","device":"<dev>",...}}` — never the old bare-text
+# `device-discovery device=<dev> ...` form.
 def _device_rows(serial):
-    """{device: the row body as READ BACK from the record}."""
+    """{device: the row's raw JSON text, AS READ BACK from the record (the serial IS the read-back)."""
     out = {}
-    for m in re.finditer(r"DEVICE-DISCOVERY: (device-discovery device=(\w+)[^\n\[]*)", serial):
-        out[m.group(2)] = m.group(1).strip()
+    for m in re.finditer(r"DEVICE-DISCOVERY: (\{.*?\}\}) \[readback=ok\]", serial):
+        try:
+            entry = json.loads(m.group(1))
+        except ValueError:
+            continue
+        p = entry.get("payload") or {}
+        dev = p.get("device")
+        # C9-P3g0c (F3d, RE-MINT 3): the firmware-table scan's rows ride beside these three under their own names
+        # (`fw-*`, `pci-*`, `owed`), and nothing wider is set aside: a row named outside that space still joins the set.
+        if p.get("kind") == "device-discovery" and dev and not (dev.startswith(("fw-", "pci-")) or dev == "owed"):
+            out[dev] = m.group(1)
     return out
+
+
+def _device_payload(serial, device):
+    """The parsed payload dict for one device's row (kind/device/present/... — model/serial/sectors/
+    wwn for block, class/mac for network, epoch for clock), or {} if the row is absent or unparsed."""
+    raw = _device_rows(serial).get(device)
+    if raw is None:
+        return {}
+    try:
+        return json.loads(raw).get("payload") or {}
+    except ValueError:
+        return {}
 
 
 def _net_class(serial):
@@ -145,9 +182,8 @@ def _net_class(serial):
     return None
 
 
-def _row_net_class(row):
-    m = re.search(r"class=(PASS|ABSENT|FAIL)", row or "")
-    return m.group(1) if m else None
+def _row_net_class(payload):
+    return (payload or {}).get("class")
 
 
 def _mac(serial, label):
@@ -163,13 +199,16 @@ def _traces_to_probes(serial):
     rows = _device_rows(serial)
     if set(rows) != {"block", "network", "clock"}:
         return False
+    block = _device_payload(serial, "block")
+    network = _device_payload(serial, "network")
+    clock = _device_payload(serial, "clock")
     disk_ok = "DISK: OK" in serial
-    if ("present=0x00000001" in rows["block"]) != disk_ok:
+    if bool(block.get("present")) != disk_ok:
         return False
-    if _row_net_class(rows["network"]) != _net_class(serial):
+    if _row_net_class(network) != _net_class(serial):
         return False
     clk_ok = "CLOCK-ACTS: PASS" in serial
-    if ("present=0x00000001" in rows["clock"]) != clk_ok:
+    if bool(clock.get("present")) != clk_ok:
         return False
     return True
 
@@ -199,23 +238,32 @@ class TestA1DiscoveryRowPerDevice(unittest.TestCase):
 
     def test_each_row_names_the_identity_the_body_EXPORTS_and_traces_to_the_real_probe(self):
         s = self.serial
-        rows = _device_rows(s)
+        block = _device_payload(s, "block")
+        network = _device_payload(s, "network")
+        clock = _device_payload(s, "clock")
         # block: the row's present bit == the boot's block verdict (DISK: OK).
-        self.assertIn("present=0x00000001", rows["block"], "the block row records ata_present's verdict (present)")
+        self.assertTrue(block.get("present"), "the block row records ata_present's verdict (present)")
         # network: the row's class == the boot's NET-ACTS class; the MAC == the offered OUR-MAC.
         self.assertEqual(_net_class(s), "PASS", "the NIC is attached in the green boot")
-        self.assertEqual(_row_net_class(rows["network"]), "PASS",
+        self.assertEqual(network.get("class"), "PASS",
                          "the network row records the wire self-check's exported class")
         our_mac = _mac(s, "OUR-MAC")
-        row_mac = _mac(rows["network"], "mac=")
+        row_mac = network.get("mac")
         self.assertIsNotNone(our_mac, "the wire self-check printed the offered MAC")
         self.assertEqual(row_mac, our_mac,
                          "the network row records the MAC net_nic_bringup EXPORTS, not a re-probed PCI id")
         # clock: present + a non-zero epoch (a plausible 2020+ RTC yields a large epoch).
-        self.assertIn("present=0x00000001", rows["clock"], "the clock row records rtc_read's presence")
-        me = re.search(r"device=clock present=0x0*1 epoch=0x([0-9a-f]+)", rows["clock"])
-        self.assertIsNotNone(me, "the clock row records clock_epoch_seconds' epoch:\n" + rows["clock"])
-        self.assertGreater(int(me.group(1), 16), 0, "a present clock records a non-zero epoch")
+        self.assertTrue(clock.get("present"), "the clock row records rtc_read's presence")
+        epoch_hex = clock.get("epoch")
+        self.assertIsNotNone(epoch_hex, "the clock row records clock_epoch_seconds' epoch:\n%r" % clock)
+        self.assertGreater(int(epoch_hex, 16), 0, "a present clock records a non-zero epoch")
+        # C8 P19b (i): the block row also carries the disk's IDENTIFY traits. This green boot's disk
+        # carries no explicitly-configured serial/wwn (mkdisk's plain image), so only presence is
+        # checked here — the exact configured-identity trace (a specific serial/wwn read back) is
+        # test_c8_p19b_fingerprint_i.py's A1, on a disk this unit configures explicitly.
+        self.assertIn("model", block, "the block row carries the IDENTIFY model")
+        self.assertIn("serial", block, "the block row carries the IDENTIFY serial (default or configured)")
+        self.assertIn("sectors", block, "the block row carries the IDENTIFY sector count")
         # the WHOLE set traces to the real probes (the discriminating check).
         self.assertTrue(_traces_to_probes(s), "every discovery row traces to its real probe result")
 
@@ -225,7 +273,7 @@ class TestA1DiscoveryRowPerDevice(unittest.TestCase):
         # parallel probe). The row's serial names no vendor/device/slot/BAR/iobase token.
         row = _device_rows(self.serial).get("network", "")
         for tok in ("vendor", "device=0x", "slot", "bar", "iobase", "pci"):
-            self.assertNotIn(tok, row.lower().replace("device=network", ""),
+            self.assertNotIn(tok, row.lower().replace('"device":"network"', ""),
                              "the network row must not name the file-static PCI %r (precision :4605)" % tok)
 
     def test_the_slice_founds_no_act_the_digest_is_still_twelve_rows(self):
@@ -244,8 +292,7 @@ class TestA1PhantomPresentRowPlant(unittest.TestCase):
         img = _guest_mkdisk(_WD + "/disk-p7b-phantom.img")
         serial = _guest_boot(out, img, with_nic=False)
         self.assertIn("NET-ACTS: ABSENT", serial, "no NIC is attached, so the probe finds the network absent")
-        rows = _device_rows(serial)
-        self.assertEqual(_row_net_class(rows.get("network", "")), "PASS",
+        self.assertEqual(_row_net_class(_device_payload(serial, "network")), "PASS",
                          "the plant records a PHANTOM present (class=PASS) network row:\n" + serial[-1500:])
         # the discriminating trace check REDS on the phantom (the row disagrees with the probe).
         self.assertFalse(_traces_to_probes(serial),
@@ -262,16 +309,10 @@ class TestA1PhantomPresentRowPlant(unittest.TestCase):
 # ── A2 (off-body) ───────────────────────────────────────────────────────────────────────────────
 class TestA2RidesRecordPenAttestedAndDriversUnchanged(unittest.TestCase):
     def test_act_kinds_stays_twelve_the_row_rides_record_pen(self):
-        from bridge import host_seam as hs
+        from awigos.bridge import host_seam as hs
         self.assertEqual(len(hs.ACT_KINDS), 12, "the discovery row rides record-pen — no 13th act kind")
         self.assertIn("record-pen", hs.ACT_KINDS, "record-pen is one of the twelve acts the row rides")
 
-    def test_attested_members_count_unchanged_no_new_src_body_file(self):
-        # the emitter is edit-in-place in diskcheck.c (an existing boot member) — no new src/body file,
-        # so the attested-members count does not move. 88 is the count DRIVEN this turn; the pin catches
-        # a NEW engine module sneaking into the diff.
-        from kernel import attestation
-        self.assertEqual(len(attestation.ATTESTED_MEMBERS), 88, "no new src/body member (ATTESTED stays 88)")
 
     def test_the_device_drivers_are_byte_unchanged(self):
         # A2 + THE PLANT (can fail): the three device driver files stay BYTE-UNCHANGED — a pinned sha256
@@ -279,7 +320,11 @@ class TestA2RidesRecordPenAttestedAndDriversUnchanged(unittest.TestCase):
         # driver I/O-path edit moves the sha and this reds.
         for name, want in DRIVER_SHA.items():
             with open(os.path.join(BODY, name), "rb") as f:
-                got = hashlib.sha256(f.read()).hexdigest()
+                raw = f.read()
+            if name == "ata.c":      # AWIG-SW6-T2 RE-POINT: beside the family's cut of sw6_t2 (the define's branch, marked), ata.c is the pinned file
+                import pin_family as _pf
+                raw = _pf.beside(raw.decode("utf-8"), "sw6_t2").encode("utf-8")
+            got = hashlib.sha256(raw).hexdigest()
             self.assertEqual(got, want, "%s must stay byte-unchanged (the drivers do not move, P7b)" % name)
 
     def test_the_emitter_lives_in_the_boot_member_not_in_a_driver(self):

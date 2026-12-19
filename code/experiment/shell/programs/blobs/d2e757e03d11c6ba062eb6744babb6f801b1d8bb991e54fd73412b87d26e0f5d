@@ -1,0 +1,1 @@
+the village and each house are rooms, each a space of its own from x 1 y 1; a door is a link between a cell of one room and a cell of another (the module rooms-and-doors)

@@ -1,5 +1,5 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: build-tooling · machine register.
-# The body arm of the C7 P8 four-number benchmark: gov-os's OWN core, measured in a nested qemu inside the
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: build-tooling · machine register.
+# The body arm of the C7 P8 four-number benchmark: Awig OS's OWN core, measured in a nested qemu inside the
 # pinned guest (L11 / EP-00 rule 9). #1/#2/#3 run via LEDGER mode (the SAME test module the Linux arm runs,
 # so the acts are identical by construction, B9); #4 boots the FREESTANDING body at a grid of RAM sizes and
 # brackets the memory floor of its record append self-check. ONE nested boot at a time. Measurement only
@@ -68,17 +68,19 @@ def preflight():
     return uname, mem
 
 
-def seed():
+def seed(wd=None):
+    wd = wd or WD
     tar = subprocess.run(["tar", "-czf", "-", "-C", mc.ROOT, "src", "tests"],
                          capture_output=True, timeout=180, check=True)
-    guest("rm -rf %s && mkdir -p %s" % (WD, WD), timeout=30, check=True)
-    guest("tar -xzf - -C %s" % WD, timeout=180, check=True, inp=tar.stdout)
-    print("seeded src+tests to %s:%s" % ("guest", WD))
+    guest("rm -rf %s && mkdir -p %s" % (wd, wd), timeout=30, check=True)
+    guest("tar -xzf - -C %s" % wd, timeout=180, check=True, inp=tar.stdout)
+    print("seeded src+tests to %s:%s" % ("guest", wd))
 
 
-def build_ledger():
-    out = "%s/out-ledger" % WD
-    r = guest("cd %s/src && LEDGER=1 bash body/build.sh body %s" % (WD, out), timeout=600)
+def build_ledger(wd=None):
+    wd = wd or WD
+    out = "%s/out-ledger" % wd
+    r = guest("cd %s/src/awigos && LEDGER=1 bash body/build.sh body %s" % (wd, out), timeout=600)
     txt = r.stdout.decode(errors="replace") + "\n" + r.stderr.decode(errors="replace")
     assert r.returncode == 0, "LEDGER build failed:\n" + txt[-3000:]
     assert "sealed image seal sha256" in txt, "sealed image not staged:\n" + txt[-2000:]
@@ -86,35 +88,40 @@ def build_ledger():
     return out, txt
 
 
-def build_freestanding():
-    out = "%s/out-free" % WD
-    r = guest("cd %s/src && bash body/build.sh body %s" % (WD, out), timeout=300)
+def build_freestanding(wd=None):
+    wd = wd or WD
+    out = "%s/out-free" % wd
+    r = guest("cd %s/src/awigos && bash body/build.sh body %s" % (wd, out), timeout=300)
     txt = r.stdout.decode(errors="replace") + "\n" + r.stderr.decode(errors="replace")
     assert r.returncode == 0, "freestanding build failed:\n" + txt[-3000:]
     print("freestanding build OK -> %s" % out)
     return out
 
 
-def mkdisk(tag, tree=False, runmod=None):
-    img = "%s/disk-%s.img" % (WD, tag)
+def mkdisk(tag, tree=False, runmod=None, wd=None):
+    wd = wd or WD
+    img = "%s/disk-%s.img" % (wd, tag)
     env = ""
     if tree:
-        env += "GOVOS_TREE=1 "
+        env += "AWIGOS_TREE=1 "
     if runmod:
-        env += "GOVOS_RUNMOD=%s " % runmod
-    r = guest("cd %s && %sPYTHONPATH=%s/src python3 src/body/mkdisk.py %s" % (WD, env, WD, img), timeout=180)
+        env += "AWIGOS_RUNMOD=%s " % runmod
+    r = guest("cd %s && %sPYTHONPATH=%s/src python3 src/awigos/body/mkdisk.py %s" % (wd, env, wd, img), timeout=180)
     assert r.returncode == 0, "mkdisk failed:\n" + r.stderr.decode(errors="replace")[-2000:]
     return img
 
 
-def boot(out, img, mib, tag, initrd=True, wait_s=600, halt_marker="BODY-HALT"):
+def boot(out, img, mib, tag, initrd=True, wait_s=600, halt_marker="BODY-HALT", wd=None):
     """Boot the body in a NESTED qemu, detached, serial to a file; poll for the halt marker; return the
-    serial text. Serialized: confirm 0 nested before, pkill after."""
+    serial text. Serialized: confirm 0 nested before, pkill after. `wd` (C9-P7b: the output path made a
+    parameter) is the guest scratch directory the serial/run files land in; defaults to WD, so every
+    existing caller (P8's own runs) is byte-unchanged."""
+    wd = wd or WD
     kill_strays()
     n = nested_count()
     assert n == 0, "a nested qemu is already running (%d) — refusing to stack boots" % n
-    ser = "%s/serial-%s.txt" % (WD, tag)
-    run = "%s/run-%s.sh" % (WD, tag)
+    ser = "%s/serial-%s.txt" % (wd, tag)
+    run = "%s/run-%s.sh" % (wd, tag)
     initrd_arg = ("-initrd %s/sealed.img " % out) if initrd else ""
     body = ("#!/bin/bash\npkill -9 -f 'qemu-system.*body.img' 2>/dev/null\nrm -f %s\n"
             "%s -m %d -serial file:%s -kernel %s/body.img %s"
@@ -220,8 +227,8 @@ def run_sweep():
 
 def run_caps():
     """Record the body's as-built record caps, DRIVEN from the source constants (not hardcoded)."""
-    disk_h = open(os.path.join(mc.SRC, "body", "disk.h")).read()
-    mkdisk_py = open(os.path.join(mc.SRC, "body", "mkdisk.py")).read()
+    disk_h = open(os.path.join(mc.SRC, "awigos", "body", "disk.h")).read()
+    mkdisk_py = open(os.path.join(mc.SRC, "awigos", "body", "mkdisk.py")).read()
     def _grep(txt, pat):
         m = re.search(pat, txt)
         return m.group(1) if m else None
@@ -241,7 +248,7 @@ def run_caps():
                                  "the full 1M verify is UNSATISFIABLE on the body as built and runs under "
                                  "Linux only (design/54 :4626, stop (b)); the body runs a scoped N.",
         "basis": {"performer": "body", "machine": "x86_64 (pinned guest %s)" % GUEST_KERNEL,
-                  "source": "src/body/disk.h + src/body/mkdisk.py (measurement of the as-built caps)"}}
+                  "source": "src/awigos/body/disk.h + src/awigos/body/mkdisk.py (measurement of the as-built caps)"}}
     mc.write_json(os.path.join(mc.EVID_BODY, "caps.json"), caps)
     print("caps: 2048 entries | %s MiB fixed record | %s MiB data region" %
           (caps["fixed_record_MiB"], caps["data_region_MiB"]))

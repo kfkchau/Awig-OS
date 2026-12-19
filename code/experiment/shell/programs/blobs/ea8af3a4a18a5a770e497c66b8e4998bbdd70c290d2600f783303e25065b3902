@@ -1,0 +1,1 @@
+c_cursor=@the-sheet c_dir_ent=found c_space=[@col,@row] c_cursor_do='move c_cursor_ends=- c_cursor_noun='sheet c_cursor_on=- c_cursor_want='0 head=head spots=spots

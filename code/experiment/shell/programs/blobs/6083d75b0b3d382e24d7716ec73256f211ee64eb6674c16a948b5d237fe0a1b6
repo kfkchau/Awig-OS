@@ -1,0 +1,1 @@
+lines {tick} actors {a_nact} requests {a_nreq} decisions {a_dec} refused {a_nref} approved {a_cap} rejected {a_crj} open {a_cop}

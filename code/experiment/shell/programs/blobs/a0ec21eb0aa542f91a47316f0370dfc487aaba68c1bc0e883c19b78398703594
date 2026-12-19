@@ -1,0 +1,1 @@
+c_space=[@x,@y] c_view_kind=@probe-act c_view_else=@flag-act c_view_mark=@hint c_view_width='2 c_view_empty='. c_view_ends=[width,height]

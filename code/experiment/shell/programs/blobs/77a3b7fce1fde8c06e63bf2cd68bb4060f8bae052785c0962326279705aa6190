@@ -1,0 +1,1 @@
+an amount converted by a rate is its product with one side of the rate, split over the other side into a quotient and a remainder (the modules arith and split)

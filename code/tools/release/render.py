@@ -12,7 +12,11 @@ temp tree — never the working tree) and writes `awig-deploy/awig-code/src/`:
   4. REFUSES (exit 2, naming file:line) to emit any output carrying this laptop's paths, a seat
      transcript path, or a file lacking the header; REFUSES if a never-touch item (the DEPARTURE
      byte marker, the guest-module wire identifiers) would change;
-  5. STAMPS the output: RENDER-STAMP.json (source commit, this tool's sha256, per-file sha256s).
+  5. STAMPS the output: RENDER-STAMP.json (source commit, this tool's sha256, per-file sha256s);
+  6. under --with-tests-tools, a FOURTH ROOT `experiment/` (AWIG-SH1 R1; design/83 [L51]): exactly the experiment
+     files of SHELL_TREE_LIST, the one list in the stick's command (tools/probe/make-stick.sh), read at the pinned
+     tree and never typed here. Its files and its checksum stand in two stamp keys beside the three-key set;
+     a carried file whose rendered bytes differ from its source's STOPS the render.
 
 WHY --commit (archi :3239): the release must render from a PINNED COMMIT, never the working tree.
 Autosync commits in-flight source (e.g. half-built crypto) into HEAD, so a working-tree render would
@@ -24,7 +28,7 @@ Deterministic: same source commit + same tool -> same bytes (the stamp's generat
 non-source byte, and it is not part of any byte-compare — see tools/release/check.py C1). No clock
 inside the rendered files (the stamp carries the date; the files do not). Never edits `src/`,
 `tests/`, `tools/` (this file is new under tools/release/). Run from the repo root:
-  python3 tools/release/render.py [--commit SHA] [--extras-commit SHA] [--out DIR]
+  python3 tools/release/render.py [--commit SHA] [--extras-commit SHA] [--out DIR] [--with-tests-tools]
 
 --extras-commit (archi :3250) renders the EXTRAS (README source, vendored licences, staged seed
 scripts) from a SEPARATE pinned commit, so src/ can ship from a crypto-free commit while the extras
@@ -32,7 +36,9 @@ ship from a later commit carrying the corrected licence map. It defaults to --co
 single-commit render is unchanged. Both commits are named in FREEZE.txt and RENDER-STAMP.json.
 """
 import ast
+import fnmatch
 import hashlib
+import importlib.util
 import io
 import json
 import os
@@ -64,6 +70,18 @@ OLD_NAME, NEW_NAME = "gov-os", "AWIG OS"
 NEVER_TOUCH = [
     b'b"\\x00gov-os:content-departed-by-handover\\x00"',   # the DEPARTURE marker (record format)
     b"govos_fill_super", b"govos_call_lock",             # guest kernel-module wire identifiers
+    # THE OLD NAME STAYS ONLY IN BYTES THAT SOMETHING DEPENDS ON (archi's ruling, board :10991): each
+    # string below is exact, and the release check reads it from here and pins its count (check.py C2).
+    b'b"gov-os:key-material-real:ed25519-sign-seed:v1"',   # key-derivation label: a change moves every derived key
+    b'b"gov-os:key-material-real:aead-key:v1"',            # key-derivation label of the piece AEAD key
+    b'b"gov-os-guest-test-signing-seed-p3b4g-not-the-owners-key-01"',  # the gate test's fixed signing seed
+    # the five prose lines of the founding pack: hash-bound record, left only at a founding version birth
+    b"gov-os had no act that ENDS a rule",
+    b"changes only at a gov-os version birth",
+    b"Before this operation gov-os had no act that ends a rule",
+    b"a gov-os version birth is the one point it changes at",
+    b"ONLY at a gov-os version birth",
+    b"govos-w4",                                           # the name of a real world (ruled allowed by name, :3206)
 ]
 FORBIDDEN_OUTPUT = [b"<HOME>", b"<PROJECTS>"]
 
@@ -92,6 +110,9 @@ LOOPBACK_PORT_EXEMPT_BASENAMES = ("test_p17_honest_state.py",)
 # guard below refuses to ship any tool whose bytes open a planning/ path, so a new one cannot
 # leak silently.
 EXCLUDE_DIRS = ("tests/archive", "tools/transport", "tools/comms")
+# SH1-K18 (archi :11501 (2)): a past release's pack under tools/probe/ is no input of any image; the render leaves out every
+# path that starts with this prefix (the two scans' own prefix, tests/test_c9_maint28_the_tools_scans_set_the_release_pack_aside.py).
+EXCLUDE_PREFIXES = ("tools/probe/release-pack-",)
 EXCLUDE_TOOL_FILES = ("tools/brief/briefcheck.py",       # reads planning/ (verified)
                       "tools/postman/s3drive.py")        # reads planning/ (verified, absolute EP path)
 
@@ -165,6 +186,8 @@ def _excluded(rel):
     r = rel.replace(os.sep, "/")
     if any(r == d or r.startswith(d + "/") for d in EXCLUDE_DIRS):
         return True
+    if any(r.startswith(p) for p in EXCLUDE_PREFIXES):
+        return True
     if r in EXCLUDE_TOOL_FILES:
         return True
     if r.endswith(".jsonl"):
@@ -174,11 +197,13 @@ def _excluded(rel):
     return False
 
 
-def render_extra_tree(subdir, src_root, out_root, patterns, tokens):
-    """Walk src_root/<subdir> (tests or tools), apply the exclusions, rewrite private literals in
+def render_extra_tree(subdir, src_root, out_root, patterns, tokens, only=None):
+    """Walk src_root/<subdir> (tests, tools or experiment), apply the exclusions, rewrite private literals in
     every shipped file's bytes to placeholder tokens, write to out_root/<subdir>. Returns
     (files {relpath_under_root: sha256hex}, hits {class: count}). A guard refuses to ship a tool
-    that opens a planning/ path (defence in depth over the named exclusion)."""
+    that opens a planning/ path (defence in depth over the named exclusion).
+    `only` (default None: the whole folder, byte-equal to the walk before it existed) is the set of
+    relpaths (each with its subdir prefix) that the walk carries; a file outside it is passed over."""
     base = os.path.join(src_root, subdir)
     files = {}
     total_hits = {}
@@ -197,9 +222,11 @@ def render_extra_tree(subdir, src_root, out_root, patterns, tokens):
             rel = subdir + "/" + rel_sub
             if _excluded(rel):
                 continue
+            if only is not None and rel not in only:
+                continue
             with open(path, "rb") as fh:
                 data = fh.read()
-            if subdir == "tools" and rel not in EXCLUDE_TOOL_FILES:
+            if subdir in ("tools", "experiment") and rel not in EXCLUDE_TOOL_FILES:
                 if re.search(rb'(?:open|Path|read_text|read_bytes|glob|check_output|run)\([^)\n]{0,60}planning/', data):
                     fail("%s reads planning/ but is not excluded — add it to EXCLUDE_TOOL_FILES" % rel)
             file_patterns = exempt_patterns if name in LOOPBACK_PORT_EXEMPT_BASENAMES else patterns
@@ -217,6 +244,179 @@ def render_extra_tree(subdir, src_root, out_root, patterns, tokens):
                 fh.write(out)
             files[rel] = hashlib.sha256(out).hexdigest()
     return files, total_hits
+
+
+# THE SHELL'S STICK TREE (AWIG-SH1 R1; design/83 [L51]). The ONE list of what the stick's shell tree carries is
+# SHELL_TREE_LIST in the stick's command (tools/probe/make-stick.sh); this render READS it from the pinned tree and
+# never types a second copy. A name that ends in / is a folder carried whole, a name with * is a pattern over one
+# folder, any other name is one file (the stick's own three forms). The experiment names make a fourth root, written
+# by render_extra_tree (the one walker); the tools names are carried by the tools root and are only checked here.
+SHELL_TREE_COMMAND = "tools/probe/make-stick.sh"
+SHELL_TREE_NOT_CARRIED = ("src/", "tests/", "experiment/shell/tests/", "experiment/shell/make/")
+SHELL_TREE_ROOTS = ("experiment/", "tools/")
+SHELL_TREE_RX = re.compile(r'^SHELL_TREE_LIST="((?:[^"\\]|\\\n)*)"[ \t]*$', re.M)
+
+
+def read_shell_tree_list(src_root):
+    """The names of SHELL_TREE_LIST, read from <src_root>/tools/probe/make-stick.sh (the pinned tree) as
+    ONE double-quoted assignment with backslash line ends. Refuses, naming it, when the file or the
+    assignment cannot be read as that, or when the list is empty."""
+    path = os.path.join(src_root, SHELL_TREE_COMMAND)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+    except OSError as exc:
+        fail("the stick's command %s cannot be read (%s)" % (SHELL_TREE_COMMAND, exc))
+    found = SHELL_TREE_RX.findall(text)
+    if len(found) != 1:
+        fail("SHELL_TREE_LIST in %s is not one double-quoted assignment (found %d)" % (SHELL_TREE_COMMAND, len(found)))
+    names = found[0].replace("\\\n", " ").split()
+    if not names:
+        fail("SHELL_TREE_LIST in %s is empty" % SHELL_TREE_COMMAND)
+    return names
+
+
+def expand_shell_tree_list(src_root, names):
+    """The sorted relpaths the names stand for, by the stick's three forms, over <src_root>. Refuses a name that
+    names nothing, a path the stick does not carry, a path outside the two roots, a link and a non-file."""
+    paths = set()
+    for ent in names:
+        if ent.endswith("/"):
+            top = os.path.join(src_root, ent.rstrip("/"))
+            found = []
+            for root, dirs, files in os.walk(top):
+                dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+                for n in sorted(files):
+                    if not n.endswith((".pyc", ".pyo")):
+                        found.append(os.path.relpath(os.path.join(root, n), src_root))
+        elif "*" in ent:
+            top, pat = os.path.split(ent)
+            base = os.path.join(src_root, top)
+            found = [os.path.join(top, n) for n in sorted(os.listdir(base)) if os.path.isfile(os.path.join(base, n))
+                     and fnmatch.fnmatchcase(n, pat)] if os.path.isdir(base) else []
+        else:
+            found = [ent] if os.path.lexists(os.path.join(src_root, ent)) else []
+        if not found:
+            fail("SHELL_TREE_LIST names nothing: %s" % ent)
+        paths.update(os.path.normpath(p).replace(os.sep, "/") for p in found)
+    for p in sorted(paths):
+        full = os.path.join(src_root, p)
+        if p.startswith(SHELL_TREE_NOT_CARRIED) or not p.startswith(SHELL_TREE_ROOTS):
+            fail("SHELL_TREE_LIST names a path the shell tree must not carry or this render does not hold: %s" % p)
+        if not os.path.isfile(full) or os.path.islink(full):
+            fail("SHELL_TREE_LIST names a path that is not a plain file: %s" % p)
+    return sorted(paths)
+
+
+def _source_sha256(src_root, rel):
+    with open(os.path.join(src_root, rel), "rb") as fh:
+        return hashlib.sha256(fh.read()).hexdigest()
+
+
+def render_shell_root(src_root, out_root, patterns, tokens, tools_files, commit=None, made_facts=None):
+    """The fourth root. Reads the list, writes its experiment files under out_root/experiment by
+    render_extra_tree (one walker), and checks that each of its tools files stands in the tools root.
+    Returns {relpath: sha256hex} of the experiment files. A STOP, never a repair, when an exclusion took a
+    tools entry, when a carried file's rendered bytes are not its source's bytes (the stick's tree is
+    byte-equal to the commit), or when a list name is not in the render's file list."""
+    names = read_shell_tree_list(src_root)
+    # THE MADE COPY'S FOLDERS (SW6E release copy): beside the shell's code the list names three folders that the pinned tree does not keep.
+    # With a pinned commit (the render's call) they are carried from the one place's made copy of THAT commit (carry_made_copy); the tests'
+    # call without one keeps the road it had.
+    made_names = [n for n in names if n.rstrip("/") in _made_copy_folders()] if commit else []
+    if commit and sorted(n.rstrip("/") for n in made_names) != sorted(_made_copy_folders()):
+        fail("SHELL_TREE_LIST must name the made copy's folders %s, once each (found %s)" % (", ".join(_made_copy_folders()), made_names))
+    paths = expand_shell_tree_list(src_root, [n for n in names if n not in made_names])
+    exp_paths = [p for p in paths if p.startswith("experiment/")]
+    tool_paths = [p for p in paths if p.startswith("tools/")]
+    for p in tool_paths:
+        if p not in tools_files:
+            fail("%s is on the stick's list and is not in the tools root: an exclusion took it" % p)
+    experiment_files, _hits = render_extra_tree("experiment", src_root, out_root, patterns, tokens, only=set(exp_paths))
+    for p in exp_paths:
+        if p not in experiment_files:
+            fail("%s is on the stick's list and the experiment root did not carry it" % p)
+    for p in exp_paths:
+        if experiment_files[p] != _source_sha256(src_root, p):
+            fail("%s is carried by the stick's tree and a private-literal rewrite changed its bytes" % p)
+    for p in tool_paths:
+        if tools_files[p] != _source_sha256(src_root, p):
+            fail("%s is carried by the stick's tree and a private-literal rewrite changed its bytes" % p)
+    if made_names:
+        made = carry_made_copy(commit, out_root, made_facts)
+        experiment_files.update(made)
+    return experiment_files
+
+
+# SW6E RELEASE COPY (board :13725; order (B) at :13734): THE MADE COPY'S THREE FOLDERS. The stick's list (SHELL_TREE_LIST, read above) names
+# three folders beside the shell's code that the pinned tree does not keep: the made copy's copy/, texts/ and programs/, made by
+# tools/probe/stick_copy.py in ONE place on the host and keyed by the files the chain opened. Under --with-tests-tools and a pinned commit the
+# render carries them from that copy: named by `find`, checked by `check --by-seed` against THE PINNED COMMIT, scanned for the private-literal
+# classes BEFORE any byte is written (a hit STOPS the render; nothing is rewritten), and written byte for byte, each file's sha256 entering the
+# stamp through experiment_files. No path of this laptop enters the output.
+STICK_COPY_TOOL = os.path.join("tools", "probe", "stick_copy.py")
+
+
+def _load_stick_copy():
+    """tools/probe/stick_copy.py of THIS repository, loaded in process: its find, check and carried_entries are the one road."""
+    spec = importlib.util.spec_from_file_location("_awigos_stick_copy", os.path.join(REPO, STICK_COPY_TOOL))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _made_copy_folders():
+    """The three list folders of the made copy, read from the stick's own module (no second typed copy of the names here)."""
+    sc = _load_stick_copy()
+    return (sc.COPY_REL, sc.TEXTS_REL, sc.PROGRAMS_REL)
+
+
+def stage_made_copy(folder, sc):
+    """-> [(relpath, bytes, sha256hex)] of the made copy's carried files: sc.carried_entries of the folder's carry, the one list the copy's record
+    names. Each file is read whole and SCANNED first: a private-literal class of _tt_class_patterns, or a FORBIDDEN_OUTPUT byte, STOPS the render
+    naming the file and the class. Nothing is rewritten: the carried bytes are the made copy's own."""
+    carry = os.path.join(folder, "carry")
+    allowed = tuple(f + "/" for f in (sc.COPY_REL, sc.TEXTS_REL, sc.PROGRAMS_REL))
+    patterns = _tt_class_patterns()
+    staged = []
+    for rel, digest in sc.carried_entries(carry):
+        if not rel.startswith(allowed):
+            fail("the made copy carries %s, outside its three folders" % rel)
+        with open(os.path.join(carry, rel), "rb") as fh:
+            data = fh.read()
+        if hashlib.sha256(data).hexdigest() != digest:
+            fail("%s: its bytes are not the made copy's own list" % rel)
+        hits = sorted(set(name for name, rx, _wrap in patterns if rx.search(data)))
+        if hits:
+            fail("%s carries a private literal (%s): the made copy is refused, nothing is rewritten" % (rel, ", ".join(hits)))
+        for bad in FORBIDDEN_OUTPUT:
+            if bad in data:
+                fail("%s carries forbidden output %r" % (rel, bad.decode()))
+        staged.append((rel, data, digest))
+    return staged
+
+
+def carry_made_copy(commit, out_root, facts=None):
+    """-> {relpath: sha256hex} of the made copy of THE PINNED COMMIT, written under out_root beside the shell's code. find names the copy;
+    check --by-seed checks it against that commit; a refusal of either STOPS the render with the reason. facts, when given, takes the pinned
+    commit, the commit the copy was made at, the seed-digest, the copy-digest and the file count: no path."""
+    sc = _load_stick_copy()
+    try:
+        folder = sc.find(commit)
+        rec = sc.check(commit, folder, by_seed=True)
+    except sc.CopyRefused as exc:
+        fail("the made copy of the pinned commit %s is not carried: %s" % (commit[:12], exc))
+    made = {}
+    for rel, data, digest in stage_made_copy(folder, sc):
+        dest = os.path.join(out_root, rel)
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        with open(dest, "wb") as fh:
+            fh.write(data)
+        made[rel] = digest
+    if facts is not None:
+        facts.update({"pinned_commit": commit, "made_at_commit": rec["commit"], "seed_digest": rec["seed-digest"],
+                      "copy_digest": rec["copy-digest"], "files": len(made)})
+    return made
 
 
 # SKIP_TABLE — the shipped test modules that CANNOT run in the public tree, each with a reason and
@@ -331,7 +531,7 @@ def _refuse_scan_bytes(data):
 
 def _refuse_scan_trees():
     hits = {}
-    for sub in ("src", "tests", "tools"):
+    for sub in ("src", "tests", "tools", "experiment"):
         base = os.path.join(HERE, sub)
         if not os.path.isdir(base):
             continue
@@ -410,6 +610,44 @@ def inject_refusal_battery(data):
     data = data.replace(old, new, 1)
     data = data.replace(b"Zero means all eight passed",
                         b"Zero means all checks passed (eight machinery + eight release-refusal rows)", 1)
+    return data
+
+
+# THE STAGED SEED'S TWO PROGRAMS, ADAPTED TO THE RENDER'S PACKAGE LAYOUT (AWIG-SH1 R3, archi :11005 Q1 (i), Q2).
+# The staged folder is the seed as it was cut and is only READ; the render owns the layout (src/awigos), so it
+# rewrites, in the copy it ships, exact byte strings that name the older one: each is counted, and a missing
+# or a doubled one REFUSES. No other byte of the two programs moves.
+SEED_LAYOUT_REWRITES = {
+    "check.py": (
+        (b"from kernel.boot import build_kernel", b"from awigos.kernel.boot import build_kernel"),
+        (b"from kernel.errors import OpError", b"from awigos.kernel.errors import OpError"),
+        (b"from kernel.canonical import canonical_hash, strip_derivation",
+         b"from awigos.kernel.canonical import canonical_hash, strip_derivation"),
+        (b'PACK = os.path.join(HERE, "src", "founding", "founding-pack.json")',
+         b'PACK = os.path.join(HERE, "src", "awigos", "founding", "founding-pack.json")'),
+    ),
+    "seed_demo.py": (
+        (b"from kernel.boot import build_kernel", b"from awigos.kernel.boot import build_kernel"),
+        (b"from kernel.errors import OpError", b"from awigos.kernel.errors import OpError"),
+        (b"from kernel.canonical import canonical_hash, strip_derivation",
+         b"from awigos.kernel.canonical import canonical_hash, strip_derivation"),
+        # the demo's printed sentence on its cache folders, made true over this layout: the count stays what the
+        # run shows, and the folder is the one it shows
+        (b"the three packages under src/, which Python", b"the three packages under src/awigos/, which Python"),
+    ),
+}
+
+
+def adapt_seed_layout(name, data, src_dir):
+    """Rewrite the staged program `name` to the layout of the render's own src; refuse on a missing or doubled anchor."""
+    if not os.path.isdir(os.path.join(src_dir, "awigos")):
+        fail("%s: the render's src holds no awigos package, so the staged layout cannot be adapted" % name)
+    for old, new in SEED_LAYOUT_REWRITES[name]:
+        found = data.count(old)
+        if found != 1:
+            fail("%s: the layout anchor %r must appear exactly once in the staged program, found %d"
+                 % (name, old.decode("utf-8"), found))
+        data = data.replace(old, new, 1)
     return data
 
 
@@ -836,7 +1074,34 @@ def render_file(rel, data):
     return out, report
 
 
+def _check_words(argv):
+    """The words are checked BEFORE any hash, git call or write. '--help' or '-h' anywhere prints the usage
+    (the docstring's usage line) and returns 0; an unknown word, or a word that takes a value and has none,
+    names itself and the usage on standard error and returns 2. Returns None when every word is known."""
+    usage = "\n".join(l.strip() for l in (__doc__ or "").splitlines() if l.strip().startswith("python3 tools/release/render.py ["))
+    if "--help" in argv or "-h" in argv:
+        print("usage:\n" + usage)
+        return 0
+    i = 0
+    while i < len(argv):
+        word = argv[i]
+        if word in ("--out", "--commit", "--extras-commit"):
+            if i + 1 >= len(argv):
+                sys.stderr.write("render.py: %s needs a value\nusage:\n%s\n" % (word, usage))
+                return 2
+            i += 2
+        elif word == "--with-tests-tools":
+            i += 1
+        else:
+            sys.stderr.write("render.py: unknown word %s\nusage:\n%s\n" % (word, usage))
+            return 2
+    return None
+
+
 def main(argv):
+    rc = _check_words(argv)
+    if rc is not None:
+        return rc
     out_root = OUT_DEFAULT
     if "--out" in argv:
         out_root = os.path.abspath(argv[argv.index("--out") + 1])
@@ -894,7 +1159,7 @@ def main(argv):
         # to a placeholder token (no past test or tool file edited). Kept in SEPARATE stamp keys so a
         # release-1 (src-only) stamp and check.py C1's src comparison are byte-for-byte unchanged.
         with_tt = "--with-tests-tools" in argv
-        tests_files, tools_files, tt_hits = {}, {}, {}
+        tests_files, tools_files, experiment_files, tt_hits = {}, {}, {}, {}
         tree_checksums = {"src": tree_checksum(src_files)}
         if with_tt:
             patterns = _tt_class_patterns()
@@ -913,8 +1178,14 @@ def main(argv):
             tools_files["tools/release/placeholder-map.json"] = hashlib.sha256(map_bytes).hexdigest()
             tree_checksums["tests"] = tree_checksum(tests_files)
             tree_checksums["tools"] = tree_checksum(tools_files)
+            # THE FOURTH ROOT (AWIG-SH1 R1): the experiment files of the stick's shell-tree list, read from the stick's
+            # command at the pinned tree. Its checksum stands beside the three and NOT among them: the three-key
+            # set that the public runner's gate reads is unchanged.
+            made_copy = {}
+            experiment_files = render_shell_root(src_root, out_root, patterns, tokens, tools_files, commit, made_copy)
+            experiment_tree_checksum = tree_checksum(experiment_files)
 
-        pack = json.load(open(os.path.join(src_dir, "founding", "founding-pack.json")))
+        pack = json.load(open(os.path.join(src_dir, "awigos", "founding", "founding-pack.json")))
         stamp = {
             "product": "AWIG OS",
             "rendered_from": {"repo": "the estate's src/ (private mirror)", "commit": commit,
@@ -931,8 +1202,12 @@ def main(argv):
             stamp["tests_files"] = tests_files
             stamp["tools_files"] = tools_files
             stamp["tree_checksums"] = tree_checksums
+            stamp["experiment_files"] = experiment_files
+            stamp["experiment_tree_checksum"] = experiment_tree_checksum
+            stamp["made_copy"] = made_copy
             stamp["summary"]["tests_files"] = len(tests_files)
             stamp["summary"]["tools_files"] = len(tools_files)
+            stamp["summary"]["experiment_files"] = len(experiment_files)
             stamp["summary"]["private_rewrites"] = tt_hits
         # THE FOLDER'S OTHER FILES, all from named sources (never hand-written into the output) and,
         # under --commit/--extras-commit, read from THE PINNED EXTRAS COMMIT TREE (extras_root) — which
@@ -957,6 +1232,8 @@ def main(argv):
                 data = fh.read()
             if name in ("seed_demo.py", "check.py") and b"require_durable_sync" not in data:
                 fail("%s: the staged seed script lacks the platform guard (fix 2) — sync it from the public repo first" % name)
+            if name in SEED_LAYOUT_REWRITES:
+                data = adapt_seed_layout(name, data, src_dir)  # the package layout of this render (AWIG-SH1 R3)
             if with_tt and name == "check.py":
                 data = inject_refusal_battery(data)  # the eight planted-refusal rows (EP §2 B3)
             for bad in FORBIDDEN_OUTPUT:
@@ -972,6 +1249,8 @@ def main(argv):
             # FREEZE names the THREE tree checksums (src, tests, tools) — EP §2 B4.
             freeze += ("tree checksums: src %s, tests %s, tools %s.\n"
                        % (tree_checksums["src"], tree_checksums["tests"], tree_checksums["tools"]))
+            # and the fourth root's, beside them: the experiment files of the stick's shell tree
+            freeze += "experiment tree checksum: %s.\n" % experiment_tree_checksum
         with open(os.path.join(out_root, "FREEZE.txt"), "w", encoding="utf-8") as fh:
             fh.write(freeze)
         files["../FREEZE.txt"] = hashlib.sha256(freeze.encode("utf-8")).hexdigest()
@@ -988,6 +1267,8 @@ def main(argv):
                   % (len(tests_files), len(tools_files), sum(tt_hits.values())))
             print("tree checksums: src %s tests %s tools %s"
                   % (tree_checksums["src"][:12], tree_checksums["tests"][:12], tree_checksums["tools"][:12]))
+            print("experiment files %d, experiment tree checksum %s" % (len(experiment_files), experiment_tree_checksum[:12]))
+            print("made copy: %d files, copy digest %s" % (made_copy.get("files", 0), str(made_copy.get("copy_digest", ""))[:12]))
         return 0
     finally:
         if tmp_src:

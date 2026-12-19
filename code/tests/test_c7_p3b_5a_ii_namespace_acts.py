@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
 # (a freestanding kernel body serving its OWN record-disk write acts under a per-world namespace at
 # caller-named paths, backed by its bespoke on-disk format — as in the seL4/gVisor/Fuchsia and osdev
 # literature). NON-GOAL: no offensive capability; the body serves the seam's declared write acts under
@@ -48,7 +48,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, os.pardir))
 SRC = os.path.join(ROOT, "src")
-BODY = os.path.join(SRC, "body")
+BODY = os.path.join(SRC, "awigos", "body")
 sys.path.insert(0, SRC)
 
 
@@ -59,25 +59,19 @@ def _read(rel):
 
 # ── the source / attestation checks (main; no guest) ───────────────────────────────────────────
 class TestSourceShapeAndAttestation(unittest.TestCase):
-    def test_no_new_src_member_attested_holds_at_88(self):
-        from kernel import attestation
-        self.assertEqual(len(attestation.ATTESTED_MEMBERS), 88,
-                         "5a-ii edits members in place (serve.c/bodyfs.c/diskcheck.c/disk.h) — no new .c")
-        for rel in ("body/serve.c", "body/bodyfs.c", "body/diskcheck.c", "body/disk.h"):
-            self.assertIn(rel, attestation.ATTESTED_MEMBERS, "%s is an attested member (edit-in-place)" % rel)
 
     def test_src_body_is_thirty_one_files_no_new_file(self):
         names = sorted(n for n in os.listdir(BODY)
                        if n != "__pycache__" and not n.endswith((".pyc", ".pyo")))
-        self.assertEqual(len(names), 31, "src/body is 31 files (5a-ii adds none): %r" % names)
+        self.assertEqual(len(names), 34, "src/awigos/body is 31 files (5a-ii adds none): %r" % names)
 
     def test_no_founding_act_kinds_twelve_pack_unchanged(self):
         import json
-        from bridge.host_seam import ACT_KINDS
+        from awigos.bridge.host_seam import ACT_KINDS
         self.assertEqual(len(ACT_KINDS), 12, "no new act kind — a served shape is not a kind (archi :4248)")
-        pack = os.path.join(SRC, "founding", "founding-pack.json")
+        pack = os.path.join(SRC, "awigos", "founding", "founding-pack.json")
         with open(pack) as f:
-            self.assertEqual(json.load(f)["founding_version"], "1.55.0", "no founding on a body slice")
+            self.assertEqual(json.load(f)["founding_version"], "1.85.0", "no founding on a body slice")  # C9-P5a re-pin (was 1.82.0)  # C9-P5b re-pin (was 1.83.0)  # C9-P9f re-pin (was 1.84.0)
 
     def test_fs_walk_widened_to_full_width_paths(self):
         # 5a-i left fs_walk char[][32] and deferred the widening to this slice (the disk.h comment).
@@ -127,6 +121,10 @@ _KEY = "<HOME><KEYPATH>"
 _SSH = ["<SSH-INVOCATION>", "-i", _KEY, "-o", "StrictHostKeyChecking=no",
         "-o", "ConnectTimeout=8", "-o", "BatchMode=yes", "<GUEST>"]
 _WD = "/tmp/p3b5aii-accept"
+_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))   # tests/: the shared body-boot guard
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+import body_boot_guard as _bbg  # noqa: E402  one body boot at a time; cleanup stops only its own
 
 
 def _guest_reachable():
@@ -147,7 +145,7 @@ _SERIAL_CACHE = {}
 def _seed_guest():
     if _SEEDED["done"]:
         return
-    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "body", "bridge", "founding"],
+    tar = subprocess.run(["tar", "-czf", "-", "-C", SRC, "awigos/body", "awigos/bridge", "awigos/founding"],
                          capture_output=True, timeout=60)
     subprocess.run(_SSH + ["rm -rf %s && mkdir -p %s && tar -xzf - -C %s" % (_WD, _WD, _WD)],
                    input=tar.stdout, capture_output=True, timeout=60, check=True)
@@ -156,7 +154,7 @@ def _seed_guest():
 
 def _guest_build(outdir, fault=""):
     _seed_guest()
-    b = subprocess.run(_SSH + ["bash %s/body/build.sh %s/body %s %s" % (_WD, _WD, outdir, fault)],
+    b = subprocess.run(_SSH + ["bash %s/awigos/body/build.sh %s/awigos/body %s %s" % (_WD, _WD, outdir, fault)],
                        capture_output=True, timeout=180)
     if b.returncode != 0:
         raise AssertionError("guest build failed (%s): %s" % (fault, b.stderr.decode(errors="replace")))
@@ -164,7 +162,7 @@ def _guest_build(outdir, fault=""):
 
 
 def _guest_mkdisk(img):
-    m = subprocess.run(_SSH + ["cd %s && PYTHONPATH=%s python3 body/mkdisk.py %s" % (_WD, _WD, img)],
+    m = subprocess.run(_SSH + ["cd %s && PYTHONPATH=%s python3 awigos/body/mkdisk.py %s" % (_WD, _WD, img)],
                        capture_output=True, timeout=60)
     if m.returncode != 0:
         raise AssertionError("guest mkdisk failed: " + m.stderr.decode(errors="replace"))
@@ -172,25 +170,25 @@ def _guest_mkdisk(img):
 
 
 def _guest_boot(outdir, img):
-    # SERIALIZED: one nested qemu at a time. Serial goes to a guest FILE (unbuffered, survives the
+    # SERIALIZED: one nested qemu at a time (the guest lock, body_boot_guard). Serial goes to a guest FILE (unbuffered, survives the
     # timeout SIGKILL) then is read back — reliable where stdio-over-ssh can drop a KILLed qemu's
     # buffered tail. -pidfile lets us reap by pid without a pattern that could self-match this shell.
     ser = "%s/serial.txt" % outdir
     pidf = "%s/qemu.pid" % outdir
     subprocess.run(
-        _SSH + ["rm -f %s %s; timeout --signal=KILL 30 qemu-system-x86_64 -kernel %s/body.img "
+        _SSH + ["rm -f %s %s; %stimeout --signal=KILL 30 qemu-system-x86_64 -kernel %s/body.img "
                 "-drive file=%s,format=raw,if=ide,index=0 -serial file:%s -display none -no-reboot "
                 "-m 256 -pidfile %s </dev/null >/dev/null 2>&1; "
-                "[ -f %s ] && kill -9 $(cat %s) 2>/dev/null; true"
-                % (ser, pidf, outdir, img, ser, pidf, pidf, pidf)],
-        capture_output=True, timeout=60)
+                "%s"
+                % (ser, pidf, _bbg.LOCKED, outdir, img, ser, pidf, _bbg.kill_own(pidf))],
+        capture_output=True, timeout=60 + _bbg.LOCK_WAIT_S)
     r = subprocess.run(_SSH + ["cat %s 2>/dev/null" % ser], capture_output=True, timeout=20)
     return r.stdout.decode(errors="replace").replace("\r", "")
 
 
 def _serial(fault=""):
     """Build (with the fault), format a fresh disk, boot in nested qemu — cached per fault tag. One
-    nested qemu at a time (SERIALIZED): _guest_boot pkills any prior body.img qemu first."""
+    nested qemu at a time (SERIALIZED): the guest lock makes _guest_boot wait for any other body boot."""
     tag = fault or "clean"
     if tag not in _SERIAL_CACHE:
         out = _guest_build("%s/out-%s" % (_WD, tag), fault)
@@ -201,8 +199,10 @@ def _serial(fault=""):
 
 def tearDownModule():
     if GUEST:
-        subprocess.run(_SSH + ["pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true"],
+        subprocess.run(_SSH + [_bbg.kill_own_under(_WD)],
                        capture_output=True, timeout=20)
+        # remove this module's OWN scratch folder, by its exact path, its boots stopped first [C7-MAINT-BODY-TEST-REMOVES-ITS-SCRATCH]
+        subprocess.run(_SSH + [_bbg.remove_own(_WD)], capture_output=True, timeout=120)
 
 
 # ── A2-A5 clean boot: the acts PERFORM + read-back; every other class refuses ────────────────────

@@ -1,6 +1,6 @@
-<!-- gov-os provenance · systems-architecture documentation · paste-ready launch prompts, one per chunk, for the C3/C4 chunked authoring plan. -->
+<!-- Awig OS provenance · systems-architecture documentation · paste-ready launch prompts, one per chunk, for the C3/C4 chunked authoring plan. -->
 <!-- doc: class=ORDER status=LIVE supersedes=- superseded-by=- verified=2026-07-25 -->
-# GOV-OS — C3 / C4 chunk prompts, paste-ready
+# AWIG OS — C3 / C4 chunk prompts, paste-ready
 
 The operational companion to `tests/deframe/C3-C4-CHUNK-PLAN.md`. That plan names the
 slices; this file is the actual message you paste to open each one. Same relationship
@@ -57,7 +57,7 @@ Splitting the paper across sessions splits its gates, so the gates land like thi
 
 ### T7 — PAPER SECTION CHUNK
 
-> You are an authoring session for gov-os, repo `apps/gov-os` (Linux). You write ONE
+> You are an authoring session for Awig OS, repo `apps/gov-os` (Linux). You write ONE
 > section of a campaign target-state paper and nothing else.
 >
 > Your slice: **[SLICE]**
@@ -86,7 +86,7 @@ Splitting the paper across sessions splits its gates, so the gates land like thi
 
 ### T8 — EP AUTHORING CHUNK
 
-> You are an authoring session for gov-os, repo `apps/gov-os` (Linux). You write ONE
+> You are an authoring session for Awig OS, repo `apps/gov-os` (Linux). You write ONE
 > execution plan file and nothing else.
 >
 > Your EP: **[EP NUMBER]** — **[SUBJECT, ONE SLICE]**
@@ -118,7 +118,7 @@ Splitting the paper across sessions splits its gates, so the gates land like thi
 
 ### T9 — ASSEMBLY CHUNK
 
-> You are an assembly session for gov-os, repo `apps/gov-os` (Linux). Your job is
+> You are an assembly session for Awig OS, repo `apps/gov-os` (Linux). Your job is
 > mechanical: stitch and index already-written text. You derive nothing and you decide
 > nothing.
 >

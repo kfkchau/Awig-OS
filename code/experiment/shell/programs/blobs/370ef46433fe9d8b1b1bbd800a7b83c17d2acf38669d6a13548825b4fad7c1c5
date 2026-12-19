@@ -1,0 +1,1 @@
+c_cursor=ground c_dir_ent=found c_space=[@x,@y] c_cursor_do='move c_cursor_ends=[width,height] c_cursor_noun='field c_cursor_on=- c_cursor_want=- head=head

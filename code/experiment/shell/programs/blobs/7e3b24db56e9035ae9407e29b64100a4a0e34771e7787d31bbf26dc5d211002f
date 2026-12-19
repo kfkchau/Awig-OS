@@ -1,0 +1,1 @@
+two cards flipped in one try that hold the same mark are a pair: an equal-compare step says so; a try (the second flip of a pair of flips) is an act recorded on the card it flips (a try-act) and a pair found is an act recorded on the card that completes it (a pair-act), and the tries and the pairs are the counts of those acts, computed at every read and never stored

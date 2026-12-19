@@ -1,0 +1,1 @@
+a field of x 1..6 and y 1..4 (the word field gives x 1..wide and y 1..high, from 6 by 4 to 30 by 15, with a brick of two cells from the left to the right edge); a brick and the paddle stand on their first cell and the cells after it, as many as the number their cells holds (a brick 2; the paddle 2 from the start, the word width gives it 2 to 4)

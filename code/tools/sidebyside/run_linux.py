@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: build-tooling · machine register.
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: build-tooling · machine register.
 # The Linux-carrier arm of the C7 side-by-side: runs the scripted stretch (tests/test_c7_side_by_side.py —
 # the SAME module the body runs) in fresh governed worlds and writes the canonical results to evidence.
 # Runs and reports only (A5): no core change, the switch not taken. Full declaration: SCOPE-STATEMENT.md.

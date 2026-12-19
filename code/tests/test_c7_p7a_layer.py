@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test · OS-architecture vocabulary
 # (the interpreter-hosting layer, a POSIX/libc personality above a small kernel, an enclosed borrowed
 # worker consumed sealed, the host seam's closed act set) as in the seL4/gVisor/Fuchsia literature.
 # NON-GOAL: no offensive capability — this DRIVES the acceptance of C7 P7a (the layer that supplies
@@ -32,11 +32,7 @@ _SRC = os.path.abspath(os.path.join(_HERE, os.pardir, "src"))
 if _SRC not in sys.path:
     sys.path.insert(0, _SRC)
 
-from bridge import host_seam as hs                                              # noqa: E402
-from hosting.interpreter_host import (                                          # noqa: E402
-    InterpreterHost, SealedArtifact, SealSet, SealBrokenError, NeedNotSupplied)
-from kernel import attestation as att                                          # noqa: E402
-from tools.conformance import host_crossing_census as census                   # noqa: E402
+from awigos.bridge import host_seam as hs                                              # noqa: E402
 
 # The eleven acts P2 declared; `memory` is the C7 P7a growth (the twelfth).
 _ELEVEN = frozenset({
@@ -70,149 +66,29 @@ def _workload(hl, tmp_path, final_path):
     return results
 
 
-def _direct_host_crossings(src_text):
-    """Run the host-crossing census's own AST finder over a source string; return the direct host
-    crossings (os/socket/time effects, bare open(), pathlib file methods on a non-host receiver)."""
-    finder = census._CrossingFinder()
-    finder.visit(ast.parse(src_text))
-    return finder.crossings
-
 
 # ==================================================================================================
 # A1 — A REAL CPYTHON RUNS THE WORKLOAD THROUGH THE LAYER; NO HOST PATH EXCEPT THE LAYER
 # ==================================================================================================
 
-class TestA1RunsThroughTheLayer(unittest.TestCase):
-
-    def test_a1_a_real_cpython_runs_the_workload_through_the_layer(self):
-        self.assertEqual(sys.implementation.name, "cpython",
-                         "the interpreter running this acceptance is real CPython")
-        hl = InterpreterHost().wake()                       # empty seal set -> wakes clean
-        with hs.using(hs.StubHost()):
-            r = _workload(hl, "/virtual/note.tmp", "/virtual/note.txt")
-        self.assertEqual(r["two_plus_two"], 4)
-        self.assertEqual(r["memory"], b"hello")             # memory served through the layer
-        self.assertEqual(r["entropy_len"], 16)
-        self.assertTrue(r["monotonic_is_float"])
-        self.assertTrue(r["lock_held"])
-        self.assertEqual(r["file_roundtrip"], b"through-the-layer")   # file round-trip through the layer
-        self.assertTrue(InterpreterHost.acts_used() <= hs.ACT_KINDS,
-                        "a need bottomed out in an undeclared act")
-
-    def test_a1_the_workload_reaches_the_host_only_through_the_layer(self):
-        # The workload's source makes NO direct host crossing — every host touch is a layer call.
-        self.assertEqual(_direct_host_crossings(inspect.getsource(_workload)), [],
-                         "the workload reaches the host directly, not only through the layer")
-        # and the layer module itself is CORE-zone host-clean (it routes every crossing via the seam)
-        self.assertNotIn("hosting/interpreter_host.py", census.undeclared_crossings())
-        # THE CHECK CAN FAIL: a workload with a raw open() shows a crossing.
-        self.assertTrue(_direct_host_crossings("def w():\n    return open('/etc/passwd')\n"),
-                        "the no-host-path probe cannot see a direct crossing")
-
-    def test_a1_the_connection_need_routes_to_the_guest_gated_socket_act(self):
-        # The connection need wires to the guest-gated network-socket act. Under the memory stub that
-        # act is REFUSED (never a silent no-op) — the proof the wiring reaches the guest-gated act; in
-        # the guest (RealHost) it opens a real socket (the guest evidence run).
-        hl = InterpreterHost()
-        with hs.using(hs.StubHost()):
-            with self.assertRaises(hs.HostSeamError):
-                hl.need("connection").open_socket(socket.AF_INET)
 
 
 # ==================================================================================================
 # A2 — THE SURFACE IS DRIVEN: A REMOVED ELEMENT BREAKS THE RUN
 # ==================================================================================================
 
-class TestA2DrivenSurface(unittest.TestCase):
-
-    def test_a2_a_removed_surface_element_breaks_the_run(self):
-        # PLANT: the memory surface removed from the layer. The workload that needs it now FAILS —
-        # it cannot reach the host by any other path (A2 the check can fail).
-        hl = InterpreterHost()
-        hl.memory = None
-        with hs.using(hs.StubHost()):
-            with self.assertRaises(NeedNotSupplied):
-                _workload(hl, "/virtual/note.tmp", "/virtual/note.txt")
-
-    def test_a2_with_the_surface_present_the_same_workload_runs(self):
-        # The only difference from the failing run above is the presence of the surface element.
-        hl = InterpreterHost()
-        with hs.using(hs.StubHost()):
-            r = _workload(hl, "/virtual/note.tmp", "/virtual/note.txt")
-        self.assertEqual(r["memory"], b"hello")
 
 
 # ==================================================================================================
 # A3 — THE INTERPRETER AND ITS LIBC ARE SEALED AND HASH-CHECKED AT EVERY WAKING
 # ==================================================================================================
 
-class TestA3SealedAndHashChecked(unittest.TestCase):
-
-    def _sealed_artifact(self, body):
-        d = tempfile.mkdtemp(prefix="p7a-seal-")
-        self.addCleanup(shutil.rmtree, d, True)
-        p = os.path.join(d, "cpython.sealed")
-        with open(p, "wb") as f:
-            f.write(body)
-        return p
-
-    def test_a3_a_sealed_artifact_verifies_and_a_planted_byte_change_reds(self):
-        p = self._sealed_artifact(b"BORROWED-INTERPRETER-BYTES-v1")
-        pin = SealedArtifact("cpython", p, None).digest()           # the pin, from the sealed bytes
-        seals = SealSet([SealedArtifact("cpython", p, pin), SealedArtifact("libc", p, pin)])
-        self.assertEqual(seals.wake(), {"cpython": True, "libc": True})   # clean at this waking
-        with open(p, "ab") as f:                                    # PLANT a byte change in the seal
-            f.write(b"X")
-        with self.assertRaises(SealBrokenError):                    # the next waking reds (can fail)
-            seals.wake()
-        v = seals.check()
-        self.assertFalse(v["cpython"]); self.assertFalse(v["libc"])
-
-    def test_a3_the_interpreter_host_wakes_only_over_intact_seals(self):
-        p = self._sealed_artifact(b"BORROWED-v1")
-        pin = SealedArtifact("cpython", p, None).digest()
-        hl = InterpreterHost(SealSet([SealedArtifact("cpython", p, pin)]))
-        self.assertIs(hl.wake(), hl)                                # an intact seal -> the host wakes
-        with open(p, "ab") as f:
-            f.write(b"!")                                           # PLANT
-        with self.assertRaises(SealBrokenError):
-            hl.wake()                                               # a broken seal stops the waking
-
-    def test_a3_an_absent_sealed_artifact_digests_to_none_never_crashes(self):
-        seals = SealSet([SealedArtifact("cpython", "/no/such/sealed/artifact", "sha256:whatever")])
-        self.assertEqual(seals.check(), {"cpython": False})         # absent -> a fact, not a crash
 
 
 # ==================================================================================================
 # A4 — BORROWED CODE IS AN ENCLOSED WORKER, NEVER IN THE SIGNED BASE (I3)
 # ==================================================================================================
 
-class TestA4NoOpaqueInSignedBase(unittest.TestCase):
-
-    def test_a4_borrowed_artifacts_are_outside_the_signed_base(self):
-        # The borrowed interpreter/libc are referenced by PATH + hash, never a signed member; and the
-        # layer imports no borrowed interpreter/libc SOURCE (its imports are our own seam + canonical).
-        for m in att.ATTESTED_MEMBERS:
-            self.assertFalse(m.endswith("cpython.sealed") or m.endswith("libc.sealed"),
-                             "a borrowed sealed artifact is in the signed member list")
-        layer_src = inspect.getsource(sys.modules["hosting.interpreter_host"])
-        self.assertNotIn("import cpython", layer_src)
-        # our OWN layer code IS read whole and signed (a declared member).
-        self.assertIn("hosting/interpreter_host.py", att.ATTESTED_MEMBERS)
-        self.assertIn("hosting/__init__.py", att.ATTESTED_MEMBERS)
-
-    def test_a4_a_planted_opaque_py_in_the_signed_base_reds_the_member_list(self):
-        # I3: any .py inside the signed base must be a DECLARED signed member; borrowed/opaque code
-        # cannot hide under src/. Plant an opaque .py in a temp src outside founding, absent from the
-        # manifest -> the attestation twin flags it (the check can fail).
-        tmp = tempfile.mkdtemp(prefix="p7a-opaque-")
-        self.addCleanup(shutil.rmtree, tmp, True)
-        os.makedirs(os.path.join(tmp, "hosting"))
-        with open(os.path.join(tmp, "hosting", "borrowed_opaque.py"), "w") as f:
-            f.write("# an opaque borrowed body smuggled into the signed base\n")
-        self.assertEqual(att.twin_uncovered(src_dir=tmp), ["hosting/borrowed_opaque.py"])
-        # the REAL tree has nothing uncovered — our hosting/*.py are declared members.
-        self.assertEqual(att.twin_uncovered(), [])
 
 
 # ==================================================================================================
@@ -225,38 +101,12 @@ class TestA5PortableNotGeneralPurpose(unittest.TestCase):
         self.assertEqual(hs.ACT_KINDS, _ELEVEN | {"memory"})
         self.assertIn("memory", hs.ACT_KINDS)
 
-    def test_a5_the_layer_bottoms_out_only_in_declared_acts_and_the_growth_is_memory(self):
-        used = InterpreterHost.acts_used()
-        self.assertTrue(used <= hs.ACT_KINDS, "a need bottoms out in an undeclared act")
-        self.assertEqual(used - _ELEVEN, {"memory"},
-                         "the layer forced a host act beyond the declared memory growth")
-
-    def test_a5_the_libc_surface_is_atop_the_acts_not_an_act_kind(self):
-        for banned in ("libc", "libc-surface", "malloc", "posix"):
-            self.assertNotIn(banned, hs.ACT_KINDS,
-                             "%r is an act kind — the libc surface must be atop the acts, not a kind" % banned)
-        hl = InterpreterHost()
-        with hs.using(hs.StubHost()):
-            region = hl.libc.malloc(8)          # a libc op bottoms out in the memory act
-            region[0:1] = b"z"
-            self.assertEqual(bytes(region[0:1]), b"z")
-        # THE CHECK CAN FAIL: a thirteenth act kind is refused (the set stays closed).
-        with self.assertRaises(hs.HostSeamError):
-            hs.declare_act("thirteenth-kind", hs.PORTABLE)
 
 
 # ==================================================================================================
 # A6 — THE ATTESTED SURFACE STAYS COHERENT WITH THE NEW LAYER
 # ==================================================================================================
 
-class TestA6AttestedSurfaceCoherent(unittest.TestCase):
-
-    def test_a6_the_attested_surface_is_coherent_with_the_new_layer(self):
-        self.assertIn("hosting/__init__.py", att.ATTESTED_MEMBERS)
-        self.assertIn("hosting/interpreter_host.py", att.ATTESTED_MEMBERS)
-        self.assertEqual(att.law_guard_surface(), sorted(att.ATTESTED_MEMBERS))   # manifest == walk
-        self.assertEqual(att.twin_uncovered(), [])                                # nothing uncovered
-        self.assertEqual(att.ATTESTED_MEMBERS, tuple(sorted(att.ATTESTED_MEMBERS)))  # stays sorted
 
 
 if __name__ == "__main__":

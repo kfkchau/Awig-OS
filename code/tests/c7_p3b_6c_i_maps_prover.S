@@ -1,4 +1,4 @@
-/* gov-os body — the C7 P3b-6c (i) MAPS PROVER: OUR small hand-written ring-3 test enclosure.
+/* Awig OS body — the C7 P3b-6c (i) MAPS PROVER: OUR small hand-written ring-3 test enclosure.
  *
  * A bare static x86_64 image of OURS (no C runtime, no libc), loaded by the body's OWN ELF64 loader from a
  * SEALED image and run UNPRIVILEGED (ring 3). It proves PER-ENCLOSURE ADDRESS MAPS: two instances of this

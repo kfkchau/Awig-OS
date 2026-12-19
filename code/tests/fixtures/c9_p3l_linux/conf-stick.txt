@@ -1,0 +1,13 @@
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test-fixture · the stick stage script of C9-P3l: conf-q6.conf.txt of the C9-P3h3 spike with its six `mark` lines removed (port 0x500 is declared in no row of the finished box) and WAITMS = 8000 guest ms as the C9-P3j A5 composite ran it. NON-GOAL: no offensive capability.
+say Q6 stage 5 start: stick storage (read only)
+load /m/xhci-pci-renesas.ko
+load /m/xhci-pci.ko
+load /m/usb-storage.ko
+wait_ms /dev/sda 8000
+ls /sys/bus/usb/devices
+ls /sys/block
+cat /sys/bus/usb/devices/1-1:1.0/bInterfaceProtocol
+cat /sys/bus/usb/devices/2-1:1.0/bInterfaceProtocol
+readsec /dev/sda
+procirq /proc/interrupts
+done

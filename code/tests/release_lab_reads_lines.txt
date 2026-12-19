@@ -1,0 +1,28 @@
+?
+CREATE-OP ?
+CREATE-OP TRY-ME TRY-ME
+why
+CREATE-OP TRY-ME TRY-ME
+hash 62972
+about
+guide
+GRANT CAT.ai BIND-DEVICE OBJ.device@ai TGT.device
+REVOKE GRANT/BIND-DEVICE/ai GRANT/BIND-DEVICE/ai
+why
+tell CREATE-OP
+may
+law
+record
+view 3.2.1 at 20000
+programs
+run calc plus 3 4
+run tower new 3
+run bookings book standup 9 10
+run clock set 9 30
+run notes note shop buy milk and bread
+run counter new water 8 glass
+run tasks task report 3 5
+run snake right
+run stones field 4 4
+run layers left
+end

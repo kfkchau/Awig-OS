@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test-tooling · OS-architecture
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test-tooling · OS-architecture
 # vocabulary (a freestanding kernel body answering "which directory am I in" with "/" so the C library's
 # getcwd returns, and serving the record-tree ROOT /rec as a listable directory so the borrowed
 # interpreter's own import machinery resolves a package off the record disk). NON-GOAL: no offensive
@@ -8,7 +8,7 @@
 """C7-MAINT-5B — CWD AND IMPORT PATH: the two completions proven ON THE BODY (host-side driver).
 
 Guest-gated (the pinned 6.8.0-134 guest + nested qemu over SSH -p 2222). Each acceptance builds the body,
-stages a fresh per-module record disk (GOVOS_TREE=1, GOVOS_RUNMOD=<module>), boots it in a NESTED qemu
+stages a fresh per-module record disk (AWIGOS_TREE=1, AWIGOS_RUNMOD=<module>), boots it in a NESTED qemu
 (one at a time, serial to a file, poll BODY-HALT), and reads the REAL interpreter's report back off serial.
 
 A1 — getcwd fills the caller's buffer with "/" (serve.c, BUILT):
@@ -35,26 +35,45 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, os.pardir))
-EVID = os.path.join(ROOT, "planning", "evidence", "C7-MAINT-5B-CWD-AND-IMPORT-PATH")
+UNIT = "C7-MAINT-5B-CWD-AND-IMPORT-PATH"
+EVID = os.path.join(ROOT, "planning", "evidence", UNIT)   # the FILED folder: read-only; a run's own files go to scratch_dir() (C9-MAINT-65)
 
 _KEY = "<HOME><KEYPATH>"
 _SSH = ["<SSH-INVOCATION>", "-i", _KEY, "-o", "StrictHostKeyChecking=no",
         "-o", "UserKnownHostsFile=/dev/null", "-o", "ConnectTimeout=15", "-o", "BatchMode=yes",
         "<GUEST>"]
 _WD = "/tmp/c7maint5b-cwd"                         # isolated per-unit guest scratch (host uses EVID + /tmp)
+_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))   # tests/: the shared body-boot guard
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+import body_boot_guard as _bbg  # noqa: E402  one body boot at a time; cleanup stops only its own
+import evidence_out as _eo  # noqa: E402  C9-MAINT-65: where a run's own files go (never the filed evidence folder)
+
+_SCRATCH = None
+
+
+def scratch_dir():
+    """This run's folder for the serial text it keeps (one per process, made on first use)."""
+    global _SCRATCH
+    if _SCRATCH is None:
+        _SCRATCH = _eo.out_dir(UNIT)
+    return _SCRATCH
 _QEMU = "qemu-system-x86_64 -cpu qemu64 -display none -no-reboot -m 256 -rtc base=utc"
 _PIN = "6.8.0-134-generic"
 
-# case -> (build FAULT or "", GOVOS_RUNMOD, wait seconds)
+# case -> (build FAULT or "", AWIGOS_RUNMOD, wait seconds)
 CASES = {
     "a1-green":         ("",                       "test_sole_appender",       240),
     "a1-plant":         ("PLANT_GETCWD_BARE_CODE",  "test_sole_appender",       240),
-    "a2-import-green":  ("",                       "test_ep28e_w4",            900),
+    # ceiling DERIVED (archi :6236 (a)): C9-MAINT-2 Q2 run 4, ep28e_w4 946 s elapsed (planning/evidence/C9-MAINT-2-THE-GUEST-TIMING-AND-MEMORY-REDS-SPIKE/Q2-timing.txt:24); 946 x 2 = 1892 -> 1900 s
+    "a2-import-green":  ("",                       "test_ep28e_w4",            1900),
     "a2-import-plant":  ("PLANT_TREE_ROOT_NOLIST",  "test_ep28e_w4",            240),
     "a2-listing-green": ("",                       "test_c7_maint_5b_recroot", 240),
     "a2-listing-plant": ("PLANT_TREE_ROOT_NOLIST",  "test_c7_maint_5b_recroot", 240),
     "a3-regression":    ("",                       "test_ep14b",               240),
 }
+# the qemu KILL and launcher bounds follow the largest case ceiling, same margins (900 + 130/160 = the 1030/1060 typed before C9-MAINT-5)
+_MAX_CEILING_S = max(w for _f, _m, w in CASES.values())
 
 
 def _guest_reachable():
@@ -111,7 +130,7 @@ def _build(fault):
                                   % (out, out)], capture_output=True, timeout=20)
     if b"YES" in have.stdout:
         return out
-    cmd = "cd %s/src && LEDGER=1 bash body/build.sh body %s %s" % (_WD, out, fault)
+    cmd = "cd %s/src/awigos && LEDGER=1 bash body/build.sh body %s %s" % (_WD, out, fault)
     b = subprocess.run(_SSH + [cmd], capture_output=True, timeout=420)
     txt = b.stdout.decode(errors="replace") + "\n" + b.stderr.decode(errors="replace")
     if b.returncode != 0 or "sealed image seal sha256" not in txt:
@@ -121,7 +140,7 @@ def _build(fault):
 
 def _mkdisk(runmod, label):
     img = "%s/disk-%s.img" % (_WD, label)
-    cmd = ("cd %s && GOVOS_TREE=1 GOVOS_RUNMOD=%s PYTHONPATH=%s/src python3 src/body/mkdisk.py %s"
+    cmd = ("cd %s && AWIGOS_TREE=1 AWIGOS_RUNMOD=%s PYTHONPATH=%s/src python3 src/awigos/body/mkdisk.py %s"
            % (_WD, runmod, _WD, img))
     m = subprocess.run(_SSH + [cmd], capture_output=True, timeout=180)
     if m.returncode != 0:
@@ -131,18 +150,24 @@ def _mkdisk(runmod, label):
 
 def _boot(out, img, label, wait_s):
     """One nested boot (detached+poll — a foreground `timeout qemu` holds the ssh session; detached+poll is
-    the reliable pattern). Serialized: 0 nested qemu required at entry, image removed and 0 required at exit."""
-    assert _nested_count() == 0, "a nested qemu is already running — one boot at a time"
+    the reliable pattern). Serialized: 0 nested qemu required at entry, image removed and 0 required at exit.
+    Both counts are taken INSIDE the guest lock's exclusive window, by the one locked script that also runs
+    the boot (body_boot_guard.window_script): a locked boot of another session is WAITED for, and a qemu
+    counted while this module holds the lock is a boot outside the lock, which still reds."""
     ser = "%s/serial-%s.txt" % (_WD, label)
     run = "%s/run-%s.sh" % (_WD, label)
-    body = ("#!/bin/bash\npkill -9 -f '[q]emu-system-x86_64' 2>/dev/null\nrm -f %s\n"
-            "%s -serial file:%s -kernel %s/body.img -initrd %s/sealed.img "
-            "-drive file=%s,format=raw,if=ide,index=0 </dev/null >/dev/null 2>&1\n"
-            % (ser, _QEMU, ser, out, out, img))
-    launch = ("cat > %s <<'EOS'\n%sEOS\nchmod +x %s; "
-              "setsid timeout --signal=TERM 1000 %s >/dev/null 2>&1 & sleep 1; echo launched"
-              % (run, body, run, run))
+    pf = "%s/qemu-%s.pid" % (_WD, label)   # this boot's OWN pidfile: cleanup stops this pid only
+    before, after, release = ("%s/nested-%s.%s" % (_WD, label, k) for k in ("before", "after", "release"))
+    body = _bbg.window_script(
+        "%s -pidfile %s -serial file:%s -kernel %s/body.img -initrd %s/sealed.img "
+        "-drive file=%s,format=raw,if=ide,index=0 </dev/null >/dev/null 2>&1" % (_QEMU, pf, ser, out, out, img),
+        pf, before, after, release, _MAX_CEILING_S + 130)
+    launch = ("rm -f %s %s %s %s; cat > %s <<'EOS'\n%sEOS\nchmod +x %s; " % (before, after, release, ser, run, body, run)
+              + _bbg.launch_locked(run, _MAX_CEILING_S + 160, pf))
     subprocess.run(_SSH + [launch], capture_output=True, timeout=30)
+    n0 = _bbg.await_file(_SSH, before, pf)          # the count BEFORE, taken under the lock
+    assert n0 == "0", "a nested qemu is already running — one boot at a time"
+    _bbg.await_start(_SSH, pf)   # the ceiling starts once THIS boot holds the lock and has started
     deadline = time.time() + wait_s
     while time.time() < deadline:
         r = subprocess.run(_SSH + ["grep -q BODY-HALT %s 2>/dev/null && echo HALTED || true" % ser],
@@ -152,10 +177,12 @@ def _boot(out, img, label, wait_s):
         time.sleep(3)
     r = subprocess.run(_SSH + ["cat %s 2>/dev/null; true" % ser], capture_output=True, timeout=30)
     serial = r.stdout.decode(errors="replace").replace("\r", "")
-    # cleanup: kill the (halted) nested qemu, remove the per-boot image, require 0 nested at exit
-    subprocess.run(_SSH + ["pkill -9 -f '[q]emu-system-x86_64' 2>/dev/null; rm -f %s; true" % img],
-                   capture_output=True, timeout=20)
-    assert _nested_count() == 0, "a nested qemu survived the boot — must be 0 at exit"
+    # cleanup: release the window — the locked script stops THIS boot's (halted) nested qemu by its pidfile and
+    # takes the count AFTER, still under the lock; remove the per-boot image; require 0 nested at exit
+    subprocess.run(_SSH + ["touch %s" % release], capture_output=True, timeout=20)
+    n1 = _bbg.await_file(_SSH, after, pf, budget_s=120)
+    subprocess.run(_SSH + ["rm -f %s; true" % img], capture_output=True, timeout=20)
+    assert n1 == "0", "a nested qemu survived the boot — must be 0 at exit"
     return serial
 
 
@@ -164,8 +191,7 @@ def run_case(case):
     out = _build(fault)
     img = _mkdisk(runmod, case)
     serial = _boot(out, img, case, wait_s)
-    os.makedirs(EVID, exist_ok=True)
-    with open(os.path.join(EVID, "serial-%s.txt" % case), "w") as f:
+    with open(os.path.join(scratch_dir(), "serial-%s.txt" % case), "w") as f:
         f.write(serial)
     return serial
 
@@ -216,6 +242,12 @@ class TestCwdAndImportPathOnBody(unittest.TestCase):
         s = run_case("a3-regression")
         self.assertIn("BODY-HALT", s)
         self.assertRegex(s, r"LEDGER-RESULT OK ran=4 failures=0 errors=0 skipped=0", s[-1500:])
+
+
+def tearDownModule():
+    if GUEST:
+        # remove this module's OWN scratch folder, by its exact path, its boots stopped first [C7-MAINT-BODY-TEST-SCRATCH-FOLLOW-ON]
+        subprocess.run(_SSH + [_bbg.remove_own(_WD)], capture_output=True, timeout=120)
 
 
 if __name__ == "__main__":

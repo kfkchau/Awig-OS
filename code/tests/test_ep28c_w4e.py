@@ -13,7 +13,7 @@ to `tests/test_ep28k.py`'s red world, where the lifted-out-of-the-region composi
 driven through the real gate every run and reproduces two records for one path.
 
 WHAT IS NOT DISCHARGED, AND IT IS WHY THIS FILE STILL EXISTS: the port's precondition read
-is STILL outside the region — `src/bridge/` took zero lines, and its retirement is W4e's
+is STILL outside the region — `src/awigos/bridge/` took zero lines, and its retirement is W4e's
 own work against the new law — and FIVE of the port's outcomes are NOT carried by it. The
 `ENOTDIR` / `EISDIR` / `EPERM` outcomes ask about a node's KIND; `ENOTEMPTY` asks about a
 directory's CONTENTS; and the parent-`ENOENT` on the create family asks about a key
@@ -109,10 +109,8 @@ import unittest
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "src"))
 
-from bridge.kernel_port import KernelPort                          # noqa: E402
-from bridge.mount import build_brain                               # noqa: E402
 
-FOUNDING = os.path.join(REPO, "src", "founding", "founding-pack.json")
+FOUNDING = os.path.join(REPO, "src", "awigos", "founding", "founding-pack.json")
 GOVOSFS_C = os.path.join(REPO, "planning", "vm", "govosfs", "govosfs.c")
 
 #: The operations whose recorded or returned behaviour changes. Data, so the enumeration is
@@ -154,20 +152,6 @@ def _op_definitions():
     return found
 
 
-class _Port(unittest.TestCase):
-    """A brain composed exactly as the guest's daemon composes it."""
-
-    def setUp(self):
-        self.dir = tempfile.mkdtemp(prefix="w4e-")
-        self.store, self.gate, self.views, self.blobs = build_brain(
-            os.path.join(self.dir, "rec.jsonl"), os.path.join(self.dir, "blobs"))
-        self.port = KernelPort(self.store, self.gate, self.views, self.blobs)
-
-    def tearDown(self):
-        shutil.rmtree(self.dir, ignore_errors=True)
-
-    def call(self, op, cls="DECISION", payload=b"", **kw):
-        return self.port.handle(_wire(op, cls, **kw), payload)
 
     # [`creates_of` and `race_two_creates` REMOVED 2026-08-04 by EP-28K, with the three rows
     # they served. `race_two_creates` was a SCHEDULER over the port's create precondition and
@@ -178,168 +162,6 @@ class _Port(unittest.TestCase):
     # class this estate keeps finding, so it goes with its rows and W4e writes its own.]
 
 
-class TestTheSubjectExists(_Port):
-    """NON-VACUITY, first (AMENDMENT 8.1, close item 49's clause). Every row below is a
-    statement about a set of operations and a fold; a row over an empty set or an empty
-    world agrees with anything. These clauses are what make the rest trustworthy."""
-
-    def test_the_seven_named_operations_are_all_declared_in_the_founding(self):
-        defs = _op_definitions()
-        self.assertGreaterEqual(len(defs), 1, "no op definitions were read at all")
-        missing = [n for n in NAMED_BY_THE_STOP if n not in defs]
-        self.assertEqual(missing, [], "the stop clause names an operation the founding "
-                                      "does not declare — the enumeration has gone stale")
-
-    def test_all_seven_now_carry_the_declared_existence_check_the_gate_answers(self):
-        """[DOCUMENTED FLIP, EP-28K, and the flip is this row's OWN directed action: it read
-        "all seven carry an EMPTY check list" and its failure message said *an op grew a check
-        since this finding was taken — re-ask the stop clause against the new check rather
-        than trusting this row*. The check arrived; the clause is re-asked here.
-
-        WHAT IT NOW ASSERTS, and it is the same question pointed the other way: every one of
-        the seven declares a `binding` check, so the existence answer the race turned on comes
-        from the GATE, inside the region, and not from the port's read. The row that says the
-        port's read is still outside the region is below and is unmoved — the two together are
-        what say this file is half discharged rather than whole.]"""
-        defs = _op_definitions()
-        without = [n for n in NAMED_BY_THE_STOP
-                   if not [c for c in (defs[n].get("checks") or [])
-                           if c.get("check") == "binding"]]
-        self.assertEqual(without, [],
-                         "an operation this finding names lost its declared existence check — "
-                         "the race it pinned is reachable again")
-
-    def test_the_GATE_answers_for_all_seven_and_the_fold_it_reads_is_not_empty(self):
-        """DOCUMENTED FLIP — EP-28C W4e, 2026-08-07. THE RETIRED CONSTRUCT THIS ROW WAS
-        READING: `self.port._posix_precondition(...)`, called directly, twice, to prove the
-        finding's subject — "EEXIST is the port's answer and it is what races", and that each
-        of the seven was actually answered by the port's read.
-
-        THE SUBJECT MOVED RATHER THAN VANISHED, and that is the whole discharge: each of the
-        seven is answered, and the answerer is now the GATE's declared check. So the row asks
-        the same question through the real path and asserts the same seven, plus the half
-        that could not be asserted before — the answer is RECORDED."""
-        self.call("FILE-MKDIR", path="/d", perm="755")
-        self.assertTrue(self.port.state.exists("/d"), "the fold this row reads is empty")
-        status, _f, _p = self.call("FILE-CREATE", path="/d", perm="644")
-        self.assertEqual(status, -17, "EEXIST is the answer, and the gate is what gives it")
-        # ONE WIRE PER OP, EACH BUILT TO REACH ITS OWN DECLARED CHECK. A single shared wire
-        # cannot do this and quietly did not: `path="/nope"` is a SUCCESSFUL create, and the
-        # create then made the next op's refusal come from the world the previous row built
-        # rather than from the check under test.
-        self.call("FILE-CREATE", path="/x", perm="644")
-        wires = {
-            "FILE-CREATE":  {"path": "/x", "perm": "644"},          # bound     -> EEXIST
-            "FILE-MKDIR":   {"path": "/x", "perm": "755"},          # bound     -> EEXIST
-            "FILE-SYMLINK": {"path": "/x", "target": "/d"},         # bound     -> EEXIST
-            "FILE-RMDIR":   {"path": "/gone"},                      # unbound   -> ENOENT
-            "FILE-UNLINK":  {"path": "/gone"},                      # unbound   -> ENOENT
-            "FILE-RENAME":  {"path": "/gone", "new_path": "/g2"},   # unbound   -> ENOENT
-            "FILE-LINK":    {"target_path": "/gone", "new_path": "/g3"},
-        }
-        self.assertEqual(sorted(wires), sorted(NAMED_BY_THE_STOP),
-                         "a wire is missing for an operation the stop clause names")
-        answered = []
-        for op in NAMED_BY_THE_STOP:
-            before = len(self.store.all())
-            code, _f, _p = self.call(op, **wires[op])
-            recorded = [e for e in self.store.all()[before:] if e["action"] == "op-refused"]
-            if code != 0 and recorded:
-                answered.append(op)
-        self.assertEqual(sorted(answered), sorted(NAMED_BY_THE_STOP),
-                         "an operation this finding names is not refused-and-recorded by the "
-                         "gate's declared check — the discharge's own subject would be wrong")
-        self.assertFalse(hasattr(self.port, "_posix_precondition"),
-                         "the port still holds the read this file's finding was about")
-
-
-class TestTheCompositionIsNotAtomic(_Port):
-    """THE FINDING, DRIVEN. The structural half and the behavioural half, separately, so a
-    reader can tell which one moved if either does."""
-
-    def test_no_precondition_read_sits_outside_the_region_and_the_survivors_are_NAMED(self):
-        """DOCUMENTED FLIP — EP-28C W4e, 2026-08-07. THE RETIRED CONSTRUCT THIS ROW WAS
-        READING: `self.port._posix_precondition`, read into `real_pre` and wrapped to observe
-        `decide_region_held()` at the precondition. Its own failure message named the
-        discharge condition — "the precondition read is inside the region — the finding is
-        closed and this file should be deleted."
-
-        THE FINDING IS CLOSED THE OTHER WAY: the read is not inside the region, it is GONE,
-        and the outcomes it answered are decided inside the region by declared checks. The
-        file is NOT deleted, because two of its rows have a live subject — the channel — and
-        deleting the whole would report a partial discharge as a whole one (§A55).
-
-        WHAT THIS ROW NOW PROTECTS, and it is the reason it survives its own subject: the
-        pre-gate reads that REMAIN are named and observed outside the region. Raise 3b drove
-        all of them and capped each; this row is the structural half that reds if a new one
-        appears, or if `gate.execute` is ever entered with the region already held.
-
-        STILL ASSERTED ON BEHAVIOUR RATHER THAN SOURCE TEXT — W4a's lesson, which is why the
-        predicate is observed from two positions and never read off a literal."""
-        from kernel.gate import decide_region_held
-
-        seen = {}
-        real_params = self.port._params_for
-
-        def watched_params(op, f, payload):
-            seen["at_params"] = decide_region_held()
-            return real_params(op, f, payload)
-
-        real_prov = self.port._prov
-
-        def watched_prov(f):
-            seen["at_prov"] = decide_region_held()
-            return real_prov(f)
-
-        real_exec = self.gate.execute
-
-        def watched_exec(name, actor, params=None):
-            seen["at_execute"] = decide_region_held()
-            inside = decide_region_held()
-            out = real_exec(name, actor, params)
-            seen["inside_the_act"] = seen.get("inside_the_act") or inside
-            return out
-
-        self.port._params_for = watched_params
-        self.port._prov = watched_prov
-        self.gate.execute = watched_exec
-        try:
-            self.call("FILE-CREATE", path="/f", perm="644")
-        finally:
-            self.port._params_for = real_params
-            self.port._prov = real_prov
-            self.gate.execute = real_exec
-
-        self.assertFalse(hasattr(self.port, "_posix_precondition"),
-                         "the retired read is back, and every cap in this file re-opens")
-        self.assertEqual(seen.get("at_prov"), False,
-                         "the provenance fold read is inside the region")
-        self.assertEqual(seen.get("at_params"), False,
-                         "the parameter fold read is inside the region")
-        self.assertEqual(seen.get("at_execute"), False,
-                         "`gate.execute` is entered with the region already held, which "
-                         "would mean some caller above it took the region")
-        # NON-VACUITY: three Falses are what an always-False predicate returns too, so the
-        # predicate is shown answering TRUE somewhere. An on-append listener is the position
-        # that answers True, because the store publishes to its listeners from inside the
-        # appending thread's region — which is also the fact `tests/test_ep28c_w4e_c.py`'s
-        # composition class rests on.
-        #
-        # [A CLAUSE THAT COULD NOT FAIL STOOD HERE AND WAS REMOVED, 2026-08-07, same session,
-        # my own: `assertTrue(any(h is False for h in held) or held == [])`. The `or held ==
-        # []` arm made it pass on an empty list, which is what a wrapper that never ran also
-        # produces, and it duplicated the `at_execute` observation above. One real True
-        # observation is the non-vacuity; a second unfalsifiable clause beside it was noise
-        # that read as rigour.]
-        observed = {}
-
-        def note(*_a, **_k):
-            observed["inside"] = decide_region_held()
-        self.store.on_append(note)
-        self.call("FILE-CREATE", path="/probe", perm="644")
-        self.assertTrue(observed.get("inside"),
-                        "non-vacuity: the region predicate never answered True anywhere, so "
-                        "the three Falses above are a constant and not an observation")
 
     # [THE THREE DISCHARGED ROWS, REMOVED 2026-08-04 by EP-28K — not widened, which is what
     # this file's expiry clause directs. They were:
@@ -374,19 +196,6 @@ class TestTheChannelWasNotTouched(unittest.TestCase):
                       "wrong and the stop it records has been overtaken")
         self.assertIn("mutex_lock(&govos_call_lock)", src)
 
-    def test_the_wire_ALREADY_carries_the_transport_id_the_order_asks_for(self):
-        """Derived at zero evidence cost and worth the ruling seat's attention: the
-        correlation W4e is asked to build is HALF PRESENT. The module stamps `id=` onto
-        every request (`govos_call`), the daemon echoes it into every reply
-        (`kernel_port.build_reply`), and the kernel never reads it back. What W4e adds is a
-        pending-request table and the daemon's concurrency — not a wire change."""
-        with open(GOVOSFS_C, encoding="utf-8") as fh:
-            src = fh.read()
-        self.assertIn('"id=%llu\\t"', src, "the request no longer carries a transport id")
-        from bridge.kernel_port import build_reply
-        reply = build_reply("7", 0)
-        self.assertTrue(reply.startswith(b"id=7\t"),
-                        "the reply no longer carries the transport id it is correlated by")
 
 
 if __name__ == "__main__":

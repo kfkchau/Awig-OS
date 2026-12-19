@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: systems-architecture ·
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: systems-architecture ·
 # Vocabulary is OS-architecture per OS textbooks and the seL4/gVisor literature.
 # NON-GOAL: no offensive capability of any kind. Full declaration: SCOPE-STATEMENT.md.
 """EP-28U W3 — `tools/board`'s own can-fail proofs. Every world is EXHIBITED, not described.
@@ -108,7 +108,7 @@ _FIXTURE_DISAMBIG_BAD = os.path.join(_HERE, 'board-events-disambig-unresolvable.
 # estate in one process, so a row that prepends a directory to the import path changes
 # what every other module resolves — the battery owning something on its subject, and the
 # shape that put nine phantom rows in a suite count at EP-28E.
-_SPEC = importlib.util.spec_from_file_location('govos_board_tool', _MODULE_PATH)
+_SPEC = importlib.util.spec_from_file_location('awigos_board_tool', _MODULE_PATH)
 board = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(board)
 
@@ -1185,7 +1185,7 @@ class TDefect6BoardFolds(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        spec = importlib.util.spec_from_file_location('govos_inventory_ep28w',
+        spec = importlib.util.spec_from_file_location('awigos_inventory_ep28w',
                                                       _INVENTORY_PATH)
         cls.inv = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cls.inv)
@@ -1706,12 +1706,12 @@ class TBoardAnchor(unittest.TestCase):
     number, not an anchor.
 
     EVERY FILE THESE ROWS TOUCH IS A COPY IN AN OWNED SCRATCH DIRECTORY under
-    `/tmp/govos-board/`, unique per invocation, removed by its creator. The live record is
+    `/tmp/awigos-board/`, unique per invocation, removed by its creator. The live record is
     never written, and no row here names it."""
 
     @classmethod
     def setUpClass(cls):
-        spec = importlib.util.spec_from_file_location('govos_inventory_ep28x',
+        spec = importlib.util.spec_from_file_location('awigos_inventory_ep28x',
                                                       _INVENTORY_PATH)
         cls.inv = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cls.inv)
@@ -2265,7 +2265,7 @@ class TBoardAttribution(unittest.TestCase):
     )
 
     def setUp(self):
-        self.scratch = tempfile.mkdtemp(prefix='govos-board-attrib-')
+        self.scratch = tempfile.mkdtemp(prefix='awigos-board-attrib-')
         self.addCleanup(shutil.rmtree, self.scratch, True)
 
     def _fold(self, *body):
@@ -2503,7 +2503,7 @@ class TBoardGluedLines(unittest.TestCase):
         'EVT | 2026-03-02 | ITEM-B | RULED | archi | quoted verbatim to the end\n')
 
     def setUp(self):
-        self.scratch = tempfile.mkdtemp(prefix='govos-glue-')
+        self.scratch = tempfile.mkdtemp(prefix='awigos-glue-')
         self.addCleanup(shutil.rmtree, self.scratch, True)
 
     def _write(self, name, text):

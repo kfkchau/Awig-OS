@@ -2,9 +2,11 @@
 
 Code, design review, documentation, translation (Bahasa Indonesia especially), and criticism of the governance model itself are all welcome. A project about governance keeps a written record of its own decisions, and contributing here works the same way.
 
+**Status tags on this page.** `[v0.91 code]`: in the public code at the tag `v0.91`. `[v0.91 stick]`: shown by the image of the v0.91 stick, in the project's lab on 15 and 16 December 2026 or at the author's start of 19 December 2026 (the author's film); a claim that rests on one start names it. `[v0.7 code]`: in the earlier engine, which is not in the v0.91 code; its public state is `c7-close` (release 4) and the later commit 17c98a2 of the same engine. `[designed]`: designed on paper, not built. `[research]`: a direction of research, not built.
+
 ## Before you start
 
-Read [`GOVERNANCE.md`](./GOVERNANCE.md), which says how decisions here are proposed, discussed and recorded, and [`LICENSING.md`](./LICENSING.md), which says which licence each part of the project is under.
+If you have found a security problem, read [`SECURITY.md`](./SECURITY.md) first: it is reported by email and not as a public issue. Read [`GOVERNANCE.md`](./GOVERNANCE.md), which says how decisions here are proposed, discussed and recorded, and [`LICENSING.md`](./LICENSING.md), which says which licence each part of the project is under.
 
 ## How a change happens
 
@@ -20,9 +22,9 @@ Every commit carries a sign-off line, `Signed-off-by: Your Name <email>`, which 
 
 ## Working with the code
 
-The runnable engine is in the [`code`](./code/) folder. It is generated from a private source repository and checked, never edited by hand. `code/README.md` explains how it is made and how to check it. To fix something in the engine, propose the fix through the flow above and it goes into the source. Documentation and the files at the root of this repository can be proposed directly.
+The runnable engine is in the [`code`](./code/) folder. It is generated from a private source repository and checked, never edited by hand. `code/README.md` explains how it is made and how to check it. To fix something in the engine, describe the fix in an issue or a pull request, through the flow above. A pull request against the `code` folder is not merged as it stands, because that folder is made fresh from the source at each release: an accepted fix is made in the source, and it appears in `code` at the next release. Documentation and the files at the root of this repository can be proposed directly.
 
-Keep the governing layer running on Python's standard library alone; the one optional library is PyNaCl, for real keys. `cd code && python3 check.py` and `python3 run_public_suite.py` must keep passing, and check 6 must keep being able to fail. The kernel under `code/src/body` is freestanding C and assembly: it builds with `gcc` and `binutils`, links no library, and every self-check it prints has a planted fault in `build.sh` that makes it fail. A change that adds a check adds its plant.
+Keep the part that decides running on Python's standard library alone. `cd code && python3 run_public_suite.py` must keep passing (the figures of its last run are in [`STATUS.md`](./STATUS.md)). `[v0.7 code]` The demonstration and the sixteen checks, with the check 6 that had to be able to fail, belong to the earlier engine. The kernel under `code/src/awigos/body` is freestanding C and assembly: it builds with `gcc` and `binutils`, links no library, and every self-check it prints is meant to have a planted fault, a `PLANT_` name in the C source that you pass to `build.sh` as its third argument and that makes the check fail. A change that adds a check adds its plant.
 
 ---
 

@@ -1,0 +1,1 @@
+tick {b_n} = ball at {b_bx} {b_by} | a brick ends, {b_left} left

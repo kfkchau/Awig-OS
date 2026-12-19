@@ -1,7 +1,7 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test-tooling · OS-architecture
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test-tooling · OS-architecture
 # vocabulary (a freestanding kernel body running the estate's OWN test ledger green PER MODULE over a
 # per-world record-disk namespace, the borrowed interpreter loaded from ONE sealed digest-checked image
-# carrying the WHOLE shipped standard library, gov-os imported as content off the record disk by the
+# carrying the WHOLE shipped standard library, Awig OS imported as content off the record disk by the
 # interpreter's own import machinery served by path AND by listing). NON-GOAL: no offensive capability —
 # it runs OUR OWN tests on OUR OWN kernel body inside a nested guest and records honestly which cannot run
 # and why; it boots nothing into production; it touches no host kernel (every boot is the guest's nested
@@ -23,7 +23,7 @@ A2 (off-body) — every module NOT demanded green is declared out with a class a
     reconciles (106 non-content + 3 import + 21 content-A3 + 77 declared-out).
 B1 (on-body, guest-gated) — test_ep14b runs GREEN per module on the body over 5a's /rec archive: the real
     unmodified CPython, loaded from the ONE sealed image carrying the WHOLE shipped stdlib (digest-checked
-    WHOLE), imports gov-os from /rec/src by the interpreter's OWN machinery served by path AND by listing,
+    WHOLE), imports Awig OS from /rec/src by the interpreter's OWN machinery served by path AND by listing,
     reads the founding pack from the archive, and its real unittest report + exit status come back on serial.
     THE PLANT (L19): a real assertion planted in the staged module reddens the real run — exit status 1,
     the real AssertionError in the report; no runner of ours reads or fabricates a test's outcome.
@@ -215,6 +215,10 @@ _SSH = ["<SSH-INVOCATION>", "-i", _KEY, "-o", "StrictHostKeyChecking=no",
         "-o", "UserKnownHostsFile=/dev/null", "-o", "ConnectTimeout=15", "-o", "BatchMode=yes",
         "<GUEST>"]
 _WD = "/tmp/p3b5bi-accept"
+_TESTS_DIR = os.path.dirname(os.path.abspath(__file__))   # tests/: the shared body-boot guard
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+import body_boot_guard as _bbg  # noqa: E402  one body boot at a time; cleanup stops only its own
 # -cpu qemu64 (SSE2, no AVX — the body keeps CR4.OSXSAVE clear); -m 256 == the PMM cap (the sealed image
 # is carried as a multiboot MODULE reached through the direct map). Serialized: one nested qemu at a time.
 _QEMU = "qemu-system-x86_64 -cpu qemu64 -display none -no-reboot -m 256 -rtc base=utc"
@@ -250,7 +254,7 @@ def _build(tag):
     'LEDGER STAGED ...' measurement line is on stderr; both streams are returned."""
     _seed()
     out = "%s/out-%s" % (_WD, tag)
-    b = subprocess.run(_SSH + ["cd %s/src && LEDGER=1 bash body/build.sh body %s" % (_WD, out)],
+    b = subprocess.run(_SSH + ["cd %s/src/awigos && LEDGER=1 bash body/build.sh body %s" % (_WD, out)],
                        capture_output=True, timeout=300)
     if b.returncode != 0:
         raise AssertionError("guest LEDGER build failed: " + b.stderr.decode(errors="replace"))
@@ -260,10 +264,10 @@ def _build(tag):
 
 
 def _mkdisk(tag, plant=None):
-    plantenv = ("GOVOS_PLANT_MOD=%s " % plant) if plant else ""
+    plantenv = ("AWIGOS_PLANT_MOD=%s " % plant) if plant else ""
     img = "%s/disk-%s.img" % (_WD, tag)
     m = subprocess.run(
-        _SSH + ["cd %s && GOVOS_TREE=1 GOVOS_RUNMOD=%s %sPYTHONPATH=%s/src python3 src/body/mkdisk.py %s"
+        _SSH + ["cd %s && AWIGOS_TREE=1 AWIGOS_RUNMOD=%s %sPYTHONPATH=%s/src python3 src/awigos/body/mkdisk.py %s"
                 % (_WD, WALK_MODULE, plantenv, _WD, img)],
         capture_output=True, timeout=120)
     if m.returncode != 0:
@@ -275,21 +279,22 @@ def _boot(out, img, tag, wait_s=120):
     """Boot the body in a NESTED qemu (sealed image as -initrd MODULE, `img` as an IDE disk), DETACHED
     (setsid) with serial to a file, then POLL the file until BODY-HALT (a foreground `timeout qemu` holds
     the ssh session — the detached+poll pattern is the reliable one). Serialized — one nested qemu at a
-    time; the body halts (never reboots), so it is pkill'd after the read."""
+    time; the body halts (never reboots), so its OWN qemu is stopped (by pid) after the read."""
     import time
     ser = "%s/serial-%s.txt" % (_WD, tag)
     run = "%s/run-%s.sh" % (_WD, tag)
+    pf = "%s/qemu-%s.pid" % (_WD, tag)   # this boot's OWN pidfile: cleanup stops this pid only
     # write a run SCRIPT then setsid it — an inline `setsid bash -c` does not detach reliably over ssh; a
-    # script file launched with `setsid <script> &` does (proven). The body halts (never reboots), so it is
-    # pkill'd after the read.
-    body = ("#!/bin/bash\npkill -9 -f 'qemu-system.*body.img' 2>/dev/null\nrm -f %s\n"
-            "%s -serial file:%s -kernel %s/body.img -initrd %s/sealed.img "
+    # script file launched with `setsid <script> &` does (proven). The body halts (never reboots), so its OWN qemu is
+    # stopped (by pid) after the read.
+    body = ("#!/bin/bash\nrm -f %s\n"
+            "exec %s -pidfile %s -serial file:%s -kernel %s/body.img -initrd %s/sealed.img "
             "-drive file=%s,format=raw,if=ide,index=0 </dev/null >/dev/null 2>&1\n"
-            % (ser, _QEMU, ser, out, out, img))
-    launch = ("cat > %s <<'EOS'\n%sEOS\nchmod +x %s; "
-              "setsid timeout --signal=TERM 300 %s >/dev/null 2>&1 & sleep 1; echo launched"
-              % (run, body, run, run))
+            % (ser, _QEMU, pf, ser, out, out, img))
+    launch = ("cat > %s <<'EOS'\n%sEOS\nchmod +x %s; " % (run, body, run)
+              + _bbg.launch_locked(run, 300, pf))
     subprocess.run(_SSH + [launch], capture_output=True, timeout=30)
+    _bbg.await_start(_SSH, pf)   # the ceiling starts once THIS boot holds the lock and has started
     deadline = time.time() + wait_s
     while time.time() < deadline:
         r = subprocess.run(_SSH + ["grep -q BODY-HALT %s 2>/dev/null && echo HALTED || true" % ser],
@@ -297,7 +302,7 @@ def _boot(out, img, tag, wait_s=120):
         if b"HALTED" in r.stdout:
             break
         time.sleep(2)
-    r = subprocess.run(_SSH + ["cat %s 2>/dev/null; pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true" % ser],
+    r = subprocess.run(_SSH + ["cat %s 2>/dev/null; %s" % (ser, _bbg.kill_own(pf))],
                        capture_output=True, timeout=30)
     return r.stdout.decode(errors="replace").replace("\r", "")
 
@@ -313,14 +318,16 @@ def _serial(tag, plant=None):
 
 def tearDownModule():
     if GUEST:
-        subprocess.run(_SSH + ["pkill -9 -f 'qemu-system.*body.img' 2>/dev/null; true"],
+        subprocess.run(_SSH + [_bbg.kill_own_under(_WD)],
                        capture_output=True, timeout=20)
+        # remove this module's OWN scratch folder, by its exact path, its boots stopped first [C7-MAINT-BODY-TEST-REMOVES-ITS-SCRATCH]
+        subprocess.run(_SSH + [_bbg.remove_own(_WD)], capture_output=True, timeout=120)
 
 
 @unittest.skipUnless(GUEST, "SKIP BODY-BOOT: B1 needs the pinned guest (6.8.0-134) + nested qemu over SSH -p 2222")
 class TestB1LedgerGreenOnBody(unittest.TestCase):
     """test_ep14b runs GREEN per module on the body; the interpreter loads the whole-stdlib sealed image
-    and imports gov-os from /rec/src by path AND by listing."""
+    and imports Awig OS from /rec/src by path AND by listing."""
 
     def test_module_runs_green_on_the_body(self):
         serial, _ = _serial("green")

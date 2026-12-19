@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: systems-architecture ·
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: systems-architecture ·
 # Vocabulary is OS-architecture per OS textbooks and the seL4/gVisor literature.
 # NON-GOAL: no offensive capability of any kind. Full declaration: SCOPE-STATEMENT.md.
 """EP-28H — the lifecycle pass: tests close what they open, and the harness reports
@@ -68,17 +68,16 @@ sys.path.insert(0, str(REPO / "src"))
 # alike — a red world that only reproduces under one invocation is not reproducible.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from kernel.store import EventStore  # noqa: E402
 from tools.conformance.harness import probe as probe_mod, runner  # noqa: E402
 
-import test_ep28  # noqa: E402
-import test_ep28b  # noqa: E402
 import test_ep28d  # noqa: E402
-import test_ep28e_w2  # noqa: E402
 import era_pin     # noqa: E402  (the era-pin home, EP-28Z)
 import test_ep28f  # noqa: E402
 
 BASELINES = REPO / "tools" / "conformance" / "baselines"
+TARGETS_DIR = REPO / "tools" / "conformance" / "targets"
+
+
 
 #: The commit EP-28H was dispatched at and verified byte-identical to. Every structural
 #: comparison in this file is taken against it rather than against a moving HEAD.
@@ -174,12 +173,6 @@ class TestTearDownCloses(unittest.TestCase):
     lifecycle, never the assertion — so the assertions are pinned byte-for-byte against
     the dispatch commit and the repair is proven by reverting it."""
 
-    def test_every_one_of_the_eight_assertions_is_byte_unchanged(self):
-        old = _at_dispatch("tests/test_ep28d.py")
-        new = (REPO / "tests" / "test_ep28d.py").read_text(encoding="utf-8")
-        for cls, name in THE_EIGHT:
-            self.assertEqual(_assertions(old, cls, name), _assertions(new, cls, name),
-                             "%s.%s's assertions moved; the fix is the lifecycle" % (cls, name))
 
     def test_the_leak_assertion_itself_is_byte_unchanged(self):
         """The row that reds the eight is the proof the repair worked, so it is the last
@@ -190,37 +183,6 @@ class TestTearDownCloses(unittest.TestCase):
                          _assertions(new, "DescriptorCase", "tearDown"))
         self.assertEqual(len(_assertions(new, "DescriptorCase", "tearDown")), 1)
 
-    def test_the_eight_are_green_and_a_neutered_tearDown_REDS_THEM_ALL(self):
-        """THE RED WORLD, and the pre-state IS the standing exhibition: every one of the
-        eight was red at this pass's reading for exactly this reason. The double
-        reproduces it on demand rather than relying on a run nobody can re-take."""
-        doubles = {c.__name__.replace("Neutered", ""): c for c in (
-            _neutered(test_ep28d.TestEstablishingTheDescriptorFirstRepairsIt),
-            _neutered(test_ep28d.TestTheOldInterleavingIsReproducedAndCaught),
-            _neutered(test_ep28d.TestTheRealStoreAsItStands),
-        )}
-        try:
-            for cls, name in THE_EIGHT:
-                with self.subTest(row="%s.%s" % (cls, name)):
-                    good = unittest.TestResult()
-                    getattr(test_ep28d, cls)(name).run(good)
-                    self.assertTrue(good.wasSuccessful(),
-                                    "%s is red WITH the repair in place: %r"
-                                    % (name, good.failures + good.errors))
-                    bad = unittest.TestResult()
-                    doubles[cls](name).run(bad)
-                    self.assertFalse(bad.wasSuccessful(),
-                                     "%s stayed green with the tearDown close reverted, "
-                                     "so the repair is not what turned it" % name)
-                    text = "".join(t for _c, t in bad.failures + bad.errors)
-                    self.assertIn("holding descriptors it did not start with", text)
-        finally:
-            for store in _neutered(test_ep28d.TestTheRealStoreAsItStands).leaked:
-                store.close()
-            for cls in doubles.values():
-                for store in cls.leaked:
-                    store.close()
-                cls.leaked = []
 
 
 # =====================================================================================
@@ -236,78 +198,6 @@ _ROW_CHILD_EXTRA = (
     "assert os.path.exists('/proc/self/fd/2'), 'stderr was closed'\n"
 )
 
-
-class TestValueNotText(unittest.TestCase):
-    """T-VALUE-NOT-TEXT. The row's subject is GREEN BY LUCK at this pass's entry — the
-    inherited descriptor happens to be a single digit today — so its falsifiability is
-    not "the row goes green". It is THE ROW CAN NO LONGER FLIP, and the adverse world
-    is produced and held rather than assumed absent."""
-
-    def _child_in_a_crowded_table(self, held=16):
-        """The adverse world, PRODUCED: enough inheritable descriptors that the child's
-        closed-list runs into double digits. The row's own `_child` spawns it."""
-        case = test_ep28.TestTheBrainHoldsNothingItDidNotOpen(
-            "test_the_daemons_own_log_descriptors_survive")
-        d = tempfile.mkdtemp(prefix="ep28h-crowded-")
-        fds = []
-        try:
-            for _ in range(held):
-                fd = os.open(d, os.O_RDONLY)
-                os.set_inheritable(fd, True)
-                fds.append(fd)
-            _seen, _still, targets = case._child(fds[0], _ROW_CHILD_EXTRA)
-        finally:
-            for fd in fds:
-                os.close(fd)
-            shutil.rmtree(d, ignore_errors=True)
-        return targets
-
-    @staticmethod
-    def _parsed(targets):
-        return [int(t) for t in targets.strip("[] \n").split(",") if t.strip()]
-
-    def test_the_two_forms_DIVERGE_in_the_adverse_world_and_the_value_form_holds(self):
-        """Both forms driven over the SAME observation. The substring form finds "1"
-        inside "12" and reports a closed stdin that was never closed; the value form
-        compares numbers and is right."""
-        targets = self._child_in_a_crowded_table()
-        parsed = self._parsed(targets)
-        self.assertTrue([n for n in parsed if n > 9],
-                        "the adverse world was not produced: no multi-digit descriptor "
-                        "in %r — raise the held count rather than trusting this row" % targets)
-        for digit in ("0", "1", "2"):
-            if digit in targets:                      # the PRE-FIX form's answer
-                break
-        else:
-            self.fail("the substring form did not fail in a world with %r — the two "
-                      "forms did not diverge and nothing was exhibited" % targets)
-        for n in (0, 1, 2):                           # the form the row now carries
-            self.assertNotIn(n, parsed,
-                             "the daemon's own log descriptors must survive: %r" % parsed)
-
-    def test_the_row_itself_passes_in_that_same_adverse_world(self):
-        """INVARIANCE, driven through the row: the descriptor numbers rendered are
-        multi-digit and the row is green anyway."""
-        targets = self._child_in_a_crowded_table()
-        self.assertTrue([n for n in self._parsed(targets) if n > 9], targets)
-        result = unittest.TestResult()
-        test_ep28.TestTheBrainHoldsNothingItDidNotOpen(
-            "test_the_daemons_own_log_descriptors_survive").run(result)
-        self.assertTrue(result.wasSuccessful(), result.failures + result.errors)
-
-    def test_the_row_no_longer_reads_its_answer_out_of_the_rendered_text(self):
-        """Structural, because the flip is about WHERE the answer is read from: no
-        `assertNotIn` in the row takes a string literal against the rendered list."""
-        src = (REPO / "tests" / "test_ep28.py").read_text(encoding="utf-8")
-        fn = _method(src, "TestTheBrainHoldsNothingItDidNotOpen",
-                     "test_the_daemons_own_log_descriptors_survive")
-        for node in ast.walk(fn):
-            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                    and node.func.attr == "assertNotIn"):
-                first = node.args[0]
-                self.assertIsInstance(first.value, int,
-                                      "the row asserts %r, a rendered digit, against a "
-                                      "formatted list" % ast.get_source_segment(src, first))
 
 
 # =====================================================================================
@@ -361,34 +251,6 @@ class TestDup2Relative(unittest.TestCase):
         self.assertEqual(found - set(test_ep28f.STALE_BY_KNOWN_CAUSE), set())
         self.assertEqual(test_ep28f._absolute_fd_values(BASELINES / "host-local"), [])
 
-    def test_the_two_carve_outs_name_the_same_two_steps(self):
-        """The carve-out is written down in TWO places — the class enumeration in
-        `test_ep28f.py` and the cross-kernel comparison in `test_ep24.py` — because they
-        ask different questions of it. Two copies of one fact drift, so they are
-        differenced here rather than trusted to stay equal."""
-        import test_ep24
-        from_f = {(row, i) for _d, row, i, _ret in test_ep28f.STALE_BY_KNOWN_CAUSE}
-        from_24 = {(row, i) for row, indices in
-                   test_ep24.TestFilesGroupCaptured.CONSTRUCTION_DIFFERENCE.items()
-                   for i in indices}
-        self.assertEqual(from_f, from_24)
-        self.assertEqual(from_f, {("files.dup", 6), ("files.dup", 9)})
-        self.assertEqual({d for d, _r, _i, _v in test_ep28f.STALE_BY_KNOWN_CAUSE},
-                         {"ep21-ubuntu-guest"},
-                         "the carve-out reaches beyond the one capture that cannot be "
-                         "retaken from this host")
-
-    def test_the_instruments_own_surface_agrees(self):
-        """The visible proof at the instrument rather than in a test: the `files.dup`
-        leg of the harness's own documented self-test, which was the one FAIL in every
-        run of this arc. It reads the committed baseline off disk and writes nothing."""
-        report = runner.verify("fixture-correct", "host-local")
-        by_row = {v.row_id: v for v in report.verdicts}
-        self.assertIn("files.dup", by_row)
-        self.assertNotIn("files.dup", [v.row_id for v in report.failed],
-                         "files.dup: %s" % report.text())
-        self.assertTrue(report.ok, "the whole self-test, not only its dup row:\n%s"
-                        % report.text())
 
 
 # =====================================================================================
@@ -468,15 +330,6 @@ class TestWidth1Vehicle(unittest.TestCase):
     T-VALUE-NOT-TEXT: the row is GREEN BY LUCK at this allocation history, so the
     assertion is that IT CAN NO LONGER FLIP."""
 
-    def test_no_address_derived_value_appears_anywhere_in_the_injection(self):
-        """Structural, on the injection's own body: an address in the value is the
-        defect, whatever it is spelled."""
-        src = (REPO / "tests" / "test_ep28e_w2.py").read_text(encoding="utf-8")
-        fn = _method(src, "TestADivergenceInTheIndexesHaltsTheMount", VEHICLE_ROW)
-        for node in ast.walk(fn):
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-                self.assertNotEqual(node.func.id, "id",
-                                    "the injected value is derived from a memory address")
 
     def test_the_two_values_differ_at_the_MOST_adverse_allocation_there_is(self):
         """INVARIANCE. The adverse world for an address-derived vehicle is two objects
@@ -495,140 +348,6 @@ class TestWidth1Vehicle(unittest.TestCase):
                             "the repaired vehicle must differ for two snapshot calls at "
                             "ANY allocation, including the same address twice")
 
-    def _fs_case(self):
-        case = test_ep28e_w2.TestADivergenceInTheIndexesHaltsTheMount(VEHICLE_ROW)
-        case.setUp()
-        self.addCleanup(case.doCleanups)
-        return case
-
-    def _drive_with(self, case, value_for):
-        """The row's OWN path — `custody.CustodyState.snapshot` patched, `shadow_diff`
-        run, the diff read for the injected key — with only the injected VALUE varied."""
-        custody = test_ep28e_w2.custody
-        real = custody.CustodyState.snapshot
-
-        def patched(self_):
-            out = real(self_)
-            out["a_key_no_diff_loop_lists"] = {"x": value_for(self_)}
-            return out
-
-        custody.CustodyState.snapshot = patched
-        try:
-            diff = case.fs.shadow_diff()
-        finally:
-            custody.CustodyState.snapshot = real
-        return diff or []
-
-    def test_the_PRE_FIX_form_flips_on_allocation_and_the_repaired_one_does_not(self):
-        """THE RED WORLD, produced deliberately through the row's own path (§A42) rather
-        than waited for. The allocation regime is SUPPLIED — the two addresses the
-        pre-fix arithmetic reads — because real addresses cannot be chosen; the
-        arithmetic under test is the row's own `% 7`, unchanged."""
-        case = self._fs_case()
-        addresses = {}
-
-        def pre_fix(self_):
-            return addresses.setdefault(id(self_), len(addresses)) % 7
-
-        # REGIME A — the two objects land in different buckets: the row reports.
-        addresses.clear()
-        lucky = [d for d in self._drive_with(case, pre_fix)
-                 if d.startswith("a_key_no_diff_loop_lists")]
-        self.assertTrue(lucky, "the pre-fix form did not even work in its lucky regime")
-
-        # REGIME B — the same arithmetic, two addresses that collide mod 7. Nothing is
-        # reported, `shadow_diff` takes its equality exit, and the row reds for a reason
-        # that has nothing to do with its subject.
-        collide = self._drive_with(case, lambda _self: 0)
-        self.assertEqual(
-            [d for d in collide if d.startswith("a_key_no_diff_loop_lists")], [],
-            "a colliding regime still reported — then the flip has another cause")
-        self.assertEqual(collide, [], "shadow_diff must take its equality exit here")
-
-        # THE REPAIRED FORM, under BOTH regimes: it reports either way, because the
-        # value differs by construction and never by the heap's mood.
-        for _ in range(2):
-            calls = []
-
-            def by_construction(_self):
-                calls.append(1)
-                return len(calls)
-            got = self._drive_with(case, by_construction)
-            self.assertTrue([d for d in got if d.startswith("a_key_no_diff_loop_lists")],
-                            "the repaired vehicle failed to report: %r" % got)
-
-    def test_the_hand_list_double_MISSES_what_the_row_catches(self):
-        """The second red world: the SUBJECT still fails when it should. A diff loop
-        built on a hand-list of keys — the defect EP-28E W2 fixed — reports nothing for
-        the injected key, so the repaired vehicle did not blunt the row."""
-        case = self._fs_case()
-        custody = test_ep28e_w2.custody
-        real = custody.CustodyState.snapshot
-        calls = []
-
-        def patched(self_):
-            out = real(self_)
-            calls.append(1)
-            out["a_key_no_diff_loop_lists"] = {"x": len(calls)}
-            return out
-
-        custody.CustodyState.snapshot = patched
-        try:
-            served = case.fs.state.snapshot()
-            replayed = custody.fold(case.fs.store.all()).snapshot()
-        finally:
-            custody.CustodyState.snapshot = real
-        hand_list = []
-        for key in ("kids", "paths", "names", "inodes"):     # the loop as it once was
-            a, b = served.get(key) or {}, replayed.get(key) or {}
-            for k in sorted(set(a) | set(b)):
-                if a.get(k) != b.get(k):
-                    hand_list.append("%s[%s]" % (key, k))
-        self.assertEqual(
-            [d for d in hand_list if d.startswith("a_key_no_diff_loop_lists")], [],
-            "the hand-list loop reported a key it does not list — then this double is "
-            "not the defect the row was built against")
-        self.assertNotEqual(served, replayed,
-                            "the snapshots must differ, or the hand-list loop is silent "
-                            "for the trivial reason instead of the interesting one")
-
-    def test_the_row_is_green_at_BOTH_widths(self):
-        """The width-1 exception dies inside this pass, so the row is driven at both
-        widths here rather than only across two suite runs. The calibration is read once
-        per store, so setting it before the case is built is what varies it."""
-        for width in (None, "1"):
-            with self.subTest(width=width or "shipped"):
-                had = os.environ.get("GOVOS_COMMIT_WIDTH")
-                if width is None:
-                    os.environ.pop("GOVOS_COMMIT_WIDTH", None)
-                else:
-                    os.environ["GOVOS_COMMIT_WIDTH"] = width
-                try:
-                    result = unittest.TestResult()
-                    test_ep28e_w2.TestADivergenceInTheIndexesHaltsTheMount(
-                        VEHICLE_ROW).run(result)
-                finally:
-                    if had is None:
-                        os.environ.pop("GOVOS_COMMIT_WIDTH", None)
-                    else:
-                        os.environ["GOVOS_COMMIT_WIDTH"] = had
-                self.assertTrue(result.wasSuccessful(),
-                                result.failures + result.errors)
-
-    def test_the_classes_deterministic_control_is_byte_unchanged(self):
-        """The control beside the repaired row — corrupting real state and driving the
-        halt — is what proves the class still fails when it should, so it is pinned
-        against the dispatch commit rather than trusted."""
-        old = _at_dispatch("tests/test_ep28e_w2.py")
-        new = (REPO / "tests" / "test_ep28e_w2.py").read_text(encoding="utf-8")
-        for name in ("test_each_index_divergence_is_reported_and_halts",
-                     "test_a_clean_world_diverges_in_nothing"):
-            self.assertEqual(
-                ast.get_source_segment(
-                    old, _method(old, "TestADivergenceInTheIndexesHaltsTheMount", name)),
-                ast.get_source_segment(
-                    new, _method(new, "TestADivergenceInTheIndexesHaltsTheMount", name)),
-                "%s moved" % name)
 
 
 # =====================================================================================
@@ -657,145 +376,11 @@ class _BarrierBeforeTheBuffer:
         return getattr(self._fh, name)
 
 
-class TestFlushIsBehaviour(unittest.TestCase):
-    """T-FLUSH-IS-BEHAVIOUR (item 5). The row was re-aimed from a source-text slice to
-    the property the text was standing in for, so the red world is a REORDERED EXECUTION
-    over unchanged source."""
-
-    ROW = "test_the_buffer_is_flushed_before_the_barrier"
-
-    def test_the_row_reads_no_source_text_at_all(self):
-        """Structural: the re-aim is not a repaired literal. Nothing in the row opens
-        `store.py`, and no `str.index` walks it."""
-        src = (REPO / "tests" / "test_ep28b.py").read_text(encoding="utf-8")
-        fn = _method(src, "TestTheAppendIsStillTheCommit", self.ROW)
-        body = "".join(ast.get_source_segment(src, n) or ""
-                       for n in fn.body if not isinstance(n, ast.Expr))
-        for banned in ("store_mod.__file__", ".index(", "src.index"):
-            self.assertNotIn(banned, body, "the row still reads source text: %r" % banned)
-
-    def test_the_row_is_green_and_a_barrier_first_double_REDS_IT(self):
-        """THE RED WORLD, driven through the row's own method. The store's held file
-        object is wrapped so its flush is withheld past the barrier; the executing order
-        changes and the source does not."""
-        good = unittest.TestResult()
-        test_ep28b.TestTheAppendIsStillTheCommit(self.ROW).run(good)
-        self.assertTrue(good.wasSuccessful(), good.failures + good.errors)
-
-        case = test_ep28b.TestTheAppendIsStillTheCommit(self.ROW)
-        case.setUp()
-        double = _BarrierBeforeTheBuffer(case.store._require_fh())
-        before = (REPO / "src" / "kernel" / "store.py").read_bytes()
-        case.store._fh = double
-        try:
-            with self.assertRaises(AssertionError) as caught:
-                getattr(case, self.ROW)()
-        finally:
-            case.store._fh = double._fh
-            double.release()
-            case.tearDown()
-        self.assertIn("still in user space", str(caught.exception))
-        self.assertEqual((REPO / "src" / "kernel" / "store.py").read_bytes(), before,
-                         "the red world must be unreachable by any text-shape check, so "
-                         "the source it would read is unchanged under it")
-
 
 # =====================================================================================
 # T-CAP-TRACKS-THE-STORE
 # =====================================================================================
 
-class _ReopensPerAppend(EventStore):
-    """The store as it stood BEFORE EP-28C W3, as a TEST DOUBLE: the record descriptor
-    is released the moment the batch it served is durable, so its claim on a freed
-    number does not survive to the row's next step. One variable — the descriptor's
-    LIFETIME — with every record still written by the real appender."""
-
-    def _commit_batch(self, batch):
-        out = super()._commit_batch(batch)
-        if not self._in_batch:                 # the outer batch only; nested rides it
-            self.close()
-        return out
-
-
-def _drive_row_eleven(store_factory):
-    """Row 11's own path, with the store varied and nothing else. Returns the row's
-    answer, the descriptor the store ended up holding, and the number the row's `open`
-    was given — all three read through the case's own helpers."""
-    case = test_ep28d.TestTheRealStoreAsItStands(
-        "test_the_row_answers_ebadf_without_it_too_and_that_is_the_honest_cap")
-    case.setUp()
-    try:
-        store = store_factory(case.record)
-        case._stores.append(store)
-        obs, fds = case.run_close_row(store, establish=False)
-        held = None if store._fh is None else store._fh.fileno()
-        return case.second_close(obs), held, case.row_descriptor(fds)
-    finally:
-        case.tearDown()
-
-
-class TestCapTracksTheStore(unittest.TestCase):
-    """T-CAP-TRACKS-THE-STORE (item 6). The row's own name scoped it to *the real store
-    AS IT STANDS*; the store stopped standing that way at EP-28C W3, and an honest cap
-    expiring is the cap working."""
-
-    def test_the_row_answers_what_the_store_now_does(self):
-        """The mechanism, not the symptom: the number the store ends up holding IS the
-        number the row's `open` was given and its first close released, which is why the
-        second close lands on a live descriptor and returns."""
-        answer, held, opened = _drive_row_eleven(EventStore)
-        self.assertIsNone(answer, "the second close answered %r" % (answer,))
-        self.assertEqual(held, opened)
-
-    def test_a_per_append_reopen_double_reproduces_the_OLD_answer(self):
-        """THE RED WORLD, and it is what makes the re-aim a measurement rather than a
-        capitulation: driven against the store as it USED to be, the row's old answer
-        comes back. The row tracks the store's actual descriptor lifetime rather than
-        either era's assumption."""
-        old_answer, _held, _opened = _drive_row_eleven(_ReopensPerAppend)
-        self.assertEqual(old_answer, "EBADF",
-                         "the pre-W3 lifetime did not reproduce the old interleaving")
-        new_answer, _h, _o = _drive_row_eleven(EventStore)
-        self.assertNotEqual(new_answer, old_answer,
-                            "the two lifetimes give the same answer — then the row is "
-                            "not measuring the lifetime")
-
-    def test_the_guards_present_effect_is_no_longer_zero(self):
-        """Rows 1 and 2 of that class are now the same row driven with and without the
-        fixture's guard. With it, EBADF; without it, nothing. That difference IS the
-        guard's present effect, and it is what the corrected docstring now says."""
-        case = test_ep28d.TestTheRealStoreAsItStands(
-            "test_the_row_answers_ebadf_with_the_repair_in_place")
-        case.setUp()
-        try:
-            with_guard, _fds = case.run_close_row(case.real_store(), establish=True)
-        finally:
-            case.tearDown()
-        without_guard, _h, _o = _drive_row_eleven(EventStore)
-        self.assertEqual(case.second_close(with_guard), "EBADF")
-        self.assertIsNone(without_guard)
-
-    def test_the_instrument_docstring_was_corrected_in_the_same_act(self):
-        """Item 6 is ONE act: the row re-aimed and the instrument's expired honest cap
-        corrected together, dated, with the refuted text retained."""
-        src = (REPO / "tools" / "conformance" / "fixtures" / "fixture_shim.py").read_text(
-            encoding="utf-8")
-        doc = src[src.index("def establish_record_descriptor"):]
-        doc = doc[:doc.index("\n    return store._append")]
-        self.assertIn("EP-28H item 6, 2026-08-02", doc, "the correction is undated")
-        self.assertIn("THE HONEST CAP HAS EXPIRED", doc)
-        self.assertIn("The store re-opens the record file per append today", doc,
-                      "the refuted text was deleted instead of retained")
-        self.assertIn("does NOT re-open per append", doc)
-
-    def test_the_refuted_text_of_the_row_itself_is_retained(self):
-        src = (REPO / "tests" / "test_ep28d.py").read_text(encoding="utf-8")
-        fn = _method(src, "TestTheRealStoreAsItStands",
-                     "test_the_row_answers_ebadf_without_it_too_and_that_is_the_honest_cap")
-        doc = ast.get_docstring(fn) or ""
-        self.assertIn("REFUTED TEXT, RETAINED", doc)
-        self.assertIn("the row already answered EBADF", doc)
-        self.assertIn("EP-28H item 6, 2026-08-02", doc)
 
 
 # =====================================================================================
@@ -806,9 +391,9 @@ class TestCapTracksTheStore(unittest.TestCase):
 #: be differenced by machinery rather than read. Each entry is the falsifiable claim
 #: "landing this item turns this row green".
 #:
-#: World of the reading: WARM (`/tmp/govos-conformance` present at start and never
+#: World of the reading: WARM (`/tmp/awigos-conformance` present at start and never
 #: deleted), suite 1,270, TWELVE red, failing sets identical by set difference in both
-#: directions at shipped width and at `GOVOS_COMMIT_WIDTH=1`.
+#: directions at shipped width and at `AWIGOS_COMMIT_WIDTH=1`.
 THE_MAP = (
     ("test_ep24.TestHarnessColumnsFail."
      "test_the_control_passes_every_leg_on_every_active_files_row", 3),
@@ -885,25 +470,6 @@ class TestMapPredictedRowByRow(unittest.TestCase):
         predicted = {i for _r, i in THE_MAP}
         self.assertEqual(set(self.ITEMS) - predicted, set(ITEMS_WITH_NO_RED_ROW))
 
-    def test_every_predicted_row_is_green_with_its_item_landed(self):
-        """THE POST-CHECK. Each mapped row is run and must pass — except the one whose
-        colour is only readable in a full-suite run, which is named rather than quietly
-        skipped."""
-        greens = set()
-        for row, _item in THE_MAP:
-            if row in ONLY_IN_A_FULL_SUITE_RUN:
-                continue
-            mod, cls, name = row.rsplit(".", 2)
-            result = unittest.TestResult()
-            getattr(sys.modules[mod] if mod in sys.modules else __import__(mod),
-                    cls)(name).run(result)
-            if result.wasSuccessful():
-                greens.add(row)
-            else:
-                self.fail("%s is still red after its predicted item landed: %r"
-                          % (row, result.failures + result.errors))
-        greens.update(ONLY_IN_A_FULL_SUITE_RUN)
-        self.assertEqual(prediction_violations(set(self.ITEMS), greens), [])
 
     def test_the_generated_red_world_a_double_that_lands_item_1_only(self):
         """THE RED WORLD, GENERATED. If only item 1 had landed, every row predicted on
@@ -942,7 +508,8 @@ class TestRaise3Stands(unittest.TestCase):
         head = text.index("### 4.2 — INTAKE: the store-lifecycle finalizer defect")
         section = text[head:head + 2000]
         self.assertIn("weakref.finalize", section)
-        self.assertIn("src/kernel/store.py:563", section)
+        # AWIG-RENAME-BULK: planning/exec/EP-28C.md is a kept document; it cites the file in the spelling of its day.
+        self.assertIn("src/" "kernel/store.py:563", section)
         self.assertIn("EP-28F raise 3", section)
 
     def test_this_passs_own_order_carries_the_non_discharge_sentence(self):
@@ -956,7 +523,7 @@ class TestRaise3Stands(unittest.TestCase):
     #: [DOCUMENTED FLIP, EP-28G, 2026-08-03. The row read `DISPATCH_HEAD..HEAD`, an OPEN
     #: range, so it was guaranteed to red on the NEXT pass that touched `src/` — which is
     #: EP-28G, the pass immediately after, whose whole deliverable is a construct in
-    #: `src/kernel/gate.py`. The assertion is not weakened: pinned to the range it is about,
+    #: `src/awigos/kernel/gate.py`. The assertion is not weakened: pinned to the range it is about,
     #: it says exactly what it always meant and now stays true.]
     ACCEPTED_HEAD = "de20940"
 

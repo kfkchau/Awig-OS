@@ -1,0 +1,25 @@
+# MEANINGS of the tower puzzle: each is built from atoms of tools/constitution/words.py in ONE hop (built_from names atoms W.. and C.. only, never another meaning).
+# columns, with a tab between: term, built_from (atom ids, space between), reading (the function of tower/readings.py), in_the_program
+[MEANINGS]
+NUMBER	W07	number	the whole number a mark (digits, with a minus mark before them or none) stands for at the measure 1, read by the unit; a mark that names no dot is refused
+ABOVE-ZERO	W01 W08	above_zero	a number is above zero when the atom's op direction gives its first member the same as 1 (it gives none at zero and the other way below)
+LARGER	W01 W08	larger	which of two sizes is the larger: the atom's op difference of the two, then its op direction, whose first member is read by W01 against 1
+TOP	W01 W08	top	the disk of a peg that no disk of that peg is smaller than: the same difference and direction, asked of each pair of disks of the peg
+STACK	W01 W08	stack	the disks of a peg from the lowest (largest) to the top (smallest): each time the disk that no other remaining disk is larger than
+ON-PEG	W01	on_peg	the disks whose peg cell names a given peg: the cell is the same as the peg (distinction 0)
+TALLY	W08	tally	the count of a list of things that are each named once (the disks, the refused lines, the moves)
+NEXT-NUMBER	W08	next_number	the number and one step: the number of the next typed line, the size of the next disk
+SOLVED	W01 W08	solved	the count of the disks on the last peg is the count of all the disks: two counts, read by W01
+SAME	W01	same	two things are the same when their distinction is 0
+SAME-WORD	W01	same_word	which line or which peg a typed word names: the row of the table whose word has distinction 0 from the typed one
+KIND-IS	W01	is_kind	a thing is of a kind when its kind is the same as that kind
+LAST	W08	last	the thing in the last filled slot of a list
+REFUSALS	W01	refusals	the line reports that hold a cell on the reason field
+MOVED	W01	moved	the rows of the list that are cells on the peg field written at another line than the birth of the puzzle: one for each allowed move
+
+# The words a person types: word, term (a meaning above, or a command), what (the handler)
+[WORDS]
+new	NUMBER	new
+move	TOP	move
+show	-	show
+q	-	q

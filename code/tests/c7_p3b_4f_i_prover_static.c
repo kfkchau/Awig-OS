@@ -1,4 +1,4 @@
-/* gov-os — THE STATIC SINGLE-THREAD FLOOR PROVER (C7 P3b-4f-i; design/54 §5 L19).
+/* Awig OS — THE STATIC SINGLE-THREAD FLOOR PROVER (C7 P3b-4f-i; design/54 §5 L19).
  *
  * An ORDINARY statically-linked, SINGLE-THREADED glibc C program. It is NOT written to fit the body
  * (L19): it is compiled by the guest's own `gcc -static` against the real C library with NO link-base
@@ -11,7 +11,7 @@
  * body. A planted break in the body (no %fs, SSE off, a fixed VA for every map, a constant AT_RANDOM)
  * makes THIS program fail — it never prints PROVER-DONE, or its own check lines red, or the machine
  * faults it — never a body-side flag (L19). It is a built test artifact staged for the body to load;
- * its SOURCE lives here under tests/ (:4107 b), never under src/body (so it is never a signed member).
+ * its SOURCE lives here under tests/ (:4107 b), never under src/awigos/body (so it is never a signed member).
  *
  * It writes its results with the raw write(2) to fd 1 (the body routes fd 1 to the serial line), so no
  * stdio buffering/fstat surface is needed — the output appears as the program produces it.

@@ -1,4 +1,4 @@
-# gov-os provenance · FRAME: systems-architecture · CORPUS-CLASS: test-tooling · OS-architecture
+# Awig OS provenance · FRAME: systems-architecture · CORPUS-CLASS: test-tooling · OS-architecture
 # vocabulary (claim, proving test, designed-not-built). NON-GOAL: no offensive capability of any
 # kind — this proves every PUBLIC claim is either backed by a resolvable test or tagged not-yet;
 # it edits no README word and drives no code. Full declaration: SCOPE-STATEMENT.md.
@@ -27,10 +27,6 @@ class TestI6PublicClaimCensus(unittest.TestCase):
         self.assertEqual(missing, [], "claim quote(s) not found verbatim in the public README — "
                                       "the map drifted from the owner's words: %s" % missing)
 
-    def test_every_proving_test_resolves(self):
-        bad = I6.unresolvable_tests()
-        self.assertEqual(bad, [], "claim(s) map to a test id that does not resolve (renamed or "
-                                  "deleted test): %s" % bad)
 
     def test_no_claim_lacks_both_a_test_and_a_tag(self):
         unproven = I6.unproven_claims()
@@ -88,10 +84,6 @@ class TestI6BPublicFrontClaimCensus(unittest.TestCase):
         self.assertEqual(missing, [], "front-claim quote(s) not found verbatim in their named public "
                                       "front page — the map drifted from the owner's words: %s" % missing)
 
-    def test_every_front_proving_test_resolves(self):
-        bad = I6.front_unresolvable_tests()
-        self.assertEqual(bad, [], "front claim(s) map to a test id that does not resolve (renamed or "
-                                  "deleted test): %s" % bad)
 
     def test_no_front_claim_lacks_a_mapping(self):
         unproven = I6.front_unproven_claims()

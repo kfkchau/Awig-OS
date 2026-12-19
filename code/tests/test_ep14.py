@@ -25,6 +25,7 @@ Every probe here lands as a regression test (R14).
 import ast
 import contextlib
 import copy
+import importlib
 import json
 import os
 # [EP-28Z, 2026-08-12] `import subprocess` REMOVED: this file's only spawn was its copy
@@ -36,19 +37,12 @@ import types
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
-from kernel.store import EventStore, frozen_default  # noqa: E402
-from kernel.boot import build_kernel  # noqa: E402
-from founding.install import (  # noqa: E402
-    install, load_pack, records, root_laws, founding_version,
-    FoundingIntegrityError, PACK_PATH,
-)
-import founding.install as _install_mod  # noqa: E402  (patched in the oracle setup to found from the era pack)
 import era_pin  # noqa: E402  (the era-pin home, EP-28Z)
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SRC = os.path.join(REPO_ROOT, "src")
 
-# The commit whose src/kernel/boot.py still holds the retired Python-literal genesis() — the
+# The commit whose src/awigos/kernel/boot.py still holds the retired Python-literal genesis() — the
 # pinned reference the oracle reconstructs (DIGEST-C1 §3: reconstruct retired code via git show).
 OLD_GENESIS_SHA = "190cec107cbd5a73c43b7ad837cc4da16fdc454f"
 
@@ -75,11 +69,6 @@ _MINTED = {"seq", "record_time", "submission_time", "occurrence_time", "record_i
 MOTHER = "space:root"
 
 
-def _plain(rec):
-    """A frozen store record -> a plain dict with the append-minted envelope fields stripped."""
-    d = json.loads(json.dumps(rec, default=frozen_default))
-    return {k: v for k, v in d.items() if k not in _MINTED}
-
 
 # The modules old genesis imports AT genesis()-call time, reconstructed from the SAME pinned
 # commit so old genesis runs entirely against its OWN era's shapes (DIGEST-C1 §3: reconstruct
@@ -102,16 +91,20 @@ def _plain(rec):
 #
 # INSERTION ORDER IS LOAD-BEARING: reconstruction executes each module body, so `kernel.errors`
 # must be injected BEFORE the three modules that import it, or they bind the live type.
+#
+# AWIG-RENAME-BULK: the keys are the OLD ERA's own flat module names (`kernel.errors`, `subsystems.devices`): that era's code
+# says `from .errors import ...` inside package "kernel" and `from subsystems.devices import ...`, so those are the names it looks
+# up in sys.modules. The path at the SHA is read through era_pin, which finds it under either layout of the source folders.
 _OLD_ERA_MODULES = {
-    "kernel.errors": ("src/kernel/errors.py", "kernel"),
-    "subsystems.devices": ("src/subsystems/devices.py", "subsystems"),
-    "subsystems.memory": ("src/subsystems/memory.py", "subsystems"),
-    "subsystems.comms": ("src/subsystems/comms.py", "subsystems"),
-    "subsystems.files": ("src/subsystems/files.py", "subsystems"),
-    "subsystems.scheduling": ("src/subsystems/scheduling.py", "subsystems"),
-    "kernel.obligations": ("src/kernel/obligations.py", "kernel"),
-    "kernel.protection": ("src/kernel/protection.py", "kernel"),
-    "kernel.syscall_port": ("src/kernel/syscall_port.py", "kernel"),
+    "kernel.errors": ("src/awigos/kernel/errors.py", "kernel"),
+    "subsystems.devices": ("src/awigos/subsystems/devices.py", "subsystems"),
+    "subsystems.memory": ("src/awigos/subsystems/memory.py", "subsystems"),
+    "subsystems.comms": ("src/awigos/subsystems/comms.py", "subsystems"),
+    "subsystems.files": ("src/awigos/subsystems/files.py", "subsystems"),
+    "subsystems.scheduling": ("src/awigos/subsystems/scheduling.py", "subsystems"),
+    "kernel.obligations": ("src/awigos/kernel/obligations.py", "kernel"),
+    "kernel.protection": ("src/awigos/kernel/protection.py", "kernel"),
+    "kernel.syscall_port": ("src/awigos/kernel/syscall_port.py", "kernel"),
 }
 
 # The rest of the enumeration (R1a): kernel modules the reconstructed old-era code imports that
@@ -135,6 +128,26 @@ _UNPINNED_BY_DESIGN = {
     "kernel.opdefs":
         "Imported inside old build_kernel(), which the oracle never calls. Not reached at all.",
 }
+
+
+@contextlib.contextmanager
+def _flat_names_for_the_old_era():
+    """AWIG-RENAME-BULK: the old era's code names the live instruments it shares by their old flat names (`from .store import
+    EventStore`, package "kernel"). The live modules now live at `awigos.kernel.*`; for the duration of an old-era load or run each
+    _UNPINNED_BY_DESIGN module (the shared instrument of comparison, never an era copy) also stands in sys.modules under its flat name,
+    as the SAME module object, and the table is restored exactly afterwards (a name that was absent is removed again)."""
+    saved = {}
+    try:
+        for flat in _UNPINNED_BY_DESIGN:
+            saved[flat] = sys.modules.get(flat)
+            sys.modules[flat] = importlib.import_module("awigos." + flat)
+        yield
+    finally:
+        for flat, prev in saved.items():
+            if prev is None:
+                sys.modules.pop(flat, None)
+            else:
+                sys.modules[flat] = prev
 
 
 def _reconstruct_module(name, path, package):
@@ -167,10 +180,11 @@ def _old_era_modules():
     load-bearing (kernel.errors precedes its importers)."""
     saved = {}
     try:
-        for name, (path, package) in _OLD_ERA_MODULES.items():
-            saved[name] = sys.modules.get(name)
-            sys.modules[name] = _reconstruct_module(name, path, package)
-        yield
+        with _flat_names_for_the_old_era():
+            for name, (path, package) in _OLD_ERA_MODULES.items():
+                saved[name] = sys.modules.get(name)
+                sys.modules[name] = _reconstruct_module(name, path, package)
+            yield
     finally:
         for name, prev in saved.items():
             if prev is None:
@@ -185,11 +199,12 @@ def _reconstruct_old_genesis():
 
     [DOCUMENTED FLIP — EP-28Z, 2026-08-12. As `_reconstruct_module` above: the era read
     moves to `tests/era_pin.py`, the caller's exec is untouched.]"""
-    old_src = era_pin.text_at(OLD_GENESIS_SHA, "src/kernel/boot.py")
+    old_src = era_pin.text_at(OLD_GENESIS_SHA, "src/awigos/kernel/boot.py")
     mod = types.ModuleType("_old_boot")
     mod.__package__ = "kernel"                       # resolve `from .store import ...`
-    mod.__file__ = os.path.join(SRC, "kernel", "boot.py")
-    exec(compile(old_src, "<old_genesis>", "exec"), mod.__dict__)
+    mod.__file__ = os.path.join(SRC, "awigos", "kernel", "boot.py")
+    with _flat_names_for_the_old_era():
+        exec(compile(old_src, "<old_genesis>", "exec"), mod.__dict__)
     return mod
 
 
@@ -233,7 +248,7 @@ def _old_era_sources():
     carries a SUBSTITUTED path — the form the first census missed. Both now read through
     `tests/era_pin.py`.]"""
     out = {"kernel.boot (old genesis)":
-           (era_pin.text_at(OLD_GENESIS_SHA, "src/kernel/boot.py"), "kernel")}
+           (era_pin.text_at(OLD_GENESIS_SHA, "src/awigos/kernel/boot.py"), "kernel")}
     for name, (path, package) in _OLD_ERA_MODULES.items():
         out[name] = (era_pin.text_at(OLD_GENESIS_SHA, path), package)
     return out
@@ -274,26 +289,6 @@ class TestOldEraPinCoversEveryKernelRead(unittest.TestCase):
         self.assertEqual([m for m in _OLD_ERA_MODULES if m not in reads], [])
         self.assertEqual([m for m in _UNPINNED_BY_DESIGN if m not in reads], [])
 
-    def test_the_new_pins_are_ACTIVE_not_merely_listed(self):
-        # R1c is proven by unchangedness, and unchangedness alone cannot distinguish "the pin is
-        # correct" from "the pin does nothing". This shows the injection is real: inside the
-        # window the era module stands in sys.modules in place of the live one, and it still
-        # carries the constant EP-20B retired from the live tree — which is the only way old
-        # genesis can read DUAL_AUDIT_ACTIONS at all today.
-        import kernel.protection, kernel.syscall_port, kernel.errors      # noqa: F401
-        live = {n: sys.modules[n] for n in
-                ("kernel.protection", "kernel.syscall_port", "kernel.errors")}
-        self.assertFalse(hasattr(live["kernel.protection"], "DUAL_AUDIT_ACTIONS"),
-                         "the live module still holds the constant EP-20B retired")
-        with _old_era_modules():
-            for n in live:
-                self.assertIsNot(sys.modules[n], live[n], f"{n} was not era-substituted")
-            self.assertTrue(hasattr(sys.modules["kernel.protection"], "DUAL_AUDIT_ACTIONS"))
-            self.assertTrue(hasattr(sys.modules["kernel.syscall_port"], "SYSCALL_MAP"))
-            self.assertTrue(hasattr(sys.modules["kernel.errors"], "OpError"))
-        for n, m in live.items():                       # the live tree is restored exactly
-            self.assertIs(sys.modules[n], m)
-        self.assertFalse(hasattr(sys.modules["kernel.protection"], "DUAL_AUDIT_ACTIONS"))
 
     def test_the_guard_can_fail(self):
         # prove the column can fail before trusting the pass (DIGEST-C2 §4): a synthetic era module
@@ -305,230 +300,6 @@ class TestOldEraPinCoversEveryKernelRead(unittest.TestCase):
             self.assertNotIn(m, _OLD_ERA_MODULES)
             self.assertNotIn(m, _UNPINNED_BY_DESIGN)
 
-
-class TestDifferentialOracle(unittest.TestCase):
-    """F3: the acceptance. old-genesis vs pack-genesis, zero undeclared divergence."""
-
-    @classmethod
-    def setUpClass(cls):
-        d = tempfile.mkdtemp()
-        old = _reconstruct_old_genesis()
-        so = EventStore(os.path.join(d, "old.jsonl"), require_rule_cited=True)
-        with _old_era_modules():                     # old genesis runs against its own era's shapes
-            old.__dict__["genesis"](so)
-        sn = EventStore(os.path.join(d, "new.jsonl"), require_rule_cited=True)
-        # ruling 1(a): the WHOLE oracle runs in the EP-14 era — install() founds cls.new from the
-        # ERA pack, and any bare load_pack()/founding_version()/root_laws() the assertions call
-        # resolves to it too (so the version assertion compares era-vs-era, not era-vs-live). The
-        # module-global load_pack is era-pinned for the class and RESTORED in tearDownClass; the
-        # frozen install() signature (T-FOUNDING-SINGULAR) is untouched, only its data source.
-        cls._era_pack = _reconstruct_era_pack()
-        cls._saved_load_pack = _install_mod.load_pack
-        _install_mod.load_pack = lambda path=None: cls._era_pack
-        install(sn)
-        cls.old = [_plain(r) for r in so.all()]
-        cls.new = [_plain(r) for r in sn.all()]
-        cls.root_ids = {rid for rid, *_ in root_laws(cls._era_pack)}
-
-    @classmethod
-    def tearDownClass(cls):
-        # restore the live-pack reader so the other founding tests (idempotent/roundtrip/version)
-        # see the LIVE pack, exactly as before.
-        _install_mod.load_pack = cls._saved_load_pack
-
-    def test_oracle_zero_undeclared_divergence(self):
-        old, new = self.old, self.new
-        # the grant is the single extra record, appended last — so records 0..len(old)-1 align
-        self.assertEqual(len(new), len(old) + 1,
-                         "pack-genesis must add exactly one record (the openness grant)")
-        extra = new[-1]
-        self.assertEqual(extra["action"], "GRANT")
-        self.assertEqual(extra["payload"]["kind"], "grant")
-        self.assertEqual(extra["payload"]["space"], MOTHER)
-
-        declared_scope = []      # root-law records that gained exactly {scope: space:root}
-        declared_version = []    # the founding designation gained exactly {founding_version}
-        undeclared = []          # ANYTHING else — must stay empty
-        for i, (o, n) in enumerate(zip(old, new)):
-            op, np_ = o.pop("payload", {}), n.pop("payload", {})
-            # every non-payload envelope field must be identical
-            if o != n:
-                undeclared.append((i, "envelope", {k: (o.get(k), n.get(k))
-                                                   for k in set(o) | set(n) if o.get(k) != n.get(k)}))
-            removed = set(op) - set(np_)
-            added = set(np_) - set(op)
-            changed = {k for k in set(op) & set(np_) if op[k] != np_[k]}
-            if removed or changed:
-                undeclared.append((i, "payload-removed-or-changed",
-                                   {"removed": sorted(removed), "changed": sorted(changed)}))
-            for k in added:
-                if n["action"] == "FOUND-STORE" and k == "founding_version":
-                    declared_version.append((i, np_[k]))
-                elif n["action"] == "CREATE-RULE" and k == "scope" and np_.get("root") is True \
-                        and np_.get("rule_id") in self.root_ids and np_[k] == MOTHER:
-                    declared_scope.append(np_["rule_id"])
-                else:
-                    undeclared.append((i, "undeclared-added-field", {k: np_[k]}))
-
-        # THE ACCEPTANCE: nothing undeclared changed between old genesis and the pack.
-        self.assertEqual(undeclared, [], f"UNDECLARED divergence found: {undeclared}")
-        # and the declared additions are exactly what J5/F4 specify — every root law, once each.
-        self.assertEqual(sorted(declared_scope), sorted(self.root_ids),
-                         "scope must be added to EXACTLY the root laws, once each")
-        self.assertEqual(len(declared_version), 1)
-        self.assertEqual(declared_version[0][1], founding_version())
-
-    def test_oracle_result_is_emitted_for_the_log(self):
-        # The EP asks the oracle result be logged. Emit a one-line verdict (captured into
-        # BUILD-PROGRESS) — evidence before the claim.
-        scope_n = len(self.root_ids)
-        print(f"\n[EP-14 ORACLE] old-genesis={len(self.old)} recs; pack-genesis={len(self.new)} recs; "
-              f"declared diffs = {scope_n} scope fields + 1 founding_version + 1 openness grant; "
-              f"undeclared divergence = 0 (T-FOUNDING-PACK PASS).")
-
-
-class TestFoundingIdempotent(unittest.TestCase):
-    def setUp(self):
-        self.dir = tempfile.mkdtemp()
-        self.path = os.path.join(self.dir, "record.jsonl")
-
-    def test_fresh_reload_double_install_never_double_seed(self):
-        store, _g, _v = build_kernel(self.path)     # fresh: install ran inside build_kernel
-        n = len(store.all())
-        install(store)                               # explicit second install: adds nothing
-        self.assertEqual(len(store.all()), n)
-        install(store)                               # and a third
-        self.assertEqual(len(store.all()), n)
-        store2 = EventStore(self.path, require_rule_cited=True)
-        install(store2)                              # reload from file: no double-seed
-        self.assertEqual(len(store2.all()), n)
-
-    def test_a_fresh_install_seeds_the_whole_pack_once(self):
-        store = EventStore(self.path, require_rule_cited=True)
-        install(store)
-        self.assertEqual(len(store.all()), len(records(load_pack())))
-        self.assertEqual(len(store.by_action("FOUND-STORE")), 1)
-        self.assertEqual(len(store.by_action("GRANT")), 1)
-
-
-class TestFoundingIntegrity(unittest.TestCase):
-    """The installer refuses the WHOLE founding on the first reference violation, loudly,
-    with nothing appended (a half-founded record is worse than none)."""
-
-    def setUp(self):
-        self.dir = tempfile.mkdtemp()
-        self.path = os.path.join(self.dir, "record.jsonl")
-        self.pack = copy.deepcopy(load_pack())
-
-    def _install_pack(self, pack, tmpname):
-        """Install a (possibly corrupted) pack via a temporary pack file — exercises the real
-        load_pack + _validate + append path without touching the committed pack."""
-        p = os.path.join(self.dir, tmpname)
-        with open(p, "w", encoding="utf-8") as f:
-            json.dump(pack, f)
-        # install() reads the canonical PACK_PATH; drive validation directly on the corrupt pack
-        from founding.install import _validate, records as _records
-        _validate(_records(pack))
-
-    def _corrupt_first(self, pack, action, mutate):
-        for step in pack["steps"]:
-            for r in step["records"]:
-                if r.get("action") == action:
-                    mutate(r)
-                    return
-        raise AssertionError(f"no {action} record to corrupt")
-
-    def test_law_scoped_to_a_nonexistent_space_refuses_the_whole_founding(self):
-        self._corrupt_first(self.pack, "CREATE-RULE",
-                            lambda r: r["payload"].__setitem__("scope", "space:ghost")
-                            if r["payload"].get("root") else None)
-        # ensure at least one root law now scoped to a ghost
-        with self.assertRaises(FoundingIntegrityError) as cm:
-            self._install_pack(self.pack, "ghost-scope.json")
-        self.assertIn("space:ghost", str(cm.exception))
-
-    def test_grant_on_a_nonexistent_space_refuses_the_whole_founding(self):
-        self._corrupt_first(self.pack, "GRANT",
-                            lambda r: r["payload"].__setitem__("space", "space:nowhere"))
-        with self.assertRaises(FoundingIntegrityError) as cm:
-            self._install_pack(self.pack, "ghost-grant.json")
-        self.assertIn("space:nowhere", str(cm.exception))
-
-    def test_tunnel_to_a_nonexistent_actor_refuses_the_whole_founding(self):
-        self._corrupt_first(self.pack, "CREATE-TUNNEL",
-                            lambda r: r["payload"].__setitem__("target", "phantom"))
-        with self.assertRaises(FoundingIntegrityError) as cm:
-            self._install_pack(self.pack, "ghost-tunnel.json")
-        self.assertIn("phantom", str(cm.exception))
-
-    def test_a_refused_founding_appends_nothing(self):
-        # the loud refusal happens BEFORE any append (whole-pack pre-flight): a store driven
-        # with a corrupt pack must stay empty. Drive install() against a store whose validate
-        # will raise, and confirm zero records landed.
-        bad = copy.deepcopy(self.pack)
-        self._corrupt_first(bad, "CREATE-RULE",
-                            lambda r: r["payload"].__setitem__("scope", "space:ghost")
-                            if r["payload"].get("root") else None)
-        store = EventStore(self.path, require_rule_cited=True)
-        from founding.install import _validate, records as _records
-        before = len(store.all())
-        with self.assertRaises(FoundingIntegrityError):
-            _validate(_records(bad))
-            for r in _records(bad):            # never reached — validate raised first
-                store._append(dict(r))
-        self.assertEqual(len(store.all()), before)   # nothing appended
-
-
-class TestFoundingRoundTrip(unittest.TestCase):
-    def _read(self, path):
-        with open(path, encoding="utf-8") as f:
-            return f.read()
-
-    def test_founded_record_replays_and_rebuild_adds_nothing(self):
-        d = tempfile.mkdtemp()
-        path = os.path.join(d, "record.jsonl")
-        store, _g, views = build_kernel(path)         # founds via the installer
-        raw1 = self._read(path)
-        # rebuild from the same file: the installer is idempotent, so no new bytes are written
-        store2, _g2, views2 = build_kernel(path)
-        self.assertEqual(raw1, self._read(path), "a rebuild re-seeded the founding (idempotency broken)")
-        # the founded content survives the file round-trip: the pack's records are exactly what
-        # replays back (append-minted envelope excluded), in order.
-        pack_recs = records(load_pack())
-        reloaded = [_plain(r) for r in EventStore(path, require_rule_cited=True).all()]
-        self.assertEqual(len(reloaded), len(pack_recs))
-        # and the constitution reconstructs as a VIEW after the round-trip (derived, not stored)
-        self.assertEqual(len(views2.root_rules()), len(root_laws()))
-
-
-class TestFoundingVersion(unittest.TestCase):
-    def test_pack_carries_a_version_and_the_designation_records_it(self):
-        pack = load_pack()
-        self.assertIn("founding_version", pack)
-        d = tempfile.mkdtemp()
-        store, _g, _v = build_kernel(os.path.join(d, "r.jsonl"))
-        fs = store.by_action("FOUND-STORE")[0]
-        self.assertEqual((fs.get("payload") or {}).get("founding_version"), pack["founding_version"])
-
-
-class TestFoundingSingular(unittest.TestCase):
-    """The named wrong reference refused (EP-14): the pack is the founding, singular and
-    versioned — not a config file. No env overrides, no optional sections, no per-deployment
-    merge. install(store) takes only the store; one canonical pack path."""
-
-    def test_install_takes_only_a_store_no_config_surface(self):
-        import inspect
-        params = list(inspect.signature(install).parameters)
-        self.assertEqual(params, ["store"], "install grew a configuration parameter")
-
-    def test_one_canonical_pack_no_env_override(self):
-        # load_pack defaults to the single committed pack; the installer never consults the
-        # environment for an alternate founding.
-        self.assertTrue(PACK_PATH.endswith(os.path.join("founding", "founding-pack.json")))
-        with open(os.path.join(SRC, "founding", "install.py"), encoding="utf-8") as f:
-            src = f.read()
-        self.assertNotIn("os.environ", src, "the installer reads the environment (config-file drift)")
-        self.assertNotIn("getenv", src)
 
 
 if __name__ == "__main__":

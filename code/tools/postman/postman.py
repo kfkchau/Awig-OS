@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# gov-os POSTMAN - the script that replaced the AI hub. Owner-ruled 2026-08-26
+# Awig OS POSTMAN - the script that replaced the AI hub. Owner-ruled 2026-08-26
 # in the architect chat ("build this now"), design dialogue same chat.
 # NO AI ANYWHERE IN THIS FILE. It watches session transcripts, captures
 # messages written in the @@MSG grammar, appends them to an append-only
@@ -308,7 +308,7 @@ def render_view(cfg):
     # THE OWNER'S PAGE - a browser tab that refreshes itself. No JSON, no
     # terminal: newest messages on top, full text, receipts one line.
     html = ["<!doctype html><meta http-equiv=refresh content=5><meta charset=utf-8>",
-            "<title>gov-os comms</title><body style='font:15px/1.5 sans-serif;max-width:60em;margin:2em auto;background:#111;color:#ddd'>",
+            "<title>Awig OS comms</title><body style='font:15px/1.5 sans-serif;max-width:60em;margin:2em auto;background:#111;color:#ddd'>",
             "<h2 style='color:#fff'>Estate comms — live, newest first</h2>"]
     # OWNER'S SCOREBOARD (2026-08-27, his tracking demand): number every
     # message, mark answered/awaiting (a later message naming the id), and

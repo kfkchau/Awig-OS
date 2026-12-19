@@ -544,7 +544,7 @@
     "DECISION",
     "STREAM"
    ],
-   "conformance_note": "block/wake DECISION; the contended word's ops not audited. The nuanced \u00a74.5 case: the futex word lives in userland (often shared) memory, so its atomic mutations are interior shared-memory activity \u2014 not audited. gov-os records only the kernel-side block/wake scheduling decisions (high-frequency wait/wake in aggregate is STREAM). FUTEX_WAIT/WAKE/REQUEUE/PI, EAGAIN/ETIMEDOUT, robust-list cleanup semantics identical.",
+   "conformance_note": "block/wake DECISION; the contended word's ops not audited. The nuanced \u00a74.5 case: the futex word lives in userland (often shared) memory, so its atomic mutations are interior shared-memory activity \u2014 not audited. Awig OS records only the kernel-side block/wake scheduling decisions (high-frequency wait/wake in aggregate is STREAM). FUTEX_WAIT/WAKE/REQUEUE/PI, EAGAIN/ETIMEDOUT, robust-list cleanup semantics identical.",
    "status": "ENCODED",
    "activates_at": "EP-30",
    "probe": null,

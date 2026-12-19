@@ -5,7 +5,7 @@ title: "Boot report: <make and model>"
 labels: boot-report
 ---
 
-Read `test-stick/README.md` first. Boot the stick only on a machine you can afford to lose.
+Read `test-stick/README.md` first. Boot the stick only on a machine you can afford to lose: it may write to a disk it finds.
 
 **Image SHA-256 you checked** (the unpacked .img):
 

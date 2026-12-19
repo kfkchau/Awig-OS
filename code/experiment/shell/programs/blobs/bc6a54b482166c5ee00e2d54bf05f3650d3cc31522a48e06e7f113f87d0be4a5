@@ -1,0 +1,1 @@
+c_space=[@x,@y] c_view_spaced='yes c_view_empty='. c_view_width='1 c_view_cap='1 c_view_ends=[v_w,v_h] c_view_mark=@mark c_view_by=@room c_view_is=v_room c_view_glyphs=c_view_glyphs
