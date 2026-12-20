@@ -6,6 +6,10 @@
 
 *Record what happened, compute everything else.*
 
+<p align="center"><img src="./assets/awig-os-v0.91-three-machines-loop.gif" alt="The v0.91 stick starts on three of the author's computers: an HP laptop and a desktop come up as a shell; on an old MacBook the shell opens and no key can reach it" width="560"></p>
+
+*`[v0.91 stick]` The v0.91 stick on three of the author's computers on 19 December 2026, parts sped up. The films at real speed: [an HP laptop](https://www.youtube.com/watch?v=gUi4kV18XWs), [a desktop](https://www.youtube.com/watch?v=ldcnGUN4rEk) and [an old MacBook](https://www.youtube.com/watch?v=oxkXh0G2-lU), where no key could reach the shell.*
+
 **What it is.** Awig OS is an operating system built around one idea. `[designed]` Every act on the computer passes a written rule, and the act and its reason are kept in one record. `[v0.91 code]` It has its own kernel. It is pre-alpha: a proof of concept, and not a system for daily work.
 
 **What you can try today.** `[v0.91 stick]` Write the v0.91 image to a USB stick and start a computer from it. It comes up as a shell. Ask for a view, and it is allowed. End the grant behind the view, and the same ask is refused. Put the grant back, and it is allowed again. The author did this on one HP laptop on 19 December 2026 (the author's film). The page for testers says how, step by step: https://github.com/kfkchau/awig-os-sticks#readme. `[v0.91 code]` The same shell also starts on a Linux machine with Python 3, by one command, under "Start the shell" below.
