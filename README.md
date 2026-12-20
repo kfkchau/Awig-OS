@@ -1,4 +1,3 @@
-<p align="center"><img src="./assets/awig-logo-light.png" alt="The Awig OS mark: water branching down through green rice terraces, with six village roofs at the top" width="320"></p>
 
 # Awig OS
 
